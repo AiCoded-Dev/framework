@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -201,11 +202,17 @@ func checkApp(ctx context.Context, a workspace.App, names map[string]string, opt
 		out.Problems = problem.From(a.Name, err)
 		return out, nil, nil
 	}
-	m, err := manifest.Load(filepath.Join(a.Dir, manifest.FileName))
+	path := filepath.Join(a.Dir, manifest.FileName)
+	m, err := manifest.Load(path)
 	if err != nil {
 		out.Problems = problem.From(a.Name, err)
 		return out, nil, nil
 	}
+	data, err := readFile(a.Dir, manifest.FileName)
+	if err != nil {
+		return App{}, nil, err
+	}
+	out.Notes = append(out.Notes, problem.FromErrs(a.Name, manifest.ClassNotes(path, data))...)
 	held, err := generate.CheckHeld(a.Name, names)
 	if err != nil {
 		out.Problems = problem.From(a.Name, err)
@@ -314,4 +321,14 @@ func codedErrs(err error) ([]*errs.Error, error) {
 		out = append(out, coded)
 	}
 	return out, nil
+}
+
+// readFile reads the file name inside dir.
+func readFile(dir, name string) ([]byte, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return root.ReadFile(name)
 }

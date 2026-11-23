@@ -174,3 +174,8 @@ func TestCanonicalBindings(t *testing.T) {
 		assert.NotEqual(t, manifest.Hash(m), manifest.Hash(other), name)
 	}
 }
+
+// A list that still states classes hashes as it did when classes decided its tier.
+func TestHashKeepsClasses(t *testing.T) {
+	assert.Equal(t, "sha256:cd5a3a18603c7557eb7be1666c61df44ae75913e11b494ffce1aba9ec19b5112", manifest.Hash(load(t, minimal+"data:\n  - source: sqldb\n    classes: [internal]\n")))
+}

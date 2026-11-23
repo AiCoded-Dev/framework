@@ -88,8 +88,9 @@ type Serve struct {
 	Apps    bool     `yaml:"apps,omitempty" json:"apps,omitzero"`
 }
 
-// Data is one source of data the app reaches: sqldb, filestore:<name> or connector:<name>,
-// with the classes of data it holds.
+// Data is one source of data the app reaches: sqldb, filestore:<name> or connector:<name>.
+// Classes is optional and decides nothing: the platform's registry holds the class of each
+// outside source. A class it names must still be one of Classes, and never a reserved one.
 type Data struct {
 	Source  string   `yaml:"source" json:"source,omitzero"`
 	Classes []string `yaml:"classes" json:"classes,omitzero"`
@@ -512,10 +513,6 @@ func (c *checker) checkData(ds []Data, n *yaml.Node) {
 			c.add(at, "E-MAN-007", fmt.Sprintf("data source %q is listed twice", d.Source), "remove the duplicate")
 		}
 		seen[d.Source] = true
-		if len(d.Classes) == 0 {
-			c.add(at, "E-MAN-008", fmt.Sprintf("data source %q has no data classes", d.Source),
-				"list the classes of data it holds, such as classes: [internal]")
-		}
 		for _, class := range d.Classes {
 			switch {
 			case slices.Contains(ReservedClasses, class):

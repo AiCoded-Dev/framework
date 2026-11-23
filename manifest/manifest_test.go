@@ -128,7 +128,6 @@ func TestDataAndEmailErrors(t *testing.T) {
 		"app: a1\ndata:\n  - source: postgres\n    classes: [internal]\n":                                   {3, "E-MAN-007"},
 		"app: a1\ndata:\n  - source: filestore:Bad_Name\n    classes: [internal]\n":                         {3, "E-MAN-007"},
 		"app: a1\ndata:\n  - source: sqldb\n    classes: [internal]\n  - source: sqldb\n    classes: [x]\n": {5, "E-MAN-007"},
-		"app: a1\ndata:\n  - source: sqldb\n":                                                               {3, "E-MAN-008"},
 		"app: a1\ndata:\n  - source: sqldb\n    classes: [Internal]\n":                                      {3, "E-MAN-008"},
 		"app: a1\nemail:\n  from: Ops <ops@acme.example>\n  to_domains: [acme.example]\n":                   {2, "E-MAN-009"},
 		"app: a1\nemail:\n  from: ops@acme.example\n":                                                       {2, "E-MAN-009"},
@@ -143,6 +142,23 @@ func TestDataAndEmailErrors(t *testing.T) {
 		var e *errs.Error
 		require.ErrorAs(t, err, &e, yml)
 		assert.Equal(t, fmt.Sprintf("%s:%d %s", path, want.line, want.code), e.Pos+" "+e.Code, yml)
+	}
+}
+
+func TestDataWithoutClasses(t *testing.T) {
+	m, err := manifest.Parse(manifest.FileName, []byte(minimal+"data:\n  - source: sqldb\n  - source: filestore:invoices\n"))
+	require.NoError(t, err)
+	assert.Equal(t, []manifest.Data{{Source: "sqldb"}, {Source: "filestore:invoices"}}, m.Data)
+}
+
+func TestDataClassesStillChecked(t *testing.T) {
+	for name, tc := range map[string]struct{ classes, code string }{
+		"reserved":   {"[hr]", "E-MAN-024"},
+		"unknown":    {"[secret]", "E-MAN-008"},
+		"mixed case": {"[Internal]", "E-MAN-008"},
+	} {
+		_, err := manifest.Parse(manifest.FileName, []byte(minimal+"data:\n  - source: sqldb\n    classes: "+tc.classes+"\n"))
+		assert.ErrorContains(t, err, "aicoded.yaml:4: "+tc.code, name)
 	}
 }
 

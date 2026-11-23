@@ -517,7 +517,7 @@ func TestCheckHeldSnapshots(t *testing.T) {
 // unless text is "".
 func withDraft(t *testing.T, dir, text string) {
 	yaml := filepath.Join(dir, "aicoded.yaml")
-	write(t, yaml, read(t, yaml)+"data:\n  - source: sqldb\n    classes: [internal]\n")
+	write(t, yaml, read(t, yaml)+"data:\n  - source: sqldb\n")
 	if text != "" {
 		write(t, filepath.Join(dir, ".aicoded", "migration.sql"), text)
 	}
@@ -604,6 +604,18 @@ func Mail(ctx context.Context, db *sql.DB) error {
 	b, err := json.Marshal(r)
 	require.NoError(t, err)
 	assert.Contains(t, string(b), `"notes":[{"app":"shop","code":"E-DATA-001","pos":"mail/mail.go:17","message":"the app's database reaches mail","fix":`)
+}
+
+func TestCheckClassNotes(t *testing.T) {
+	requireGo(t)
+	root := tempRoot(t)
+	dir := calc(t, root, "calc", false)
+	yaml := filepath.Join(dir, "aicoded.yaml")
+	write(t, yaml, read(t, yaml)+"data:\n  - source: sqldb\n    classes: [internal]\n")
+	r, err := Run(t.Context(), root, Options{NoTests: true})
+	require.NoError(t, err)
+	assert.True(t, r.OK(), "a note does not fail the app")
+	assert.Equal(t, []brief{{"calc", "E-MAN-026", yaml + ":6"}}, briefs(r.Apps[0].Notes))
 }
 
 func TestCheckRefusesWorkspace(t *testing.T) {

@@ -16,7 +16,8 @@ type Change struct{ Field, Key, Before, After string }
 // The changes come in the order of the fields, then by key. A list, such as egress, changes by
 // each item removed or added, removals first, each sorted; a new order is no change, and a field
 // left out equals an empty one. A keyed entry changes as a whole, written as text: a data
-// source's classes, sorted; an access path's "require <rules>", then "; guard" or "; shared",
+// source is "present", whatever classes it states, so only adding or removing one is a change;
+// an access path's "require <rules>", then "; guard" or "; shared",
 // then "; calls <names>", when they apply, its lists in written order; a served function's
 // "callers <apps>", then "; require <rules>" and "; apps" when they apply, its lists sorted; a
 // job's cron. Egress changes by each host removed or added, then by each key binding, keyed by its
@@ -107,7 +108,7 @@ func emailOf(e *Email) Email {
 func dataText(ds []Data) map[string]string {
 	out := make(map[string]string, len(ds))
 	for _, d := range ds {
-		out[d.Source] = strings.Join(without(d.Classes, nil), ", ")
+		out[d.Source] = "present"
 	}
 	return out
 }

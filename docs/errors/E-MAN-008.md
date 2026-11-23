@@ -1,15 +1,14 @@
-# E-MAN-008: invalid data classes
+# E-MAN-008: invalid data class
 
-Every data source in the permission list (`aicoded.yaml`) says which classes of data it holds. A class is one of four, from the least sensitive to the most: `public`, `internal`, `confidential` and `personal`. The app type that security defines sets the highest class an app of that type may hold, and a class above it needs approval. This entry has no classes, or a class that is not one of the four. The classes `health`, `hr` and `card` are not allowed at all (E-MAN-024).
+A data source in the permission list (`aicoded.yaml`) names a class that is not one of the four: `public`, `internal`, `confidential` and `personal`, written in lower case. Classes in the permission list are optional and decide nothing: your security admin sets the class of each outside source in the console, so `aicoded check` notes every `classes` it finds (E-MAN-026). The classes `health`, `hr` and `card` are not allowed at all (E-MAN-024).
 
 ```yaml
 data:
   - source: sqldb
     classes: [secret]              # wrong: not a class
-  - source: filestore:invoices
-    classes: [internal, personal]  # right
+  - source: filestore:invoices     # right: no classes
 ```
 
 See [the permission list](../guides/permission-list.md).
 
-**Fix:** use public, internal, confidential or personal, such as `classes: [internal]`, for the data the source holds.
+**Fix:** remove `classes` from the source, or use public, internal, confidential or personal

@@ -12,6 +12,9 @@ import (
 
 const everyone = "audience: {internal: [everyone]}\n"
 
+// minimal is the smallest valid permission list.
+const minimal = "app: a1\n" + everyone
+
 // problem returns the one problem Parse reports in src.
 func problem(t *testing.T, src string) *errs.Error {
 	_, err := manifest.Parse(manifest.FileName, []byte(src))
