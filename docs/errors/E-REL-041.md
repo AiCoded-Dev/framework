@@ -8,4 +8,4 @@ data:
     classes: [internal]            # keep until the server's runner is v0.16.0 or newer
 ```
 
-**Fix:** the platform's operator updates the runner of the server; until then keep `classes` in data
+**Fix:** the platform's operator updates the runner of the server; until then keep classes in data

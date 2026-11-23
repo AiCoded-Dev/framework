@@ -8,4 +8,4 @@ data:
   - source: connector:crm          # refused: no target provides connectors yet
 ```
 
-**Fix:** remove the connector from data: connectors come later
+**Fix:** remove the connector from data in aicoded.yaml, commit, and publish again
