@@ -5,7 +5,6 @@
 //
 //	data:
 //	  - source: filestore:invoices
-//	    classes: [internal]
 //
 // [Open] returns the store as a [Store], which is an fs.FS, so fs.ReadFile and fs.WalkDir work
 // with it. [Store.WriteFile] and [Store.Create] write a file, which appears, whole, only when the

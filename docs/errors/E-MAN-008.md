@@ -11,4 +11,4 @@ data:
 
 See [the permission list](../guides/permission-list.md).
 
-**Fix:** remove `classes` from the source, or use public, internal, confidential or personal
+**Fix:** remove classes from the source, or use public, internal, confidential or personal

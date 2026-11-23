@@ -519,7 +519,8 @@ func (c *checker) checkData(ds []Data, n *yaml.Node) {
 				c.add(at, "E-MAN-024", fmt.Sprintf("data class %q of %s is not allowed: apps may not hold health, HR or card data", class, d.Source),
 					fmt.Sprintf("remove %s from the classes of %s, and the data from the app", class, d.Source))
 			case !slices.Contains(Classes, class):
-				c.add(at, "E-MAN-008", fmt.Sprintf("data class %q of %s is not %s", class, d.Source, classList), "use "+classList)
+				c.add(at, "E-MAN-008", fmt.Sprintf("data class %q of %s is not %s", class, d.Source, classList),
+					fmt.Sprintf("remove classes from %s, or use %s", d.Source, classList))
 			}
 		}
 	}

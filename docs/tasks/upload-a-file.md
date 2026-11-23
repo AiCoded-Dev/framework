@@ -5,9 +5,9 @@ new user in the people example, which it keeps in its store `photos` as `<login>
 
 ## Steps
 
-1. Declare the store in the permission list, under `data`: `- source: filestore:photos` with
-   `classes: [internal]`. Open it once, in `Deps.Start`, with `filestore.Open(ctx, "photos")`,
-   as [Start a new app](new-app.md) shows.
+1. Declare the store in the permission list, under `data`: `- source: filestore:photos`. Open it
+   once, in `Deps.Start`, with `filestore.Open(ctx, "photos")`, as [Start a new app](new-app.md)
+   shows.
 2. Add file fields to the form, such as
    `<ssr:input name="photo" type="file" required accept="image/*" id="photo"/>`, with `multiple`
    for several files. A form with a file field posts as `multipart/form-data`; people's says so

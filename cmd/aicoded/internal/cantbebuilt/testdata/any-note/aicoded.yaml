@@ -3,4 +3,3 @@ audience:
   internal: [everyone]
 data:
   - source: sqldb
-    classes: [internal]

@@ -104,11 +104,12 @@ Publishing uses these codes:
   the checks read.
 - E-GATE-038 is a note, which does not stop a publish: a page the simulated attacks did not
   reach.
-- E-GATE-039 to E-GATE-048 are notes, which do not stop a publish, that say why its release
-  *Needs approval*: an audience group, a data class, a mail domain or an outside service that the
-  app type does not allow, people outside the company, a destructive schema change, data that
-  reaches mail in a new way, a page open to more people than before, a function of `rpc/` open
-  to more callers than before, and a key bound to an outside service that is new or changed.
+- E-GATE-039 to E-GATE-049 are notes, which do not stop a publish, that say why its release
+  *Needs approval*: an audience group, an outside source's data class, a mail domain or an
+  outside service that the app type does not allow, people outside the company, a destructive
+  schema change, data that reaches mail in a new way, a page open to more people than before, a
+  function of `rpc/` open to more callers than before, a key bound to an outside service that is
+  new or changed, and an outside source that has no class in the source registry yet.
 
 Schema changes use these codes:
 
@@ -134,7 +135,7 @@ Notes on where data goes, which never stop a check or a publish, use these codes
 
 - E-DATA-001: data from the app's database, its files, its inbox or a secret that a call of
   `mailer.Send` may send.
-- E-DATA-002: a data class that the permission list adds.
+- E-DATA-002: no longer reported; it noted a data class that the permission list added.
 
 Releasing uses these codes, each a release that the platform refuses before anything runs:
 
@@ -167,6 +168,10 @@ Releasing uses these codes, each a release that the platform refuses before anyt
 - E-REL-022: a setting or a secret that the permission list declares and that has no value set
   in the console.
 - E-REL-023: a release or a rollback that *Needs approval*, asked for by the platform's operator.
+- E-REL-040: a permission list that names a connector, which no target provides yet; a preview
+  is refused the same way.
+- E-REL-041: a permission list with a data source without `classes`, on a server whose runner is
+  older than v0.16.0 or has not said its version; a preview is refused the same way.
 
 Approving an approval card in the console uses these codes, each an approval that the platform
 refuses, so that nothing is released. The card still waits, unless E-REL-026 refuses it because

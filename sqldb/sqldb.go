@@ -30,7 +30,7 @@ func Open(ctx context.Context) (*sql.DB, error) {
 	sock := filepath.Join(s.Dir, runnerproto.MySQLSocket)
 	if _, err := os.Stat(sock); errors.Is(err, fs.ErrNotExist) {
 		return nil, errs.New("E-MAN-010", "the app's SQL database is not declared",
-			"add - source: sqldb with its classes to data in aicoded.yaml")
+			"add - source: sqldb to data in aicoded.yaml")
 	}
 	cfg := mysql.NewConfig()
 	cfg.Net, cfg.Addr, cfg.User = "unix", sock, "app"

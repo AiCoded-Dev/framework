@@ -530,7 +530,7 @@ func TestDescribeToolLocalSetup(t *testing.T) {
 	yaml := filepath.Join(root, "hello", "aicoded.yaml")
 	list, err := os.ReadFile(yaml)
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(yaml, append(list, "data:\n  - {source: sqldb, classes: [internal]}\n"...), 0o600))
+	require.NoError(t, os.WriteFile(yaml, append(list, "data:\n  - {source: sqldb}\n"...), 0o600))
 	testhome.DevYAML(t, os.Getenv("HOME"), "workspaces:\n  "+root+`:
     mysql: root:pw-SHOULD-NOT-LEAK@unix(/var/run/mysqld/mysqld.sock)/
     personas: [{name: alice, roles: [editor]}]

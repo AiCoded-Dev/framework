@@ -4,6 +4,19 @@ Changes to the API that AI assistants build apps with. Newest first.
 
 ## Unreleased
 
+- `classes` in `data` of the permission list are optional and decide nothing: never write them,
+  and remove them where you find them. A source is listed by its name alone, such as
+  `- source: sqldb`. Your security admin sets the class of each outside source, such as a
+  connector, in the console; the app's own database and file stores are protected by who may open
+  the app and each page, and by where data may leave it. `aicoded check` notes each source that
+  still lists `classes` (E-MAN-026, which does not stop a check or a publish); a class outside
+  `public`, `internal`, `confidential` and `personal` is still E-MAN-008, and `health`, `hr` or
+  `card` still E-MAN-024. The fixes of E-MAN-008, E-MAN-010 and E-MAN-011 no longer ask for
+  classes. The note E-DATA-002 on a new data class is no longer reported. An outside
+  source with no class in the source registry *Needs approval* (E-GATE-049); a list that names a
+  connector is refused at release (E-REL-040), and one without `classes` on a server whose runner
+  is older than v0.16.0 (E-REL-041), where you keep `classes` until the operator updates it.
+
 - Every publish that passes is held for its owner's preview: it does not go live, and has no
   approval card, until its owner asks for its release (`release.state` `held`, the text
   `Held for preview, not live: its owner asks for its release with aicoded release <id>.`, and the

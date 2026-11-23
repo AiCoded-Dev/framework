@@ -1,0 +1,11 @@
+# E-REL-040: a connector that no target provides
+
+The app's permission list names a connector, `connector:<name>`, in `data`, and no target the platform runs apps on provides connectors yet. The runner could not give the app what the list asks for, so the platform refuses the release, and a preview, before anything runs; the version that runs now keeps running. The message names the connectors. See [the permission list](../guides/permission-list.md).
+
+```yaml
+data:
+  - source: sqldb
+  - source: connector:crm          # refused: no target provides connectors yet
+```
+
+**Fix:** remove the connector from data: connectors come later

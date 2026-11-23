@@ -11,7 +11,6 @@ Declare the database in the permission list:
 ```yaml
 data:
   - source: sqldb
-    classes: [internal]
 ```
 
 Without it, `sqldb.Open` fails with E-MAN-010. App code never opens a database itself:

@@ -9,7 +9,6 @@ the files, a store holds only this app's files, and no name can lead out of it.
 ```yaml
 data:
   - source: filestore:photos
-    classes: [internal]
 ```
 
 Open it once, like the database, in `OnStart`, and share it through `deps.Deps`:

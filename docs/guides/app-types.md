@@ -1,9 +1,9 @@
 # App types: what needs approval and what does not
 
 Security approves what a kind of app may do, not each app's code. It does that with app types:
-an app type says who its apps may serve, the data they may hold, where their mail may go and
-which outside services they may call. When a publish passes the security checks, the platform
-compares the app's permission list with its app type and decides whether the release is
+an app type says who its apps may serve, the outside data they may read, where their mail may
+go and which outside services they may call. When a publish passes the security checks, the
+platform compares the app's permission list with its app type and decides whether the release is
 *Pre-approved*, *Needs approval* or *Not allowed*. This guide covers app types, that decision,
 the group map, the source registry, and what `aicoded publish` shows.
 
@@ -18,7 +18,7 @@ its group map, in the console; every change has a change record.
 | The app type allows | Internal tool |
 |---|---|
 | Who uses it, `audience.internal` | anyone in the company: `everyone` and every group |
-| Data, the highest class in `data` | `internal` |
+| Data, the highest class of an outside source in `data` | `internal` |
 | Mail, `email.to_domains` | the company's own domains: those its people sign in with, and its verified mail domains |
 | Outside services, `egress` | none |
 
@@ -88,7 +88,8 @@ Whatever the app type allows, a release needs approval when:
 Each of these is *Pre-approved* within the app type, and needs approval beyond it:
 
 - an entry of `audience.internal` the type does not allow (E-GATE-039);
-- a data class above the type's highest one, in `data` or in the source registry (E-GATE-040);
+- an outside source whose class in the source registry is above the type's highest one
+  (E-GATE-040), or that has no class there yet (E-GATE-049);
 - a domain in `email.to_domains` the type does not allow (E-GATE-041);
 - a host in `egress` the type does not allow (E-GATE-042).
 
@@ -123,23 +124,28 @@ and sees E-RUN-006.
 
 ## The source registry
 
-The classes in `data` are what the builder declares. Security knows better what some sources
-hold, so the source registry lets your security admin set the class of each of an app's sources,
-such as `sqldb` or `filestore:invoices`. The highest of the declared class and the registry's
-class counts:
+A data class is known only for data that exists before the app: outside sources, which security
+labels. The source registry lets your security admin set the class of each outside source an
+app reads, such as `connector:crm`, in the console; `classes` in `data` decide nothing
+(E-MAN-026). For an outside source:
 
-- a registry class above the app type's highest one needs approval (E-GATE-040), even when
-  `data` says less;
-- `health`, `hr` or `card` in the registry is *Not allowed* (E-REL-021): the app is never
-  released.
+- a registry class above the app type's highest one needs approval (E-GATE-040);
+- no registry class yet needs approval too (E-GATE-049), until your security admin sets one.
 
-Declare the classes your data really has, so the decision matches what security expects.
+No target provides connectors yet, so a release whose permission list names one is refused
+(E-REL-040).
+
+The app's own database and file stores hold what people type into them, so they have no class:
+they are protected by who may open the app and each page, and by where data may leave it. For
+any source, the app's own included, `health`, `hr` or `card` in the registry is *Not allowed*
+(E-REL-021): the app is never released.
 
 ## The codes
 
 - E-REL-019, E-REL-020 and E-REL-021: a publish that fails when it is decided, and a release
   that is refused for the same reason.
-- E-GATE-039 to E-GATE-048: the reasons a release needs approval, as notes, which do not stop a
+- E-REL-040: a release whose permission list names a connector, which no target provides yet.
+- E-GATE-039 to E-GATE-049: the reasons a release needs approval, as notes, which do not stop a
   publish.
 - E-MAN-024: what is *Not allowed* in any permission list.
 - E-RUN-006: the page of a viewer outside the app's audience.

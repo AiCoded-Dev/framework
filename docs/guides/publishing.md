@@ -170,12 +170,12 @@ security checks, which the change record names too.
 | `sbom` | L3 Known weaknesses | lists the app's modules with Syft, as an SBOM | nothing |
 | `capabilities` | L2 Stays in its limits | follows the app's calls to the network, files and other capabilities with capslock | nothing |
 | `migrations` | L9 Safe data changes | checks the draft of schema changes that the publish carried, `.aicoded/migration.sql`, with the rules of `aicoded check`, and refuses a commit that holds the draft; a destructive change is the note E-MIG-003 | E-MIG-001, E-MIG-002 and E-MIG-006 |
-| `data` | L8 Stays in its limits | notes the data that may reach the app's mail, as `aicoded check` finds it, and each data class that the permission list adds | nothing |
+| `data` | L8 Stays in its limits | notes the data that may reach the app's mail, as `aicoded check` finds it | nothing |
 | `build` | L1 Approved parts only | builds the app's program | a build that fails |
 | `tests` | L1 Approved parts only | runs the tests with `-race` | a failing test (E-CHK-004) |
 | `attacks` | L7 Simulated attacks | starts the app it built and attacks it: requests without a session or a role, another viewer on each guarded page, and markup in every field | E-GATE-029 to E-GATE-034 and E-GATE-036 |
 | `personal-data` | L7 Simulated attacks | searches what the app wrote during the attacks, its output and its spans, for what was entered in its forms | E-GATE-035 and E-GATE-037 |
-| `decision` | L10 Approval if needed | decides on the release against the app type: *Pre-approved* or *Needs approval*, with each reason a note (E-GATE-039 to E-GATE-048); see [app types](app-types.md) | an app type, a group or a role that the organisation does not have, or data its source registry does not allow (E-REL-019 to E-REL-021), and a permission list that the platform's rules refuse whatever the app's framework version, such as a data class outside the four (E-MAN-008) or E-MAN-024 |
+| `decision` | L10 Approval if needed | decides on the release against the app type: *Pre-approved* or *Needs approval*, with each reason a note (E-GATE-039 to E-GATE-049); see [app types](app-types.md) | an app type, a group or a role that the organisation does not have, or data its source registry does not allow (E-REL-019 to E-REL-021), and a permission list that the platform's rules refuse whatever the app's framework version, such as a data class outside the four (E-MAN-008) or E-MAN-024 |
 
 `checkout` and `modules` come first, and a problem in either skips the rest. The steps from
 `check` to `data` run no code of the app, and they run whatever one of them finds, so one
@@ -213,13 +213,12 @@ change record counts the notes, and security sees them, so fix them when you can
   block;
 - E-GATE-025: a directive silences a check;
 - E-GATE-038: a page the simulated attacks did not reach, which the change record lists too;
-- E-GATE-039 to E-GATE-048: why the release *Needs approval*, as [app types](app-types.md)
+- E-GATE-039 to E-GATE-049: why the release *Needs approval*, as [app types](app-types.md)
   explains;
 - E-MIG-003: a destructive schema change, which makes the release *Needs approval* and stops the
   app briefly while it is applied;
 - E-DATA-001: data from the app's database, its files, its inbox or a secret that the app's mail
-  may send;
-- E-DATA-002: a data class that the permission list adds, which the app did not have before.
+  may send.
 
 A known weakness that the app calls stops the publish when its score is 9.0 or more: the highest
 CVSS score of the weakness and its aliases, such as its CVE id, in the OSV database (E-GATE-020).
@@ -468,7 +467,8 @@ Security will approve what the app may do, not its code. The permission list is 
 read it before you publish:
 
 - `class`, `owner` and `audience` name its app type, who owns it and who may use it.
-- `data` names everything the app stores or reads, with its classes.
+- `data` names everything the app stores or reads. Your security admin sets the class of each
+  outside source it reads in the console.
 - `egress` names the outside services it calls, `email` where its mail can go, and `schedule`
   the jobs it runs on its own.
 - `settings` and `secrets` name what it is configured with, and `modules` the third-party code
@@ -497,11 +497,14 @@ says which sections are enforced today, and which the platform only records for 
 - E-GATE-029 to E-GATE-037: what the simulated attacks find in the running app.
 - E-MIG-001 to E-MIG-007: the draft of schema changes, and the migrations a release applies.
 - E-REL-019 to E-REL-021: a publish that fails when the platform decides on its release.
+- E-REL-040 and E-REL-041: a release or preview that the platform refuses: one whose permission
+  list names a connector, which no target provides yet, or one with a data source without
+  `classes` on a server whose runner is too old for it.
 - E-REL-029 and E-REL-030: a preview that the platform does not start.
 - E-REL-037 and E-REL-038: a release that the platform refuses, of a publish that is not held or
   that a newer publish superseded.
-- E-GATE-021 to E-GATE-025, E-GATE-038 to E-GATE-048, E-MIG-003, E-DATA-001, E-DATA-002 and
-  E-REL-039: notes, which do not stop a publish.
+- E-GATE-021 to E-GATE-025, E-GATE-038 to E-GATE-049, E-MIG-003, E-DATA-001 and E-REL-039:
+  notes, which do not stop a publish.
 
 `aicoded explain <code>` prints the page of each, as does the `howto` tool of `aicoded mcp`.
 

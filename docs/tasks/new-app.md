@@ -24,9 +24,7 @@ app with no pages.
      internal: [everyone]
    data:
      - source: sqldb
-       classes: [internal]
      - source: filestore:photos
-       classes: [internal]
    email:
      from: people@acme.example
      to_domains: [acme.example]
@@ -221,7 +219,6 @@ audience:
   internal: [everyone]
 data:
   - source: sqldb
-    classes: [internal]
 # access is written by aicoded generate from <ssr:access>; do not edit it
 access: {}
 # services is written by aicoded generate from rpc/ and the clients in services/; do not edit it

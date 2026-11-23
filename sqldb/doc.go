@@ -7,7 +7,6 @@
 //
 //	data:
 //	  - source: sqldb
-//	    classes: [internal]
 //
 // The app's tables come from its schema changes, never from its code. Write the next change in
 // the draft .aicoded/migration.sql, which stays out of git and goes to the platform with

@@ -3,9 +3,7 @@ audience:
   internal: [everyone]
 data:
   - source: sqldb
-    classes: [internal]
   - source: filestore:docs
-    classes: [internal]
 email:
   from: app@blocks.test
   to_domains: [blocks.test]

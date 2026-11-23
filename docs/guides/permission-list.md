@@ -17,9 +17,7 @@ audience:
   external: []                     # outside people, such as [idp:partners, magic-link]
 data:
   - source: sqldb                  # the app's own SQL database
-    classes: [internal]
   - source: filestore:photos       # the app's file store named photos
-    classes: [internal]
 egress: [api.partner.example]      # outside services it calls, over HTTPS
 email:
   from: rooms@acme.example         # the one address the app sends from
@@ -66,17 +64,21 @@ or left empty, is not stated.
   An audience that lists no one is *Not allowed* (E-MAN-024): every app is used by people who
   sign in. `aicoded init` starts with `internal: [everyone]`. On the platform, each group is a
   name of the organisation's group map (E-REL-020).
-- `data` lists the sources of data the app reaches, each with the `classes` of data it holds:
-  at least one of `public`, `internal`, `confidential` and `personal`, from the least sensitive
-  to the most (E-MAN-008). The app type sets the highest class its apps may hold. Health, HR and
-  payment card data, the classes `health`, `hr` and `card`, are *Not allowed* in any app
-  (E-MAN-024).
+- `data` names the sources of data the app reaches, and nothing more:
   - `sqldb` is the app's own SQL database; see [the SQL database](sql-database.md).
   - `filestore:<name>` is one of its file stores; see [file stores](file-stores.md).
   - `connector:<name>` names a company system the app reads with each viewer's own access. No
-    building block reads one yet.
+    building block reads one yet, and a release whose list names one is refused (E-REL-040).
 
   Names are lower-case letters, digits and dashes, and each source is listed once (E-MAN-007).
+  The list states no class of data. Your security admin sets the class of each outside source,
+  such as a connector, in the console, and the app type sets the highest class its apps may read.
+  The app's own database and file stores are protected by who may open the app and each page,
+  `audience` and `access`, and by where data may leave it, `email.to_domains` and `egress`. A
+  source that still lists `classes` gets a note (E-MAN-026): remove them. Health, HR and payment
+  card data are *Not allowed* in any app: `health`, `hr` or `card` in `classes` fails (E-MAN-024),
+  and so does such a class your security admin sets on any source, the app's own included
+  (E-REL-021).
 - `egress` lists the outside services the app calls over HTTPS on port 443. An entry is a host
   alone, or a host with a key that the runner adds to every request to it:
 
@@ -201,12 +203,12 @@ without reading its code.
 
 - `data`, `egress`, `email`, `settings`, `secrets`, `modules`, `access` and `services` are
   enforced as above, by the runner, `aicoded check` and the delivery pipeline.
-- `class`, `audience`, `data`, `email.to_domains` and the hosts of `egress` are compared with
-  the app type when a publish passes, and decide whether its release is *Pre-approved* or *Needs
-  approval*; see [app types](app-types.md). A key that is new, or that goes to a host in another
-  way than in the app's live release, always *Needs approval*: the approver sees which key goes
-  to which outside service. The runner lets in only the people `audience` names, through
-  the organisation's group map.
+- `class`, `audience`, the outside sources in `data`, `email.to_domains` and the hosts of
+  `egress` are compared with the app type when a publish passes, and decide whether its release
+  is *Pre-approved* or *Needs approval*; see [app types](app-types.md). A key that is new, or
+  that goes to a host in another way than in the app's live release, always *Needs approval*:
+  the approver sees which key goes to which outside service. The runner lets in only the people
+  `audience` names, through the organisation's group map.
 - The platform records the other fields, `owner`, `schedule`, `size`, `resources` and `ttl`,
   and shows each change to the permission list in the app's change record. Holding the app to
   them comes later, with limits. Until the platform runs schedules, a release to production

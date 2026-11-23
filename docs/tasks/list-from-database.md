@@ -6,9 +6,8 @@ rows.
 
 ## Steps
 
-1. Declare the database in the permission list, under `data`: `- source: sqldb` with
-   `classes: [internal]`. Open it once, in `Deps.Start`, with `sqldb.Open(ctx)`, as
-   [Start a new app](new-app.md) shows. There is no DSN: the runner logs in as the app's own
+1. Declare the database in the permission list, under `data`: `- source: sqldb`. Open it once,
+   in `Deps.Start`, with `sqldb.Open(ctx)`, as [Start a new app](new-app.md) shows. There is no DSN: the runner logs in as the app's own
    database user.
 2. Create the table in the app's draft of schema changes, `.aicoded/migration.sql`, never in app
    code (E-LINT-013). The draft stays out of git, and `aicoded publish` sends it with the commit;

@@ -29,7 +29,7 @@ func TestDataClasses(t *testing.T) {
 
 	e := problem(t, "app: a1\n"+everyone+"data:\n  - source: sqldb\n    classes: [secret]\n")
 	assert.Equal(t, []string{"aicoded.yaml:4", "E-MAN-008", `data class "secret" of sqldb is not public, internal, confidential or personal`,
-		"use public, internal, confidential or personal"}, []string{e.Pos, e.Code, e.Msg, e.Fix})
+		"remove classes from sqldb, or use public, internal, confidential or personal"}, []string{e.Pos, e.Code, e.Msg, e.Fix})
 
 	e = problem(t, "app: a1\n"+everyone+"data:\n  - source: sqldb\n    classes: [internal, hr]\n")
 	assert.Equal(t, []string{"aicoded.yaml:4", "E-MAN-024", `data class "hr" of sqldb is not allowed: apps may not hold health, HR or card data`,

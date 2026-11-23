@@ -191,7 +191,6 @@ func TestDescribeReach(t *testing.T) {
 	data = bytes.Replace(data, []byte("  internal: [everyone]\n"), []byte("  external: [magic-link]\n"), 1)
 	require.NoError(t, os.WriteFile(yaml, append(data, `data:
   - source: connector:crm
-    classes: [internal]
 egress:
   - hooks.partner.example
   - {host: api.partner.example, secret: token, header: Authorization, prefix: "Bearer "}
@@ -249,7 +248,7 @@ func TestDescribeLocal(t *testing.T) {
 	yaml := filepath.Join(root, "hello", "aicoded.yaml")
 	data, err := os.ReadFile(yaml)
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(yaml, append(data, "data:\n  - {source: sqldb, classes: [internal]}\n"...), 0o600))
+	require.NoError(t, os.WriteFile(yaml, append(data, "data:\n  - {source: sqldb}\n"...), 0o600))
 	testhome.DevYAML(t, os.Getenv("HOME"), leaky(root))
 
 	s, out := describeText(t, root, "hello")

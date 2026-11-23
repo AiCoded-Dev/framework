@@ -3,9 +3,7 @@ audience:
   internal: [everyone]
 data:
   - source: sqldb
-    classes: [internal]
   - source: filestore:photos
-    classes: [internal]
 email:
   from: people@acme.example
   to_domains: [acme.example]

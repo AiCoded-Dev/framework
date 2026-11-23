@@ -47,7 +47,7 @@ func Open(ctx context.Context, name string) (*Store, error) {
 	_, err := st.client.Stat(ctx, connect.NewRequest(&runnerv1.StatRequest{Store: name, Name: "."}))
 	if connect.CodeOf(err) == connect.CodePermissionDenied {
 		return nil, errs.New("E-MAN-011", fmt.Sprintf("the file store %q is not declared", name),
-			fmt.Sprintf("add - source: filestore:%s with its classes to data in aicoded.yaml", name))
+			fmt.Sprintf("add - source: filestore:%s to data in aicoded.yaml", name))
 	}
 	if err != nil {
 		return nil, fmt.Errorf("filestore: open %q: %w", name, err)
