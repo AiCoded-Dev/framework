@@ -26,7 +26,8 @@ func ClassNotes(path string, data []byte) []*errs.Error {
 		}
 		notes = append(notes, errs.At(fmt.Sprintf("%s:%d", path, d.Line), "E-MAN-026",
 			fmt.Sprintf("data source %s lists classes, which no longer decide anything", source),
-			fmt.Sprintf("remove classes from %s: your security admin sets the class of each outside source in the console", source)))
+			fmt.Sprintf("remove classes from %s once go.mod requires aicoded.dev/framework v0.14.0 or newer: your security admin "+
+				"sets the class of each outside source in the console", source)))
 	}
 	return notes
 }

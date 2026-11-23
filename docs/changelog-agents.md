@@ -15,7 +15,10 @@ Changes to the API that AI assistants build apps with. Newest first.
   E-MAN-008, and `health`, `hr` or `card` still E-MAN-024. The fixes of E-MAN-008, E-MAN-010 and
   E-MAN-011 no longer ask for classes. The note E-DATA-002 on a new data class is no longer
   reported. An outside source with no class in the source registry *Needs approval*
-  (E-GATE-049), and a list that names a connector is refused at release (E-REL-040).
+  (E-GATE-049), and a list that names a connector is refused at release (E-REL-040). With
+  `aicoded.dev/framework` older than v0.14.0 in `go.mod`, update the framework first, or keep
+  `classes`: the delivery pipeline checks the app with the framework version in its `go.mod`, which
+  still refuses a data source without classes (E-MAN-008).
 
 - Every publish that passes is held for its owner's preview: it does not go live, and has no
   approval card, until its owner asks for its release (`release.state` `held`, the text
