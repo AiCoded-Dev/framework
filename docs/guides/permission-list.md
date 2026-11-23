@@ -68,7 +68,8 @@ or left empty, is not stated.
   - `sqldb` is the app's own SQL database; see [the SQL database](sql-database.md).
   - `filestore:<name>` is one of its file stores; see [file stores](file-stores.md).
   - `connector:<name>` names a company system the app reads with each viewer's own access. No
-    building block reads one yet, and a release whose list names one is refused (E-REL-040).
+    building block reads one yet, and a publish whose list names one fails when the platform
+    decides on its release (E-REL-040).
 
   Names are lower-case letters, digits and dashes, and each source is listed once (E-MAN-007).
   The list states no class of data. Your security admin sets the class of each outside source,

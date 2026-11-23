@@ -132,8 +132,8 @@ app reads, such as `connector:crm`, in the console; `classes` in `data` decide n
 - a registry class above the app type's highest one needs approval (E-GATE-040);
 - no registry class yet needs approval too (E-GATE-049), until your security admin sets one.
 
-No target provides connectors yet, so a release whose permission list names one is refused
-(E-REL-040).
+No target provides connectors yet, so a publish whose permission list names one fails when the
+platform decides on its release (E-REL-040).
 
 The app's own database and file stores hold what people type into them, so they have no class:
 they are protected by who may open the app and each page, and by where data may leave it. For
@@ -144,7 +144,7 @@ any source, the app's own included, `health`, `hr` or `card` in the registry is 
 
 - E-REL-019, E-REL-020 and E-REL-021: a publish that fails when it is decided, and a release
   that is refused for the same reason.
-- E-REL-040: a release whose permission list names a connector, which no target provides yet.
+- E-REL-040: a publish whose permission list names a connector, which no target provides yet.
 - E-GATE-039 to E-GATE-049: the reasons a release needs approval, as notes, which do not stop a
   publish.
 - E-MAN-024: what is *Not allowed* in any permission list.

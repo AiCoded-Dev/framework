@@ -269,9 +269,10 @@ passed
   once the new version serves, followed by `Live at <address>`, the address people open, such as
   `https://room-maintenance.acme.apps.aicoded.cloud/`.
 - `Pre-approved by app type <type>: waiting to go live: <reason>.`: its release was asked for, and
-  waits for the platform's setup that the reason names, such as a setting with no value
-  (E-REL-022) or a runner too old for the permission list (E-REL-041); it goes live by itself once
-  that is fixed.
+  waits for what the reason names: a setting or secret with no value, which it names (E-REL-022),
+  or the platform's setup, such as a runner too old for the permission list (E-REL-041), as the
+  code and `the platform is not ready to release it yet; it goes live by itself once the platform's
+  operator fixes it`; it goes live by itself once that is fixed.
 - `Needs approval:`, then a line for each reason, then
   `An approver must approve it before it goes live.`: its release was asked for, and the
   permission list asks for more than the app type allows, or the release holds a change that
@@ -500,7 +501,9 @@ says which sections are enforced today, and which the platform only records for 
   history and its modules.
 - E-GATE-029 to E-GATE-037: what the simulated attacks find in the running app.
 - E-MIG-001 to E-MIG-007: the draft of schema changes, and the migrations a release applies.
-- E-REL-019 to E-REL-021: a publish that fails when the platform decides on its release.
+- E-REL-019 to E-REL-021: a publish that fails when the platform decides on its release. So
+  does one whose permission list asks for what the platform does not run yet: E-REL-004,
+  E-REL-007, E-REL-017 (a schedule) and E-REL-040 (a connector).
 - E-REL-040 and E-REL-041: a release or preview that the platform refuses: one whose permission
   list names a connector, which no target provides yet, or one with a data source without
   `classes` on a server whose runner is too old for it.

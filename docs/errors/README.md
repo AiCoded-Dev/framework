@@ -168,8 +168,8 @@ Releasing uses these codes, each a release that the platform refuses before anyt
 - E-REL-022: a setting or a secret that the permission list declares and that has no value set
   in the console.
 - E-REL-023: a release or a rollback that *Needs approval*, asked for by the platform's operator.
-- E-REL-040: a permission list that names a connector, which no target provides yet; a preview
-  is refused the same way.
+- E-REL-040: a permission list that names a connector, which no target provides yet; a publish
+  with one fails when the platform decides on its release, and a preview is refused the same way.
 - E-REL-041: a permission list with a data source without `classes`, on a server whose runner is
   older than v0.16.0 or has not said its version; a preview is refused the same way.
 
