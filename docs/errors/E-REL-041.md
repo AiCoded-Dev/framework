@@ -1,6 +1,6 @@
 # E-REL-041: a runner too old for data sources without classes
 
-The app's permission list has a data source without `classes`, and the runner of the server the app runs on is older than v0.16.0, the first that takes such a list, or has not said its version. An older runner refuses such a list, so the platform does not start the release, or a preview, there; the version that runs now keeps running. The message names the server and its runner's version. `classes` decide nothing, so keeping them changes no decision: `aicoded check` notes each (E-MAN-026), and the note does not stop a publish.
+The app's permission list has a data source without `classes`, and the runner of the server the app runs on is older than v0.16.0, the first that takes such a list, or has not said its version. An older runner refuses such a list, so the platform does not start the release, or a preview, there; the version that runs now keeps running. The message names the server, and its runner's version when the runner reported a released one. `classes` decide nothing, so keeping them changes no decision: `aicoded check` notes each (E-MAN-026), and the note does not stop a publish.
 
 ```yaml
 data:
