@@ -268,6 +268,10 @@ passed
   `aicoded release` or `--release`, and the platform releases it on its own; the line says `live`
   once the new version serves, followed by `Live at <address>`, the address people open, such as
   `https://room-maintenance.acme.apps.aicoded.cloud/`.
+- `Pre-approved by app type <type>: waiting to go live: <reason>.`: its release was asked for, and
+  waits for the platform's setup that the reason names, such as a setting with no value
+  (E-REL-022) or a runner too old for the permission list (E-REL-041); it goes live by itself once
+  that is fixed.
 - `Needs approval:`, then a line for each reason, then
   `An approver must approve it before it goes live.`: its release was asked for, and the
   permission list asks for more than the app type allows, or the release holds a change that

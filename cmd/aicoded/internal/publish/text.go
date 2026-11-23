@@ -165,7 +165,7 @@ func Replaced(r platform.Release) string {
 	return s
 }
 
-// progress says how far the release of r got.
+// progress says how far the release of r got, and for a due one why it waits, when the platform says.
 func progress(r platform.Release) string {
 	switch {
 	case r.Live:
@@ -174,6 +174,8 @@ func progress(r platform.Release) string {
 		return "being released"
 	case r.State == "replaced":
 		return "replaced by a newer release"
+	case r.State == "due" && r.Reason != "":
+		return "waiting to go live" + reason(r.Reason)
 	case r.State == "due":
 		return "going live"
 	case r.State != "":

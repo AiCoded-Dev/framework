@@ -34,8 +34,12 @@ func TestWriteTextDecision(t *testing.T) {
 		release *platform.Release
 		want    string
 	}{
-		"none":    {nil, ""},
-		"R1 due":  {&platform.Release{Tier: "R1", AppType: "internal-tool@builtin", State: "due"}, "  Pre-approved by app type internal-tool: going live.\n"},
+		"none":   {nil, ""},
+		"R1 due": {&platform.Release{Tier: "R1", AppType: "internal-tool@builtin", State: "due"}, "  Pre-approved by app type internal-tool: going live.\n"},
+		"R1 due, waits": {&platform.Release{Tier: "R1", AppType: "internal-tool@builtin", State: "due", Reason: "E-REL-041: the runner of " +
+			"server s1 is v0.15.0, older than v0.16.0; fix: the platform's operator updates the runner of the server"},
+			"  Pre-approved by app type internal-tool: waiting to go live: E-REL-041: the runner of server s1 is v0.15.0, older than " +
+				"v0.16.0; fix: the platform's operator updates the runner of the server.\n"},
 		"R1 live": {&platform.Release{Tier: "R1", AppType: "finance@3", State: "released", Live: true}, "  Pre-approved by app type finance: live.\n"},
 		"R1 at": {&platform.Release{Tier: "R1", AppType: "finance@3", State: "released", Live: true, URL: "https://demo.acme.apps.aicoded.cloud/"},
 			"  Pre-approved by app type finance: live.\n  Live at https://demo.acme.apps.aicoded.cloud/\n"},
