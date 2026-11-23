@@ -7,4 +7,4 @@ data:
   - source: connector:crm          # no class in the source registry yet
 ```
 
-**Fix:** ask your security admin to set the class of the connector in the console
+**Fix:** an approver sees the outside source with no class on the approval card; to stay Pre-approved, ask your security admin to set its class in the console
