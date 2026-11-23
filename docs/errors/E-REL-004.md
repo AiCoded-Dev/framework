@@ -3,9 +3,9 @@
 For now the platform releases only apps used by people of the organisation: those that
 `audience.internal` names, as `everyone` or `group:<name>`. People outside the company, whom
 `audience.external` names, such as `magic-link` or `idp:<name>`, cannot sign in to an app yet, so
-the platform refuses a release whose permission list has an `external` entry. A publish with one
-fails when the platform decides on its release, at the end of the delivery pipeline, so it gets no
-preview and no approval card. Nothing was released.
+the platform refuses a release whose permission list has an `external` entry. A preview serves
+only the people it invites, so such a publish passes and can be previewed; a request for its
+release is refused. Nothing was released.
 
 ```yaml
 audience:

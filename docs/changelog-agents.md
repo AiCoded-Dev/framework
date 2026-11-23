@@ -16,14 +16,15 @@ Changes to the API that AI assistants build apps with. Newest first.
   E-MAN-011 no longer ask for classes. The note E-DATA-002 on a new data class is no longer
   reported. An outside source with no class in the source registry *Needs approval*
   (E-GATE-049). A publish whose list names a connector (E-REL-040), calls between apps
-  (E-REL-007), a schedule (E-REL-017) or `audience.external` (E-REL-004) fails when the platform
-  decides on its release, at the end of the delivery pipeline, with no preview and no approval
-  card. A *Pre-approved* publish that waits for the platform's setup, as for a runner older than
+  (E-REL-007) or a schedule (E-REL-017) fails when the platform decides on its release, at the end
+  of the delivery pipeline, with no preview and no approval card; one with `audience.external`
+  passes and can be previewed, and a request for its release is refused (E-REL-004). A *Pre-approved* publish that waits for the platform's setup, as for a runner older than
   v0.16.0 (E-REL-041) or a setting with no value (E-REL-022), keeps `release.state` `due` with
   `release.reason` saying why, and `aicoded status` prints `waiting to go live: <reason>` instead
-  of `going live`: for a setting or secret with no value the reason names them; for the rest of
-  the platform's setup it is the code and `the platform is not ready to release it yet; it goes
-  live by itself once the platform's operator fixes it`. An app whose `go.mod` requires
+  of `going live`: for a setting or secret with no value (E-REL-022) and a building block the
+  server's target does not offer (E-REL-011) the reason says which; for the rest of the platform's
+  setup it is the code and `the platform is not ready to release it yet; it goes live by itself once
+  the platform's operator fixes it`. An app whose `go.mod` requires
   `aicoded.dev/framework` older than v0.14.0 is checked by the delivery pipeline with that
   framework, which still needs classes: there `aicoded check` gives no E-MAN-026 and reports a data
   source without classes as E-MAN-008, fixed by `classes: [internal]` or by updating the framework.
