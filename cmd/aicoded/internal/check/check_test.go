@@ -618,6 +618,46 @@ func TestCheckClassNotes(t *testing.T) {
 	assert.Equal(t, []brief{{"calc", "E-MAN-026", yaml + ":6"}}, briefs(r.Apps[0].Notes))
 }
 
+func TestCheckClassesOnAnOlderFramework(t *testing.T) {
+	requireGo(t)
+	root := tempRoot(t)
+	dir := calc(t, root, "calc", false)
+	gomod := filepath.Join(dir, "go.mod")
+	write(t, gomod, read(t, gomod)+"\nrequire aicoded.dev/framework v0.13.0\n")
+	yaml := filepath.Join(dir, "aicoded.yaml")
+	base := read(t, yaml)
+	write(t, yaml, base+"data:\n  - source: sqldb\n    classes: [internal]\n  - source: filestore:a\n")
+	r, err := Run(t.Context(), root, Options{NoTests: true})
+	require.NoError(t, err)
+	assert.Equal(t, []brief{{"calc", "E-MAN-008", yaml + ":8"}}, briefs(r.Apps[0].Problems))
+	assert.Equal(t, "add classes: [internal] to filestore:a, or update aicoded.dev/framework to v0.14.0 or newer", r.Apps[0].Problems[0].Fix)
+	assert.Empty(t, r.Apps[0].Notes, "classes are still needed, so not noted")
+
+	write(t, yaml, base+"data:\n  - source: sqldb\n    classes: [internal]\n")
+	r, err = Run(t.Context(), root, Options{NoTests: true})
+	require.NoError(t, err)
+	assert.True(t, r.OK(), "every source lists classes")
+	assert.Empty(t, r.Apps[0].Notes, "classes are still needed, so not noted")
+}
+
+func TestFrameworkBefore(t *testing.T) {
+	for gomod, want := range map[string]bool{
+		"module a\n\nrequire aicoded.dev/framework v0.13.0\n":                                                  true,
+		"module a\n\nrequire aicoded.dev/framework v0.13.1-0.20261120101010-0123456789ab\n":                    true,
+		"module a\n\nrequire aicoded.dev/framework v0.14.0\n":                                                  false,
+		"module a\n\nrequire aicoded.dev/framework v1.0.0\n":                                                   false,
+		"module a\n\nrequire aicoded.dev/framework v0.13.0\n\nreplace aicoded.dev/framework => ../framework\n": false,
+		"module a\n":                     false,
+		"module aicoded.dev/framework\n": false,
+		"not a go.mod":                   false,
+	} {
+		dir := t.TempDir()
+		write(t, filepath.Join(dir, "go.mod"), gomod)
+		assert.Equal(t, want, frameworkBefore(dir, "v0.14.0"), gomod)
+	}
+	assert.False(t, frameworkBefore(t.TempDir(), "v0.14.0"), "no go.mod")
+}
+
 func TestCheckRefusesWorkspace(t *testing.T) {
 	_, err := Run(t.Context(), t.TempDir(), Options{})
 	assert.Equal(t, "E-MAN-006", errs.Code(err))
@@ -784,4 +824,20 @@ func TestCheckReadsTheMySQLOnlyWhenNeeded(t *testing.T) {
 		MySQL: func() (string, error) { return "root:s3cret@tcp(10.0.0.5:3306)/", nil }})
 	assert.Equal(t, "E-DEV-007", errs.Code(err), "a DSN that is not valid is a problem of dev.yaml")
 	assert.NotContains(t, err.Error(), "s3cret")
+}
+
+func TestCheckManifestOutsideTheApp(t *testing.T) {
+	requireGo(t)
+	root := tempRoot(t)
+	dir := calc(t, root, "calc", false)
+	yaml := filepath.Join(dir, "aicoded.yaml")
+	outside := filepath.Join(root, "outside.yaml")
+	write(t, outside, read(t, yaml))
+	require.NoError(t, os.Remove(yaml))
+	require.NoError(t, os.Symlink(outside, yaml))
+	r, err := Run(t.Context(), root, Options{NoTests: true, App: "calc"})
+	require.NoError(t, err)
+	require.Len(t, r.Apps, 1)
+	assert.False(t, r.OK())
+	assert.Equal(t, []brief{{"calc", "", ""}}, briefs(r.Apps[0].Problems), "the app is refused, not the whole check")
 }

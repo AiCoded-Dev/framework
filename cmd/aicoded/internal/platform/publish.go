@@ -194,7 +194,7 @@ type Release struct {
 	// waiting, released, failed (its newest release failed where the app runs), replaced (its
 	// release went live and a newer release has since), refused or superseded.
 	State string `json:"state"`
-	// Reason says why the release was refused or failed.
+	// Reason says why the release was refused or failed, or why a due release waits.
 	Reason string `json:"reason,omitempty"`
 	// Live is whether the release went live.
 	Live bool `json:"live"`

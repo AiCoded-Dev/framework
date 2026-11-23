@@ -8,12 +8,15 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 
 	"github.com/go-sql-driver/mysql"
+	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/semver"
 
 	"aicoded.dev/framework/cmd/aicoded/internal/dev"
 	"aicoded.dev/framework/cmd/aicoded/internal/devconfig"
@@ -203,16 +206,27 @@ func checkApp(ctx context.Context, a workspace.App, names map[string]string, opt
 		return out, nil, nil
 	}
 	path := filepath.Join(a.Dir, manifest.FileName)
-	m, err := manifest.Load(path)
+	data, err := readFile(a.Dir, manifest.FileName)
+	if errors.Is(err, fs.ErrNotExist) {
+		err = errs.New("E-MAN-006", path+" does not exist", "run aicoded in the app's directory, next to aicoded.yaml")
+	}
 	if err != nil {
 		out.Problems = problem.From(a.Name, err)
 		return out, nil, nil
 	}
-	data, err := readFile(a.Dir, manifest.FileName)
+	m, err := manifest.Parse(path, data)
 	if err != nil {
-		return App{}, nil, err
+		out.Problems = problem.From(a.Name, err)
+		return out, nil, nil
 	}
-	out.Notes = append(out.Notes, problem.FromErrs(a.Name, manifest.ClassNotes(path, data))...)
+	if frameworkBefore(a.Dir, classesOptional) {
+		if missing := manifest.MissingClasses(path, data); len(missing) > 0 {
+			out.Problems = problem.FromErrs(a.Name, missing)
+			return out, nil, nil
+		}
+	} else {
+		out.Notes = append(out.Notes, problem.FromErrs(a.Name, manifest.ClassNotes(path, data))...)
+	}
 	held, err := generate.CheckHeld(a.Name, names)
 	if err != nil {
 		out.Problems = problem.From(a.Name, err)
@@ -331,4 +345,33 @@ func readFile(dir, name string) ([]byte, error) {
 	}
 	defer root.Close()
 	return root.ReadFile(name)
+}
+
+// classesOptional is the first framework version whose permission list may leave out the classes
+// of a data source.
+const classesOptional = "v0.14.0"
+
+// frameworkBefore reports whether the go.mod of the app in dir requires aicoded.dev/framework
+// older than version without replacing it: the delivery pipeline checks such an app with that
+// version. A go.mod that cannot be read, or that requires no framework, reports false.
+func frameworkBefore(dir, version string) bool {
+	data, err := readFile(dir, "go.mod")
+	if err != nil {
+		return false
+	}
+	f, err := modfile.Parse("go.mod", data, nil)
+	if err != nil {
+		return false
+	}
+	for _, r := range f.Replace {
+		if r.Old.Path == lint.Framework {
+			return false
+		}
+	}
+	for _, r := range f.Require {
+		if r.Mod.Path == lint.Framework {
+			return semver.Compare(r.Mod.Version, version) < 0
+		}
+	}
+	return false
 }

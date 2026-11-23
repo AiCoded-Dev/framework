@@ -19,10 +19,10 @@ Changes to the API that AI assistants build apps with. Newest first.
   (E-REL-040), with no approval card. A *Pre-approved* publish that waits for the platform's setup,
   as for a runner older than v0.16.0 (E-REL-041) or a setting with no value (E-REL-022), keeps
   `release.state` `due` with `release.reason` saying why, and `aicoded status` prints
-  `waiting to go live: <reason>` instead of `going live`. With
-  `aicoded.dev/framework` older than v0.14.0 in `go.mod`, update the framework first, or keep
-  `classes`: the delivery pipeline checks the app with the framework version in its `go.mod`, which
-  still refuses a data source without classes (E-MAN-008).
+  `waiting to go live: <reason>` instead of `going live`. An app whose `go.mod` requires
+  `aicoded.dev/framework` older than v0.14.0 is checked by the delivery pipeline with that
+  framework, which still needs classes: there `aicoded check` gives no E-MAN-026 and reports a data
+  source without classes as E-MAN-008, fixed by `classes: [internal]` or by updating the framework.
 
 - Every publish that passes is held for its owner's preview: it does not go live, and has no
   approval card, until its owner asks for its release (`release.state` `held`, the text
