@@ -75,10 +75,11 @@ or left empty, is not stated.
   such as a connector, in the console, and the app type sets the highest class its apps may read.
   The app's own database and file stores are protected by who may open the app and each page,
   `audience` and `access`, and by where data may leave it, `email.to_domains` and `egress`. A
-  source that still lists `classes` gets a note (E-MAN-026): remove them. Health, HR and payment
-  card data are *Not allowed* in any app: `health`, `hr` or `card` in `classes` fails (E-MAN-024),
-  and so does such a class your security admin sets on any source, the app's own included
-  (E-REL-021).
+  source that still lists `classes` gets a note (E-MAN-026): remove them. A class there other
+  than `public`, `internal`, `confidential` and `personal` still fails (E-MAN-008). Health, HR
+  and payment card data are *Not allowed* in any app: `health`, `hr` or `card` in `classes` fails
+  (E-MAN-024), and so does such a class your security admin sets on any source, the app's own
+  included (E-REL-021).
 - `egress` lists the outside services the app calls over HTTPS on port 443. An entry is a host
   alone, or a host with a key that the runner adds to every request to it:
 
