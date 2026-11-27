@@ -11,8 +11,11 @@ import (
 
 func TestMatchRoute(t *testing.T) {
 	for _, c := range routecases.Cases {
+		got := manifest.MatchRoute(accessKeys(c.Keys...), c.Path)
 		if c.Want != "" {
-			assert.Equal(t, c.Want, manifest.MatchRoute(accessKeys(c.Keys...), c.Path), "%v at %s", c.Keys, c.Path)
+			assert.Equal(t, c.Want, got, "%v at %s", c.Keys, c.Path)
+		} else if got != manifest.TargetOther {
+			assert.Contains(t, c.Keys, got, "%v at %s", c.Keys, c.Path)
 		}
 	}
 	notes := accessKeys("/", "/notes", "/notes/{id}")

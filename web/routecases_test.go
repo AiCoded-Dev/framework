@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"aicoded.dev/framework/internal/routecases"
+	"aicoded.dev/framework/manifest"
 )
 
 func TestRouterServesCases(t *testing.T) {
@@ -31,6 +32,12 @@ func TestRouterServesCases(t *testing.T) {
 		assert.Equal(t, http.StatusOK, w.Code, "%v at %s", c.Folders, c.Path)
 		assert.Equal(t, c.Want, accessKey(w.Header().Get("X-Route")), "%v at %s", c.Folders, c.Path)
 	}
+}
+
+func TestMatchRouteUsesRouterPaths(t *testing.T) {
+	keys := map[string]manifest.Access{"/notes/{id}": {}}
+	assert.Equal(t, "/notes/{id}", manifest.MatchRoute(keys, "/notes/12"+liveSuffix))
+	assert.Equal(t, manifest.TargetAssets, manifest.MatchRoute(keys, assetsPrefix+"x.js"))
 }
 
 // accessKey returns the access key of the page folder f: /notes/n_id becomes /notes/{id}.
