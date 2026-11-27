@@ -4,6 +4,10 @@ Changes to the API that AI assistants build apps with. Newest first.
 
 ## Unreleased
 
+- `manifest.MatchRoute` gives runners the key of the `access` section whose page the pages
+  handler serves at a request target, a page's `/__ws` included; `manifest.TargetAssets` for a
+  path under `/_aicoded/assets/`, and `manifest.TargetOther` for any other path. It never returns
+  text from the path.
 - `classes` in `data` of the permission list are optional and decide nothing: remove them, and
   never write them, unless a release was refused with E-REL-041, a server whose runner is older
   than v0.16.0; then keep them until the platform's operator updates that runner. A source is

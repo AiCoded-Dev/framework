@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"aicoded.dev/framework/internal/errs"
+	"aicoded.dev/framework/internal/routecases"
 	"aicoded.dev/framework/manifest"
 )
 
@@ -34,5 +35,23 @@ func FuzzParse(f *testing.F) {
 		require.NoError(t, err)
 		assert.Equal(t, m, again)
 		assert.Nil(t, manifest.Diff(m, m))
+	})
+}
+
+func FuzzMatchRoute(f *testing.F) {
+	access := accessKeys()
+	for _, c := range routecases.Cases {
+		f.Add(c.Path)
+		for _, k := range c.Keys {
+			access[k] = manifest.Access{}
+		}
+	}
+	f.Add("/_aicoded/assets/x.js")
+	f.Add("/notes/12/__ws?q=s")
+	f.Fuzz(func(t *testing.T, path string) {
+		got := manifest.MatchRoute(access, path)
+		if got != manifest.TargetAssets && got != manifest.TargetOther {
+			assert.Contains(t, access, got, path)
+		}
 	})
 }
