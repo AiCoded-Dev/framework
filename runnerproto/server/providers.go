@@ -169,7 +169,8 @@ type OutboundCall struct {
 	// Status is the status of the service's answer, or 0 without one.
 	Status int
 	// Refused is the code of the error the app got: an E-OUT code, or a code of Secrets for its key.
-	// It is empty without a coded error.
+	// It is empty without a coded error. Status and Refused are both set when the answer was
+	// refused after its status arrived, such as a body over the limit; Refused wins.
 	Refused string
 	// Failed is whether the request was refused, got no answer or got a 5xx answer.
 	Failed bool

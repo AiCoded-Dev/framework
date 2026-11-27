@@ -610,22 +610,56 @@ func TestRecordOutboundAllowed(t *testing.T) {
 	assert.Equal(t, OutboundCall{Entry: "api.partner.example", Method: http.MethodPost, Status: http.StatusCreated}, recorded(t, r))
 	spans, _ := f.telemetry.got()
 	assert.Len(t, spans, 1, "the span as well")
+}
 
-	c, f, r = serveRecorded(t, func(*Options) {})
-	f.outbound.answerWith(func(*http.Request) (*http.Response, error) {
-		return respond(http.StatusServiceUnavailable, nil, ""), nil
-	})
-	_, err = do(t, c, get("https://status.partner.example/"))
-	require.NoError(t, err)
-	assert.Equal(t, OutboundCall{Entry: "status.partner.example", Method: http.MethodGet, Status: http.StatusServiceUnavailable, Failed: true},
-		recorded(t, r), "a 5xx answer failed")
+func TestRecordOutboundAnswered(t *testing.T) {
+	for name, tc := range map[string]struct {
+		answer func(*http.Request) (*http.Response, error)
+		want   OutboundCall
+	}{
+		"a 5xx answer": {
+			answer: func(*http.Request) (*http.Response, error) {
+				return respond(http.StatusServiceUnavailable, nil, ""), nil
+			},
+			want: OutboundCall{Status: http.StatusServiceUnavailable, Failed: true},
+		},
+		"a transport failure": {
+			answer: func(*http.Request) (*http.Response, error) { return nil, errors.New("dial tcp: refused") },
+			want:   OutboundCall{Refused: "E-OUT-008", Failed: true},
+		},
+		"a body refused after its status": {
+			answer: func(*http.Request) (*http.Response, error) {
+				return respond(http.StatusOK, nil, strings.Repeat("x", runnerproto.MaxOutboundBody+1)), nil
+			},
+			want: OutboundCall{Status: http.StatusOK, Refused: "E-OUT-005", Failed: true},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, f, r := serveRecorded(t, func(*Options) {})
+			f.outbound.answerWith(tc.answer)
+			_, _ = do(t, c, get("https://status.partner.example/"))
+			tc.want.Entry, tc.want.Method = "status.partner.example", http.MethodGet
+			assert.Equal(t, tc.want, recorded(t, r))
+		})
+	}
+}
 
-	c, f, r = serveRecorded(t, func(*Options) {})
-	f.outbound.answerWith(func(*http.Request) (*http.Response, error) { return nil, errors.New("dial tcp: refused") })
-	_, err = do(t, c, get("https://status.partner.example/"))
-	require.Error(t, err)
-	assert.Equal(t, OutboundCall{Entry: "status.partner.example", Method: http.MethodGet, Refused: "E-OUT-008", Failed: true},
-		recorded(t, r), "a transport failure")
+func TestRecordOutboundKeyNotRead(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err     error
+		refused string
+	}{
+		"an error":      {err: errors.New("vault at 10.0.0.7 refused")},
+		"a coded error": {err: CodedError(connect.CodeUnavailable, "E-RUN-012", "secrets read too often", "read less"), refused: "E-RUN-012"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, f, r := serveRecorded(t, func(*Options) {})
+			f.secrets.fail(tc.err)
+			_, err := do(t, c, get("https://api.partner.example/"))
+			require.Error(t, err)
+			assert.Equal(t, OutboundCall{Entry: "api.partner.example", Method: http.MethodGet, Refused: tc.refused, Failed: true}, recorded(t, r))
+		})
+	}
 }
 
 func TestRecordOutboundRefusedHostNotRecorded(t *testing.T) {
