@@ -71,10 +71,12 @@ func newOutboundService(s *Server, egress []manifest.Egress, replaced bool) *out
 		slots: make(chan struct{}, runnerproto.MaxOutboundRequests), keys: newKeyCache()}
 }
 
-// outboundCall is what the span of one request records.
+// outboundCall is what the span and Providers.OutboundLog record of one request.
 type outboundCall struct {
 	start         time.Time
+	duration      time.Duration
 	host, method  string
+	entry         string // the host of the egress entry the request matched
 	status        int
 	reqBytes      int
 	respBytes     int
@@ -88,6 +90,7 @@ func (o *outboundService) Do(ctx context.Context, req *connect.Request[runnerv1.
 	}
 	call := &outboundCall{start: time.Now(), method: method, reqBytes: len(req.Msg.GetBody())}
 	resp, err := o.do(ctx, req.Msg, call)
+	call.duration = time.Since(call.start)
 	if err != nil {
 		call.fail = "internal error"
 		if code := errs.Code(err); code != "" {
@@ -95,6 +98,7 @@ func (o *outboundService) Do(ctx context.Context, req *connect.Request[runnerv1.
 		}
 	}
 	o.span(ctx, req.Header().Get("traceparent"), call)
+	o.record(call)
 	if err != nil {
 		return nil, appError(err)
 	}
@@ -210,6 +214,7 @@ func (o *outboundService) target(raw string, call *outboundCall) (*url.URL, erro
 			"call a public service; the platform's own hosts and private networks are never reachable")
 	}
 	u.Host = host
+	call.entry = host
 	return u, nil
 }
 
@@ -320,7 +325,7 @@ func (o *outboundService) span(ctx context.Context, traceparent string, call *ou
 	}
 	id := tracectx.NewSpanID()
 	sp := &runnerv1.Span{SpanId: id[:], Name: "outbound", StartUnixNano: call.start.UnixNano(),
-		EndUnixNano: call.start.Add(time.Since(call.start)).UnixNano(), Attributes: attrs, Error: call.fail}
+		EndUnixNano: call.start.Add(call.duration).UnixNano(), Attributes: attrs, Error: call.fail}
 	if sc, ok := tracectx.Parse(traceparent); ok {
 		sp.TraceId, sp.ParentSpanId = sc.TraceID[:], sc.SpanID[:]
 	} else {
@@ -328,4 +333,18 @@ func (o *outboundService) span(ctx context.Context, traceparent string, call *ou
 		sp.TraceId = trace[:]
 	}
 	tel.Export(context.WithoutCancel(ctx), []*runnerv1.Span{sp}, 0)
+}
+
+// record tells Providers.OutboundLog of call.
+func (o *outboundService) record(call *outboundCall) {
+	rec := o.s.providers.OutboundLog
+	if rec == nil {
+		return
+	}
+	method := "OTHER"
+	if slices.Contains(methods, call.method) {
+		method = call.method
+	}
+	rec.RecordOutbound(OutboundCall{Start: call.start, Duration: call.duration, Entry: call.entry, Method: method,
+		Status: call.status, Refused: call.refused, Failed: call.fail != "" || call.status >= 500})
 }

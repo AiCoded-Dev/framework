@@ -44,6 +44,9 @@ type Providers struct {
 	// Outbound sends the app's requests to outside services. It must be set when the app
 	// declares egress.
 	Outbound Outbound
+	// OutboundLog is told of each of the app's requests to outside services. With nil, it is
+	// skipped.
+	OutboundLog OutboundRecorder
 }
 
 // FileInfo describes a file or a folder in a store.
@@ -144,6 +147,32 @@ type Calls interface {
 // reaches the app as E-OUT-008, without its text.
 type Outbound interface {
 	Do(ctx context.Context, req *http.Request) (*http.Response, error)
+}
+
+// OutboundRecorder is told of an app's requests to outside services, apart from the spans that
+// Telemetry takes along with the app's own.
+type OutboundRecorder interface {
+	// RecordOutbound is told of one request, once its span is exported. It runs before the app
+	// gets its answer, so it must return quickly.
+	RecordOutbound(OutboundCall)
+}
+
+// OutboundCall is one request of an app to an outside service. It holds no text the app wrote.
+type OutboundCall struct {
+	Start    time.Time
+	Duration time.Duration
+	// Entry is the host of the egress entry the request matched, of the list in use: a preview's
+	// is its live release's. It is empty for a request refused before a match.
+	Entry string
+	// Method is GET, HEAD, POST, PUT, PATCH, DELETE or OPTIONS, or OTHER for any other.
+	Method string
+	// Status is the status of the service's answer, or 0 without one.
+	Status int
+	// Refused is the code of the error the app got: an E-OUT code, or a code of Secrets for its key.
+	// It is empty without a coded error.
+	Refused string
+	// Failed is whether the request was refused, got no answer or got a 5xx answer.
+	Failed bool
 }
 
 // Minter signs the tokens the runner hands apps.

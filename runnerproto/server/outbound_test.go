@@ -559,3 +559,141 @@ func TestOutboundPassesOnlyOutboundCodes(t *testing.T) {
 	}, spans[0].GetAttributes())
 	assert.Equal(t, "E-OUT-008", spans[0].GetError())
 }
+
+// outboundLog keeps the outbound calls it is told of.
+type outboundLog struct {
+	mu    sync.Mutex
+	calls []OutboundCall
+}
+
+func (r *outboundLog) RecordOutbound(c OutboundCall) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.calls = append(r.calls, c)
+}
+
+func (r *outboundLog) got() []OutboundCall {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]OutboundCall(nil), r.calls...)
+}
+
+// serveRecorded serves notes changed by change, with an outbound log.
+func serveRecorded(t *testing.T, change func(*Options)) (clients, *fakes, *outboundLog) {
+	r := &outboundLog{}
+	c, f := serveWith(t, func(o *Options) {
+		o.Providers.OutboundLog = r
+		change(o)
+	})
+	return c, f, r
+}
+
+// recorded returns the one call r was told of, without its start and duration.
+func recorded(t *testing.T, r *outboundLog) OutboundCall {
+	calls := r.got()
+	require.Len(t, calls, 1)
+	c := calls[0]
+	c.Start, c.Duration = time.Time{}, 0
+	return c
+}
+
+func TestRecordOutboundAllowed(t *testing.T) {
+	c, f, r := serveRecorded(t, func(*Options) {})
+	f.outbound.answerWith(func(*http.Request) (*http.Response, error) { return respond(http.StatusCreated, nil, "done"), nil })
+	before := time.Now()
+	_, err := do(t, c, &runnerv1.DoRequest{Method: http.MethodPost, Url: "https://API.Partner.Example./v1/x?q=ana"})
+	require.NoError(t, err)
+	calls := r.got()
+	require.Len(t, calls, 1)
+	assert.WithinRange(t, calls[0].Start, before, time.Now())
+	assert.Positive(t, calls[0].Duration)
+	assert.Equal(t, OutboundCall{Entry: "api.partner.example", Method: http.MethodPost, Status: http.StatusCreated}, recorded(t, r))
+	spans, _ := f.telemetry.got()
+	assert.Len(t, spans, 1, "the span as well")
+
+	c, f, r = serveRecorded(t, func(*Options) {})
+	f.outbound.answerWith(func(*http.Request) (*http.Response, error) {
+		return respond(http.StatusServiceUnavailable, nil, ""), nil
+	})
+	_, err = do(t, c, get("https://status.partner.example/"))
+	require.NoError(t, err)
+	assert.Equal(t, OutboundCall{Entry: "status.partner.example", Method: http.MethodGet, Status: http.StatusServiceUnavailable, Failed: true},
+		recorded(t, r), "a 5xx answer failed")
+
+	c, f, r = serveRecorded(t, func(*Options) {})
+	f.outbound.answerWith(func(*http.Request) (*http.Response, error) { return nil, errors.New("dial tcp: refused") })
+	_, err = do(t, c, get("https://status.partner.example/"))
+	require.Error(t, err)
+	assert.Equal(t, OutboundCall{Entry: "status.partner.example", Method: http.MethodGet, Refused: "E-OUT-008", Failed: true},
+		recorded(t, r), "a transport failure")
+}
+
+func TestRecordOutboundRefusedHostNotRecorded(t *testing.T) {
+	c, _, r := serveRecorded(t, func(*Options) {})
+	_, err := do(t, c, get("https://secret-123.evil.example/secret-123?secret-123"))
+	require.Error(t, err)
+	call := recorded(t, r)
+	assert.Equal(t, OutboundCall{Method: http.MethodGet, Refused: "E-OUT-001", Failed: true}, call)
+	assert.NotContains(t, fmt.Sprintf("%+v", r.got()), "secret-123")
+}
+
+func TestRecordOutboundPlatformHost(t *testing.T) {
+	c, _, r := serveRecorded(t, func(o *Options) { o.Manifest.Egress = []manifest.Egress{{Host: "api.aicoded.cloud"}} })
+	_, err := do(t, c, get("https://api.aicoded.cloud/"))
+	require.Error(t, err)
+	assert.Equal(t, OutboundCall{Method: http.MethodGet, Refused: "E-OUT-003", Failed: true}, recorded(t, r))
+}
+
+func TestRecordOutboundNoHost(t *testing.T) {
+	for _, url := range []string{"", "https:///x", "mailto:a@api.partner.example", "http://api.partner.example/", "https://10.0.0.7/"} {
+		c, _, r := serveRecorded(t, func(*Options) {})
+		_, err := do(t, c, get(url))
+		require.Error(t, err, url)
+		call := recorded(t, r)
+		assert.Empty(t, call.Entry, url)
+		assert.True(t, call.Failed, url)
+		assert.Contains(t, []string{"E-OUT-001", "E-OUT-002"}, call.Refused, url)
+	}
+}
+
+func TestRecordOutboundOddMethod(t *testing.T) {
+	for _, m := range []string{"PROPFIND", "get", "TRACE", "GET /secret-123 HTTP/1.1\r\n"} {
+		c, _, r := serveRecorded(t, func(*Options) {})
+		_, err := do(t, c, &runnerv1.DoRequest{Method: m, Url: "https://status.partner.example/"})
+		require.Error(t, err, m)
+		call := recorded(t, r)
+		assert.Equal(t, "OTHER", call.Method, m)
+		assert.True(t, call.Failed, m)
+		assert.NotContains(t, fmt.Sprintf("%+v", call), "secret-123", m)
+	}
+
+	c, _, r := serveRecorded(t, func(*Options) {})
+	_, err := do(t, c, &runnerv1.DoRequest{Url: "https://status.partner.example/"})
+	require.NoError(t, err)
+	assert.Equal(t, http.MethodGet, recorded(t, r).Method, "no method is GET")
+}
+
+func TestRecordOutboundPreviewUsesLiveEgress(t *testing.T) {
+	c, _, r := serveRecorded(t, func(o *Options) {
+		o.Env = EnvPreview
+		o.Egress = []manifest.Egress{{Host: "status.partner.example"}}
+	})
+	_, err := do(t, c, get("https://status.partner.example/"))
+	require.NoError(t, err)
+	_, err = do(t, c, get("https://api.partner.example/"))
+	require.Error(t, err)
+	calls := r.got()
+	require.Len(t, calls, 2)
+	assert.Equal(t, "status.partner.example", calls[0].Entry)
+	assert.Empty(t, calls[1].Entry, "a host of the manifest that the live release does not list")
+	assert.Equal(t, "E-OUT-001", calls[1].Refused)
+}
+
+func TestNilRecorder(t *testing.T) {
+	c, f := serve(t)
+	_, err := do(t, c, get("https://status.partner.example/"))
+	require.NoError(t, err)
+	_, err = do(t, c, get("https://evil.example/"))
+	require.Error(t, err)
+	assert.Len(t, f.outbound.got(), 1)
+}
