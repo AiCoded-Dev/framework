@@ -109,9 +109,9 @@ failures, by page and outside service. You read it with your sign-in, for an app
 `aicoded health` or the `health` tool of `aicoded mcp`; see [the tools](tools.md). In the console,
 the app's owner, the organisation's admins and security admins, and the platform's operator, whose
 every read is written to the audit log, see its health; the app's owner and the organisation's
-admins also see its usage: how many people opened it and which pages, as numbers only. The
-records are kept 32 days; health by the minute 14 days and by the hour 90 days; the daily usage
-numbers 13 months. Usage and health are Hosted by us only for now: In your own cloud the runner
+admins and security admins also see its usage: how many people opened it and which pages, as
+numbers only. The records are kept 32 days; health by the minute 14 days and by the hour 90 days;
+the daily usage numbers 13 months. Usage and health are Hosted by us only for now: In your own cloud the runner
 records none of this, and a read is refused with E-REL-011.
 
 The viewer's pseudonym is the first 16 bytes of an HMAC-SHA256 of the viewer's sign-in, with a
