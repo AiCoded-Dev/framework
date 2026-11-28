@@ -152,8 +152,8 @@ type Outbound interface {
 // OutboundRecorder is told of an app's requests to outside services, apart from the spans that
 // Telemetry takes along with the app's own.
 type OutboundRecorder interface {
-	// RecordOutbound is told of one request, once its span is exported. It runs before the app
-	// gets its answer, so it must return quickly.
+	// RecordOutbound is told of one request once it has ended, whether or not a span of it is
+	// exported. It runs before the app gets its answer, so it must return quickly.
 	RecordOutbound(OutboundCall)
 }
 

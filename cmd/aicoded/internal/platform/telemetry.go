@@ -214,7 +214,8 @@ type Health struct {
 	NotRecorded *uint64        `json:"not_recorded"`
 }
 
-// HealthPoint is the requests to an app's pages in one step from At: their number per second; the
+// HealthPoint is the requests to an app in one step from At, every request but its calls to
+// outside services, with a live connection counted and never timed: their number per second; the
 // median, 95th and 99th percentile of their latency in milliseconds, nil when none was timed; and
 // the shares of them that failed and that the app refused as the client's error (4xx).
 type HealthPoint struct {
@@ -265,7 +266,10 @@ func HealthError(err error) error {
 	}
 	switch e.Code {
 	case "E-PUB-017":
-		e.Fix = "give the environment preview or production, and --since and --until as a while ago, such as 30m, 6h or 2d, or a time in RFC 3339"
+		e.Fix = "give the environment preview or production, --since and --until as a while ago, such as 30m, 6h or 2d, or a time in RFC 3339, " +
+			"and the app's name as on the app: line of its aicoded.yaml"
+	case "E-PUB-020":
+		e.Fix = "ask for a shorter time with --since and --until"
 	case "E-REL-011":
 		e.Fix = "read the app's logs instead, with aicoded logs or the logs tool: health is not available In your own cloud yet"
 	}

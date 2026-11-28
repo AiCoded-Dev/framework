@@ -1,6 +1,7 @@
 package platform_test
 
 import (
+	"io/fs"
 	"net/http"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 
 	"aicoded.dev/framework/cmd/aicoded/internal/platform"
 	"aicoded.dev/framework/cmd/aicoded/internal/platform/platformtest"
+	"aicoded.dev/framework/docs"
 	"aicoded.dev/framework/internal/errs"
 )
 
@@ -154,7 +156,8 @@ func TestHealthRefused(t *testing.T) {
 		_, err := c.Health(t.Context(), tc.app, tc.env, time.Time{}, time.Time{})
 		assert.Equal(t, tc.code, errs.Code(err), "%v", err)
 		if tc.code == "E-PUB-017" {
-			assert.Contains(t, err.Error(), "fix: give the environment preview or production, and --since and --until")
+			assert.Contains(t, err.Error(), "fix: give the environment preview or production, --since and --until")
+			assert.Contains(t, err.Error(), "and the app's name as on the app: line of its aicoded.yaml")
 		}
 	}
 	assert.Equal(t, 1, p.Requests("/v1/apps/nope/health")+p.Requests("/v1/apps/demo/health"), "only the unknown app reached the platform")
@@ -167,6 +170,7 @@ func TestHealthRefused(t *testing.T) {
 		{http.StatusNotImplemented, "not_implemented", "E-REL-011", "fix: read the app's logs instead"},
 		{http.StatusBadRequest, "invalid_request", "E-PUB-022", "fix: ask for a time within the last 90 days"},
 		{http.StatusServiceUnavailable, "temporarily_unavailable", "E-PUB-018", "fix: try again in a few minutes"},
+		{http.StatusUnprocessableEntity, "too_large", "E-PUB-020", "fix: ask for a shorter time with --since and --until\n"},
 		{http.StatusForbidden, "insufficient_scope", "E-PUB-006", "fix: publish under a new name"},
 	} {
 		p.RefuseTelemetry(tc.status, tc.errorCode, tc.code)
@@ -175,4 +179,14 @@ func TestHealthRefused(t *testing.T) {
 		assert.Contains(t, err.Error(), tc.fix)
 	}
 	assert.Empty(t, p.Reads())
+}
+
+func TestTelemetryPagesAgreeWithTheirFixes(t *testing.T) {
+	for _, code := range []string{"E-PUB-005", "E-PUB-006", "E-PUB-017", "E-PUB-018", "E-PUB-019", "E-PUB-020", "E-PUB-022"} {
+		page, err := fs.ReadFile(docs.FS, "errors/"+code+".md")
+		require.NoError(t, err)
+		_, fix, ok := strings.Cut(string(page), "\n**Fix:** ")
+		require.True(t, ok, code)
+		assert.True(t, strings.HasPrefix(strings.ReplaceAll(fix, "`", ""), platform.Fix(code)), "%s: %s", code, fix)
+	}
 }

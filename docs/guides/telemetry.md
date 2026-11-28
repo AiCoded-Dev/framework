@@ -85,18 +85,21 @@ hidden from the logs: never log one.
 ## What the platform records about each request
 
 Hosted by us, the runner, which carries every request to the app and every call it makes to an
-outside service, records each one itself; the app cannot change, add to or suppress these
-records, and needs no code for them. For each request it records:
+outside service, records each one itself; the app cannot write, edit or remove these records;
+what it answers (the status) is recorded as it is. It needs no code for them. For each request it
+records:
 
 - the page or path it reached, as the `access` section of the permission list names it, such as
   `/rooms/{id}`, `assets` for the app's assets, or `other` for any other path and for a page that
   answered 404: never the path or query that was typed;
 - whether it was a page opened in the browser, another request or a live connection, its method
   and status, and how long the app took to answer it; a live connection is counted when it opens
-  and never timed;
+  and never timed; a request whose viewer left before the app answered has status 0 and is not
+  counted as failed;
 - for a call to an outside service, the `egress` entry it matched, or `other` for a call that
   matched none, its status or the code of its refusal, and how long it took;
-- in production, a pseudonym of the viewer, described below; never in preview.
+- for a request of a viewer in production, a pseudonym of the viewer, described below; never in
+  preview and never for a call to an outside service.
 
 Calls a page makes in its live connection, such as page calls and live updates, are part of that
 connection: a page whose work is done by calls shows no latency or failures of its own.
@@ -104,10 +107,12 @@ connection: a page whose work is done by calls shows no latency or failures of i
 From these records the platform shows each app's health: requests per second, latency and
 failures, by page and outside service. You read it with your sign-in, for an app you own, with
 `aicoded health` or the `health` tool of `aicoded mcp`; see [the tools](tools.md). In the console,
-the app's owner and the organisation's admins also see its usage: how many people opened it and
-which pages, as numbers only. The records are kept 32 days; health by the minute 14 days and by
-the hour 90 days; the daily usage numbers 13 months. Usage and health are Hosted by us only for
-now: In your own cloud the runner records none of this, and a read is refused with E-REL-011.
+the app's owner, the organisation's admins and security admins, and the platform's operator, whose
+every read is written to the audit log, see its health; the app's owner and the organisation's
+admins also see its usage: how many people opened it and which pages, as numbers only. The
+records are kept 32 days; health by the minute 14 days and by the hour 90 days; the daily usage
+numbers 13 months. Usage and health are Hosted by us only for now: In your own cloud the runner
+records none of this, and a read is refused with E-REL-011.
 
 The viewer's pseudonym is the first 16 bytes of an HMAC-SHA256 of the viewer's sign-in, with a
 key of 32 random bytes that the platform keeps for each app and never gives to the app. That is
@@ -116,8 +121,10 @@ anyone who has the app's code and the identity, so it names the viewer wherever 
 platform's key is outside the app, so neither the app nor a reader of its logs can make the
 pseudonym, and one person's pseudonyms in two apps cannot be joined by anyone without the
 platform's keys. The platform's operator holds those keys and could compute a known person's
-pseudonym; the data processing description says so. It is still personal data: it is kept 32 days
-with the records and is never shown in the console, the API or the tools; usage shows only counts.
+pseudonym; the data processing description says so. With the key, the operator could read that
+person's times and pages in one app; and with a small audience, the usage counts are close to
+personal. It is still personal data: it is kept 32 days with the records and is never shown in
+the console, the API or the tools; usage shows only counts.
 
 ## No personal data
 

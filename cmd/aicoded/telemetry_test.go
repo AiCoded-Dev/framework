@@ -154,7 +154,8 @@ func TestRunHealthRefuses(t *testing.T) {
 		assert.Contains(t, errOut, "\n  fix: ")
 	}
 	_, _, errOut := aicoded("health", "--app", "demo", "--until", "tomorrow")
-	assert.Contains(t, errOut, "\n  fix: give the environment preview or production, and --since and --until as a while ago")
+	assert.Contains(t, errOut, "\n  fix: give the environment preview or production, --since and --until as a while ago")
+	assert.Contains(t, errOut, "and the app's name as on the app: line of its aicoded.yaml")
 	_, _, errOut = aicoded("logs", "--env", "production", "--app", "demo", "--until", "tomorrow")
 	assert.Contains(t, errOut, "\n  fix: give the environment preview or production, times in RFC 3339, a level")
 	p.RefuseTelemetry(http.StatusNotImplemented, "not_implemented", "E-REL-011")
