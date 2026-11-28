@@ -4,6 +4,7 @@
 with `env` set to `preview` or `production`, read an app of your organisation on the platform by
 its name, the `app:` line of its `aicoded.yaml`. Your organisation has no app of this name: the
 name is mistyped, or the app was never published, since the first publish of a name creates the
-app.
+app. A read of an app's health with the builder API's `/v1/apps/<app>/health` is refused the same
+way.
 
 **Fix:** check the app's name on the app: line of its aicoded.yaml: an app is on the platform once it is published.
