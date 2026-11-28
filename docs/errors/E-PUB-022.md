@@ -12,4 +12,4 @@ This range is not one of them: it starts more than 90 days ago for health or 13 
 usage, it is empty, it ends before it starts, or it starts in the future. The platform read
 nothing.
 
-**Fix:** give a from before to and not in the future, within the last 90 days for health, or the last 13 months for usage.
+**Fix:** give a from that is before to and before now, within the last 90 days for health, or the last 13 months for usage.

@@ -153,6 +153,9 @@ func TestHealthRefused(t *testing.T) {
 	} {
 		_, err := c.Health(t.Context(), tc.app, tc.env, time.Time{}, time.Time{})
 		assert.Equal(t, tc.code, errs.Code(err), "%v", err)
+		if tc.code == "E-PUB-017" {
+			assert.Contains(t, err.Error(), "fix: give the environment preview or production, and --since and --until")
+		}
 	}
 	assert.Equal(t, 1, p.Requests("/v1/apps/nope/health")+p.Requests("/v1/apps/demo/health"), "only the unknown app reached the platform")
 

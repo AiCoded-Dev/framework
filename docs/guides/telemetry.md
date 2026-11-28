@@ -94,8 +94,8 @@ records, and needs no code for them. For each request it records:
 - whether it was a page opened in the browser, another request or a live connection, its method
   and status, and how long the app took to answer it; a live connection is counted when it opens
   and never timed;
-- for a call to an outside service, the `egress` entry it matched, or `other` for a call that was
-  refused, its status or the code of its refusal, and how long it took;
+- for a call to an outside service, the `egress` entry it matched, or `other` for a call that
+  matched none, its status or the code of its refusal, and how long it took;
 - in production, a pseudonym of the viewer, described below; never in preview.
 
 Calls a page makes in its live connection, such as page calls and live updates, are part of that
@@ -114,8 +114,10 @@ key of 32 random bytes that the platform keeps for each app and never gives to t
 not what E-LINT-008 forbids: a hash the app makes of the viewer's identity can be made again by
 anyone who has the app's code and the identity, so it names the viewer wherever the hash goes. The
 platform's key is outside the app, so neither the app nor a reader of its logs can make the
-pseudonym, and one person's pseudonyms in two apps cannot be joined. It is still personal data:
-it is kept 32 days with the records and is never shown; usage shows only counts.
+pseudonym, and one person's pseudonyms in two apps cannot be joined by anyone without the
+platform's keys. The platform's operator holds those keys and could compute a known person's
+pseudonym; the data processing description says so. It is still personal data: it is kept 32 days
+with the records and is never shown in the console, the API or the tools; usage shows only counts.
 
 ## No personal data
 

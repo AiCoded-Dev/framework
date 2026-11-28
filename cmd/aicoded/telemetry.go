@@ -214,11 +214,11 @@ func runHealth(args []string, stdout, stderr io.Writer) int {
 	now := time.Now()
 	from, err := platform.When("--since", *since, now)
 	if err != nil {
-		return fail(stderr, err)
+		return fail(stderr, platform.HealthError(err))
 	}
 	to, err := platform.When("--until", *until, now)
 	if err != nil {
-		return fail(stderr, err)
+		return fail(stderr, platform.HealthError(err))
 	}
 	c, err := platformClient(stdout)
 	if err != nil {

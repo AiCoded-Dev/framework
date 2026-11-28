@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"aicoded.dev/framework/internal/routecases"
 )
@@ -13,6 +14,7 @@ import (
 // TestPatternMatchesRouteCases pins the access keys of the shared route cases to the generator:
 // each key is the pattern of one of the case's folders, and every other folder is a layout.
 func TestPatternMatchesRouteCases(t *testing.T) {
+	require.NotEmpty(t, routecases.Cases)
 	for _, c := range routecases.Cases {
 		var keys []string
 		for _, f := range c.Folders {

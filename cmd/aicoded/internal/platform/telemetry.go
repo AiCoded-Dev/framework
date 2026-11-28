@@ -256,6 +256,22 @@ func (t HealthTarget) Shown() string {
 	return t.Kind
 }
 
+// HealthError returns err, an error of a read of health, with the fix of health for the codes whose
+// fix names other reads.
+func HealthError(err error) error {
+	e := (*errs.Error)(nil)
+	if !errors.As(err, &e) {
+		return err
+	}
+	switch e.Code {
+	case "E-PUB-017":
+		e.Fix = "give the environment preview or production, and --since and --until as a while ago, such as 30m, 6h or 2d, or a time in RFC 3339"
+	case "E-REL-011":
+		e.Fix = "read the app's logs instead, with aicoded logs or the logs tool: health is not available In your own cloud yet"
+	}
+	return err
+}
+
 // Health returns the health of the app in the environment env, preview or production, from from
 // to to: zero for the platform's own, the hour up to now.
 func (c *Client) Health(ctx context.Context, app, env string, from, to time.Time) (Health, error) {
@@ -267,11 +283,8 @@ func (c *Client) Health(ctx context.Context, app, env string, from, to time.Time
 		v.Set("to", to.UTC().Format(time.RFC3339Nano))
 	}
 	answer, err := c.readApp(ctx, app, env, "health", url.PathEscape(app)+"/health", v)
-	if e := (*errs.Error)(nil); errors.As(err, &e) && e.Code == "E-REL-011" {
-		e.Fix = "read the app's logs instead, with aicoded logs or the logs tool: health is not available In your own cloud yet"
-	}
 	if err != nil {
-		return Health{}, err
+		return Health{}, HealthError(err)
 	}
 	var h Health
 	if err := json.Unmarshal(answer, &h); err != nil {

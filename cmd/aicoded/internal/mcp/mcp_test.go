@@ -366,22 +366,26 @@ func TestAppNamesAreChecked(t *testing.T) {
 func TestSchemasAreChecked(t *testing.T) {
 	home := testhome.Set(t)
 	cs := connect(t, t.TempDir(), io.Discard)
-	for tool, args := range map[string]map[string]any{
-		"trace":           {"trace_id": "../x"},
-		"logs":            {"level": "TRACE"},
-		"traces":          {"limit": 201},
-		"health":          {"app": "demo", "env": "dev"},
-		"preview":         {"app": "hello", "path": "/etc"},
-		"howto":           {"topic": "E-DEV-001", "file": "/etc/passwd"},
-		"publish":         {"app": "hello", "summary": "First", "path": "/etc"},
-		"release_status":  {"id": "../pub_aaaaaaaaaaaaaaaaaaaaaaaaaa"},
-		"preview_publish": {"publish": "../pub_aaaaaaaaaaaaaaaaaaaaaaaaaa"},
-		"release":         {"publish": "../pub_aaaaaaaaaaaaaaaaaaaaaaaaaa"},
-		"preview_end":     {"app": "demo", "path": "/etc"},
+	for _, tc := range []struct {
+		tool string
+		args map[string]any
+	}{
+		{"trace", map[string]any{"trace_id": "../x"}},
+		{"logs", map[string]any{"level": "TRACE"}},
+		{"traces", map[string]any{"limit": 201}},
+		{"health", map[string]any{"app": "demo", "env": "dev"}},
+		{"health", map[string]any{"app": "demo", "path": "/etc"}},
+		{"preview", map[string]any{"app": "hello", "path": "/etc"}},
+		{"howto", map[string]any{"topic": "E-DEV-001", "file": "/etc/passwd"}},
+		{"publish", map[string]any{"app": "hello", "summary": "First", "path": "/etc"}},
+		{"release_status", map[string]any{"id": "../pub_aaaaaaaaaaaaaaaaaaaaaaaaaa"}},
+		{"preview_publish", map[string]any{"publish": "../pub_aaaaaaaaaaaaaaaaaaaaaaaaaa"}},
+		{"release", map[string]any{"publish": "../pub_aaaaaaaaaaaaaaaaaaaaaaaaaa"}},
+		{"preview_end", map[string]any{"app": "demo", "path": "/etc"}},
 	} {
-		res := call(t, cs, tool, args)
-		assert.True(t, res.IsError, tool)
-		assert.Contains(t, text(res), `validating "arguments"`, tool)
+		res := call(t, cs, tc.tool, tc.args)
+		assert.True(t, res.IsError, "%s %v", tc.tool, tc.args)
+		assert.Contains(t, text(res), `validating "arguments"`, "%s %v", tc.tool, tc.args)
 	}
 	assert.NoDirExists(t, filepath.Join(home, ".local", "state"), "no aicoded dev was started")
 }
@@ -781,7 +785,8 @@ func TestHealthTool(t *testing.T) {
 	p.AddApp("payroll", "bo@acme.example")
 	p.Health("demo", map[string]any{"step_seconds": 60,
 		"series": []map[string]any{{"at": "2026-10-24T12:00:00Z", "per_second": 2.5, "p50_ms": 12, "p95_ms": 80, "p99_ms": 140,
-			"failed_share": 0.01, "client_4xx_share": 0.03}},
+			"failed_share": 0.01, "client_4xx_share": 0.03}, {"at": "2026-10-24T12:01:00Z", "per_second": 0, "p50_ms": nil, "p95_ms": nil,
+			"p99_ms": nil, "failed_share": 0, "client_4xx_share": 0}},
 		"targets": []map[string]any{{"kind": "route", "target": "/rooms/{id}", "requests": 150, "p95_ms": 80, "failed_share": 0.01},
 			{"kind": "outbound", "target": "api.example.com", "requests": 4, "p95_ms": 0, "failed_share": 0.25}},
 		"not_recorded": 3})
@@ -794,7 +799,7 @@ func TestHealthTool(t *testing.T) {
 			"client_4xx_share": 0.03}],
 		"targets": [{"kind": "page", "target": "/rooms/{id}", "requests": 150, "p95_ms": 80, "failed_share": 0.01},
 			{"kind": "outside service", "target": "api.example.com", "requests": 4, "p95_ms": null, "failed_share": 0.25}]}`,
-		string(out))
+		string(out), "steps without requests are left out")
 	result[any](t, call(t, cs, "health", map[string]any{"app": "demo", "env": "preview", "until": "2026-10-24T12:00:00Z"}))
 	reads := p.Reads()
 	require.Len(t, reads, 2)
@@ -802,9 +807,10 @@ func TestHealthTool(t *testing.T) {
 	assert.Equal(t, "/v1/apps/demo/health?env=preview&to=2026-10-24T12%3A00%3A00Z", reads[1])
 
 	for want, args := range map[string]map[string]any{
-		"E-PUB-005": {"app": "payroll"},
-		"E-PUB-019": {"app": "nope", "env": "preview"},
-		"E-PUB-017": {"app": "demo", "since": "yesterday"},
+		"E-PUB-005":                      {"app": "payroll"},
+		"E-PUB-019":                      {"app": "nope", "env": "preview"},
+		"E-PUB-017: since \"yesterday\"": {"app": "demo", "since": "yesterday"},
+		"fix: give the environment":      {"app": "demo", "until": "tomorrow"},
 	} {
 		res := call(t, cs, "health", args)
 		assert.True(t, res.IsError, want)

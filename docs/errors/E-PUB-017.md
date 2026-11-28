@@ -17,4 +17,4 @@ A read of an app's health or usage, in the console or with the builder API's
 
 The platform reads nothing for such a request, and no value of it reaches a query.
 
-**Fix:** give env preview or production, times in RFC 3339, a level of DEBUG, INFO, WARN or ERROR, and a trace id of 32 of 0-9 and a-f.
+**Fix:** give the environment preview or production, times in RFC 3339, a level of DEBUG, INFO, WARN or ERROR, and a trace id of 32 of 0-9 and a-f.

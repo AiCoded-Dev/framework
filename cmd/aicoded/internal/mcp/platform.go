@@ -141,7 +141,8 @@ func devSpan(app string, sp platform.Span) devapi.Span {
 	return out
 }
 
-// health returns the health of an app on the platform, in production unless in.Env says preview.
+// health returns the health of an app on the platform, in production unless in.Env says preview,
+// with only the steps that had requests.
 func (s *server) health(ctx context.Context, in healthIn) (healthOut, error) {
 	if err := validApp(in.App, false); err != nil {
 		return healthOut{}, err
@@ -149,11 +150,11 @@ func (s *server) health(ctx context.Context, in healthIn) (healthOut, error) {
 	now := time.Now()
 	from, err := platform.When("since", in.Since, now)
 	if err != nil {
-		return healthOut{}, err
+		return healthOut{}, platform.HealthError(err)
 	}
 	to, err := platform.When("until", in.Until, now)
 	if err != nil {
-		return healthOut{}, err
+		return healthOut{}, platform.HealthError(err)
 	}
 	c, err := s.platformClient()
 	if err != nil {
@@ -163,7 +164,13 @@ func (s *server) health(ctx context.Context, in healthIn) (healthOut, error) {
 	if err != nil {
 		return healthOut{}, err
 	}
-	out := healthOut{StepSeconds: h.StepSeconds, Series: h.Series, Targets: make([]healthTarget, 0, len(h.Targets)), NotRecorded: h.NotRecorded}
+	out := healthOut{StepSeconds: h.StepSeconds, Series: []platform.HealthPoint{}, Targets: make([]healthTarget, 0, len(h.Targets)),
+		NotRecorded: h.NotRecorded}
+	for _, p := range h.Series {
+		if p.PerSecond > 0 {
+			out.Series = append(out.Series, p)
+		}
+	}
 	for _, t := range h.Targets {
 		ht := healthTarget{Kind: t.Shown(), Target: t.Target, Requests: t.Requests, FailedShare: t.FailedShare}
 		if t.P95Ms > 0 {
