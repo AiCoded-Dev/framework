@@ -374,8 +374,8 @@ Invite up to five people in the console.
   permission list declares and the preview lacks is E-REL-030.
 - **Mail.** A preview sends no mail: each message the app sends is kept for the app's owner to
   read in the console, the newest 200, each of up to 1 MiB (E-MAIL-011).
-- **Logs and traces.** `aicoded logs --env preview` and `aicoded traces --env preview` read the
-  preview's.
+- **Logs, traces and health.** `aicoded logs --env preview`, `aicoded traces --env preview` and
+  `aicoded health --env preview` read the preview's.
 - **The end.** `aicoded preview end` in the app's folder, or the console, ends the preview at
   once, and it ends by itself after 14 days; a security admin may end it in the console too. Its
   address stops answering at once, then its tables and files are deleted. A start after the end

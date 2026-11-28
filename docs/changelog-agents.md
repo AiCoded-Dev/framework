@@ -4,6 +4,17 @@ Changes to the API that AI assistants build apps with. Newest first.
 
 ## Unreleased
 
+- `aicoded health [--env preview|production] [--since <time>] [--until <time>] [--app <name>]
+  [--json] [dir]` and the MCP tool `health` (`app`, `env`, `since`, `until`) read an app's health
+  on the platform, Hosted by us, with the sign-in and rights of `aicoded logs`: for each minute,
+  or each hour of a longer or older time, its requests per second, the median, 95th and 99th
+  percentile latency in milliseconds and the shares that failed and that were the client's error
+  (4xx); for each page and outside service its requests, 95th percentile latency and failed share;
+  and the requests the platform could not record. `--env` and `env` are `production` by default.
+  The tool names its targets' kinds `page` and `outside service`, and gives a latency that was not
+  timed as null; `aicoded health` prints it as `—`. A time the platform keeps no health for is
+  E-PUB-022, and an app In your own cloud E-REL-011. Health holds nothing about who used the app;
+  `guides/telemetry` says what the platform records about each request.
 - `server.Providers.OutboundLog` in `runnerproto/server` tells a runner of each request an app
   makes to an outside service, once its span is exported: an `OutboundCall` with the egress entry
   it matched (empty when refused before a match), the method (`OTHER` for one the runner does not

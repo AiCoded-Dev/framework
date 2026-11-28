@@ -109,3 +109,67 @@ func TestWhen(t *testing.T) {
 		assert.Error(t, err, s)
 	}
 }
+
+func TestHealth(t *testing.T) {
+	p, c := signedIn(t)
+	p.AddApp("demo", platformtest.Email)
+	p.Health("demo", map[string]any{"step_seconds": 60,
+		"series": []map[string]any{{"at": "2026-10-24T12:00:00Z", "per_second": 2.5, "p50_ms": 12, "p95_ms": 80, "p99_ms": 140,
+			"failed_share": 0.01, "client_4xx_share": 0.03}, {"at": "2026-10-24T12:01:00Z", "per_second": 0, "p50_ms": nil, "p95_ms": nil,
+			"p99_ms": nil, "failed_share": 0, "client_4xx_share": 0}},
+		"targets": []map[string]any{{"kind": "route", "target": "/rooms/{id}\x1b[2J", "requests": 150, "p95_ms": 80, "failed_share": 0.01},
+			{"kind": "outbound", "target": "api.example.com", "requests": 4, "p95_ms": 0, "failed_share": 0.25}},
+		"not_recorded": 3})
+	from := time.Date(2026, 10, 24, 13, 0, 0, 0, time.FixedZone("CEST", 2*3600))
+
+	h, err := c.Health(t.Context(), "demo", "production", from, time.Time{})
+	require.NoError(t, err)
+	at := time.Date(2026, 10, 24, 12, 0, 0, 0, time.UTC)
+	ms := func(v float64) *float64 { return &v }
+	three := uint64(3)
+	assert.Equal(t, platform.Health{StepSeconds: 60, NotRecorded: &three,
+		Series: []platform.HealthPoint{{At: at, PerSecond: 2.5, P50Ms: ms(12), P95Ms: ms(80), P99Ms: ms(140), FailedShare: 0.01,
+			Client4xxShare: 0.03}, {At: at.Add(time.Minute)}},
+		Targets: []platform.HealthTarget{{Kind: "route", Target: "/rooms/{id}?[2J", Requests: 150, P95Ms: 80, FailedShare: 0.01},
+			{Kind: "outbound", Target: "api.example.com", Requests: 4, FailedShare: 0.25}}}, h, "cleaned for a terminal")
+	assert.Equal(t, []string{"page", "outside service"}, []string{h.Targets[0].Shown(), h.Targets[1].Shown()})
+
+	h, err = c.Health(t.Context(), "demo", "preview", time.Time{}, at)
+	require.NoError(t, err)
+	assert.Equal(t, 60, h.StepSeconds)
+	assert.Equal(t, []string{"/v1/apps/demo/health?env=production&from=2026-10-24T11%3A00%3A00Z",
+		"/v1/apps/demo/health?env=preview&to=2026-10-24T12%3A00%3A00Z"}, p.Reads())
+}
+
+func TestHealthRefused(t *testing.T) {
+	p, c := signedIn(t)
+	p.AddApp("demo", platformtest.Email)
+	p.AddApp("payroll", "bo@acme.example")
+	for _, tc := range []struct{ app, env, code string }{
+		{"nope", "production", "E-PUB-019"},
+		{"payroll", "production", "E-PUB-005"},
+		{"demo", "staging", "E-PUB-017"},
+		{"demo/../payroll", "production", "E-PUB-017"},
+	} {
+		_, err := c.Health(t.Context(), tc.app, tc.env, time.Time{}, time.Time{})
+		assert.Equal(t, tc.code, errs.Code(err), "%v", err)
+	}
+	assert.Equal(t, 1, p.Requests("/v1/apps/nope/health")+p.Requests("/v1/apps/demo/health"), "only the unknown app reached the platform")
+
+	for _, tc := range []struct {
+		status          int
+		errorCode, code string
+		fix             string
+	}{
+		{http.StatusNotImplemented, "not_implemented", "E-REL-011", "fix: read the app's logs instead"},
+		{http.StatusBadRequest, "invalid_request", "E-PUB-022", "fix: ask for a time within the last 90 days"},
+		{http.StatusServiceUnavailable, "temporarily_unavailable", "E-PUB-018", "fix: try again in a few minutes"},
+		{http.StatusForbidden, "insufficient_scope", "E-PUB-006", "fix: publish under a new name"},
+	} {
+		p.RefuseTelemetry(tc.status, tc.errorCode, tc.code)
+		_, err := c.Health(t.Context(), "demo", "production", time.Time{}, time.Time{})
+		assert.Equal(t, tc.code, errs.Code(err), "%v", err)
+		assert.Contains(t, err.Error(), tc.fix)
+	}
+	assert.Empty(t, p.Reads())
+}

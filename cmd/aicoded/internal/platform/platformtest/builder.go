@@ -150,6 +150,8 @@ type builder struct {
 	telemetry        map[string][]map[string]any
 	reads            []string
 	telemetryRefusal *refusal
+	// health holds the health each app's read of health answers, by the app's name.
+	health map[string]any
 	// migrations holds the steps /v1/apps/migrations answers for each app.
 	migrations map[string][]migrate.Step
 	// previews holds each app's preview by the app's name; previewRefusal refuses the next start
@@ -210,7 +212,7 @@ type uploadMeta struct {
 
 func newBuilder() builder {
 	return builder{newApps: 10, answers: []Publish{Passed()}, requests: map[string]int{}, telemetry: map[string][]map[string]any{},
-		migrations: map[string][]migrate.Step{}, previews: map[string]*fakePreview{}}
+		health: map[string]any{}, migrations: map[string][]migrate.Step{}, previews: map[string]*fakePreview{}}
 }
 
 // SignIn keeps a sign-in to the fake in the test's home, as aicoded login does.
@@ -286,6 +288,18 @@ func (p *Platform) Telemetry(path string, rows ...map[string]any) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.telemetry[path] = rows
+}
+
+// Health makes the read of the health of the app name answer h, in either environment and over
+// any range. Without it, or with h nil, a read answers no requests.
+func (p *Platform) Health(name string, h map[string]any) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if h == nil {
+		delete(p.health, name)
+		return
+	}
+	p.health[name] = h
 }
 
 // RefuseTelemetry makes every read of telemetry answer status, the error errorCode and the
@@ -586,7 +600,7 @@ func (p *Platform) getMigrations(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// readTelemetry answers a read of an app's logs, spans or trace as the platform does: the app must be
+// readTelemetry answers a read of an app's logs, spans, trace or health as the platform does: the app must be
 // one the token carries the logs scope of, and env preview or production.
 func (p *Platform) readTelemetry(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
@@ -605,6 +619,13 @@ func (p *Platform) readTelemetry(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, "invalid_request", "E-PUB-017", "env must be preview or production")
 	case p.telemetryRefusal != nil:
 		apiError(w, p.telemetryRefusal.status, p.telemetryRefusal.errorCode, p.telemetryRefusal.code, p.telemetryRefusal.description)
+	case strings.HasSuffix(r.URL.Path, "/health"):
+		p.reads = append(p.reads, r.URL.RequestURI())
+		h, ok := p.health[a.name]
+		if !ok {
+			h = map[string]any{"step_seconds": 60, "series": []any{}, "targets": []any{}, "not_recorded": 0}
+		}
+		writeJSON(w, http.StatusOK, h)
 	default:
 		p.reads = append(p.reads, r.URL.RequestURI())
 		rows := []map[string]any{}

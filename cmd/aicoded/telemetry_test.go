@@ -92,3 +92,74 @@ func TestRunLogsRefuses(t *testing.T) {
 	assert.Contains(t, errOut, "E-PUB-018: ")
 	assert.Empty(t, p.Reads())
 }
+
+func TestRunHealth(t *testing.T) {
+	p, aicoded := signedIn(t)
+	p.AddApp("demo", platformtest.Email)
+	p.Health("demo", map[string]any{"step_seconds": 60,
+		"series": []map[string]any{{"at": "2026-10-24T12:00:00Z", "per_second": 2.5, "p50_ms": 12, "p95_ms": 80.26, "p99_ms": 140,
+			"failed_share": 0.0126, "client_4xx_share": 0.03}, {"at": "2026-10-24T12:01:00Z", "per_second": 0, "p50_ms": nil,
+			"p95_ms": nil, "p99_ms": nil, "failed_share": 0, "client_4xx_share": 0}, {"at": "2026-10-24T12:02:00Z", "per_second": 0.5,
+			"p50_ms": nil, "p95_ms": nil, "p99_ms": nil, "failed_share": 0, "client_4xx_share": 0}},
+		"targets": []map[string]any{{"kind": "route", "target": "/rooms/{id}", "requests": 150, "p95_ms": 80.26, "failed_share": 0.0126},
+			{"kind": "outbound", "target": "api.example.com", "requests": 4, "p95_ms": 0, "failed_share": 0.25}},
+		"not_recorded": 3})
+
+	code, out, errOut := aicoded("health", "--since", "3m", demoDir(t))
+	require.Equal(t, 0, code, errOut)
+	assert.Equal(t, `Health of demo in production from 2026-10-24 12:00 to 12:03 UTC, by the minute:
+time              requests/s  p50 ms  p95 ms  p99 ms  failed  client errors (4xx)
+2026-10-24 12:00  2.50        12.0    80.3    140.0   1.3%    3.0%
+2026-10-24 12:02  0.50        —       —       —       0.0%    0.0%
+Steps without requests are left out.
+
+kind             target           requests  p95 ms  failed
+page             /rooms/{id}      150       80.3    1.3%
+outside service  api.example.com  4         —       25.0%
+
+3 requests were not recorded.
+`, out)
+	reads := p.Reads()
+	require.Len(t, reads, 1)
+	assert.Regexp(t, `^/v1/apps/demo/health\?env=production&from=[0-9-]+T[0-9%A.]+Z$`, reads[0])
+
+	code, _, errOut = aicoded("health", "--env", "preview", "--app", "payroll-x", "--json")
+	assert.Equal(t, 1, code)
+	assert.Contains(t, errOut, "E-PUB-019: ")
+	p.Health("demo", nil)
+	code, out, errOut = aicoded("health", "--env", "preview", "--app", "demo", "--until", "2026-10-24T13:00:00+01:00", "--json")
+	require.Equal(t, 0, code, errOut)
+	assert.JSONEq(t, `{"step_seconds": 60, "series": [], "targets": [], "not_recorded": 0}`, out)
+	code, out, errOut = aicoded("health", "--env", "preview", "--app", "demo")
+	require.Equal(t, 0, code, errOut)
+	assert.Equal(t, "No requests to demo in preview in this time.\n", out)
+	assert.Equal(t, "/v1/apps/demo/health?env=preview&to=2026-10-24T12%3A00%3A00Z", p.Reads()[1])
+}
+
+func TestRunHealthRefuses(t *testing.T) {
+	p, aicoded := signedIn(t)
+	p.AddApp("payroll", "bo@acme.example")
+	p.AddApp("demo", platformtest.Email)
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"health", "--app", "payroll"}, "E-PUB-005: "},
+		{[]string{"health", "--env", "staging", "--app", "demo"}, "E-PUB-017: "},
+		{[]string{"health", "--app", "demo", "--since", "yesterday"}, "E-PUB-017: --since \"yesterday\""},
+	} {
+		code, _, errOut := aicoded(tc.args...)
+		assert.Equal(t, 1, code, tc.args)
+		assert.True(t, strings.HasPrefix(errOut, tc.want), "%v: %s", tc.args, errOut)
+		assert.Contains(t, errOut, "\n  fix: ")
+	}
+	p.RefuseTelemetry(http.StatusNotImplemented, "not_implemented", "E-REL-011")
+	code, _, errOut := aicoded("health", "--app", "demo")
+	assert.Equal(t, 1, code)
+	assert.Contains(t, errOut, "E-REL-011: refused as the test asked\n  fix: read the app's logs instead")
+	p.RefuseTelemetry(http.StatusBadRequest, "invalid_request", "E-PUB-022")
+	code, _, errOut = aicoded("health", "--app", "demo", "--since", "100d")
+	assert.Equal(t, 1, code)
+	assert.Contains(t, errOut, "E-PUB-022: ")
+	assert.Empty(t, p.Reads())
+}

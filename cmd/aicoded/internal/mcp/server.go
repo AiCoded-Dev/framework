@@ -1,6 +1,6 @@
 // Package mcp is aicoded mcp: the local MCP server through which an AI assistant creates,
-// checks, previews, debugs and publishes the apps of one workspace, and reads their logs and
-// traces on the platform. It has no shell tool, no tool takes a path, and nothing it returns of
+// checks, previews, debugs and publishes the apps of one workspace, and reads their logs, traces
+// and health on the platform. It has no shell tool, no tool takes a path, and nothing it returns of
 // aicoded dev holds a secret value; an app's logs on the platform hold what the app wrote.
 package mcp
 
@@ -59,7 +59,9 @@ aicoded whoami tells the organisation and the sign-in.
 logs, traces, trace, mail_list and mail_get show what aicoded dev saw; mail_receive delivers a test mail.
 With env preview or production, logs, traces and trace read one app on the platform with the
 person's sign-in. Read them only when the person asks, such as to find why a published app fails:
-production logs may hold what the app's users entered.`
+production logs may hold what the app's users entered.
+health shows one app's requests, latency and failures on the platform, by page and outside
+service, in production unless env is preview; it holds nothing about who used the app.`
 
 // Serve runs the MCP server for the workspace dir over t until the client leaves or ctx ends.
 // An aicoded dev it hosts itself writes its lines to logs.

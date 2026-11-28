@@ -85,6 +85,7 @@ func New(t testing.TB) *Platform {
 	mux.HandleFunc("GET /v1/apps/{app}/logs", p.readTelemetry)
 	mux.HandleFunc("GET /v1/apps/{app}/spans", p.readTelemetry)
 	mux.HandleFunc("GET /v1/apps/{app}/traces/{trace}", p.readTelemetry)
+	mux.HandleFunc("GET /v1/apps/{app}/health", p.readTelemetry)
 	p.srv = httptest.NewServer(mux)
 	t.Cleanup(p.srv.Close)
 	p.URL = p.srv.URL

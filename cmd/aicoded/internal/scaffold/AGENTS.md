@@ -115,9 +115,9 @@ With MCP, the same loop is a set of tools that take app names, never paths. Add 
 - `app_create` creates an app; `check` is `aicoded check`; `howto` reads the docs;
 - `preview` builds and starts an app and returns its address, or the problems that stop it;
 - `what_broke` lists the failed apps, error log lines and failed spans; `describe` sums up apps;
-- `logs`, `traces`, `trace`, `mail_list` and `mail_get` show what `aicoded dev` saw, and
-  `mail_receive` delivers a test mail; with `env` set to `preview` or `production`, `logs`,
-  `traces` and `trace` read an app on the platform: only when asked, as they hold real data.
+- `logs`, `traces`, `trace`, `mail_list` and `mail_get` show what `aicoded dev` saw; `mail_receive`
+  delivers a test mail. With `env` `preview` or `production`, `logs`, `traces` and `trace` read the
+  platform only when asked, as they hold real data; `health` reads an app's latency and failures.
 
 ## Publishing
 

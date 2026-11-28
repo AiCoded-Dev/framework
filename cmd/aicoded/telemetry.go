@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+	"text/tabwriter"
 	"time"
 
 	"aicoded.dev/framework/cmd/aicoded/internal/platform"
@@ -189,3 +190,118 @@ func printJSON(v any, stdout, stderr io.Writer) int {
 	}
 	return exitOK
 }
+
+// runHealth runs aicoded health with the arguments after the command.
+func runHealth(args []string, stdout, stderr io.Writer) int {
+	fs := newFlags("health", stderr)
+	app := fs.String("app", "", "read the app with this `name`, instead of the app in the folder")
+	env := fs.String("env", "production", "the `environment` to read, preview or production")
+	since := fs.String("since", "", "read from this `time` on: RFC 3339, such as 2026-10-24T09:00:00Z, or a while ago, such as 30m, 6h or 2d; an hour before --until by default")
+	until := fs.String("until", "", "read up to this `time`, as --since takes it; now by default")
+	asJSON := fs.Bool("json", false, "print the health as JSON, as the platform answers it")
+	rest, code, ok := parseArgs(fs, args, 0, 1)
+	if !ok {
+		return code
+	}
+	name := *app
+	if name == "" {
+		m, err := manifest.Load(filepath.Join(dirArg(rest), manifest.FileName))
+		if err != nil {
+			return fail(stderr, err)
+		}
+		name = m.App
+	}
+	now := time.Now()
+	from, err := platform.When("--since", *since, now)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	to, err := platform.When("--until", *until, now)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	c, err := platformClient(stdout)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	h, err := c.Health(ctx, name, *env, from, to)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if *asJSON {
+		return printJSON(h, stdout, stderr)
+	}
+	printHealth(stdout, name, *env, h)
+	return exitOK
+}
+
+// printHealth prints the health h of the app in env: the steps with requests, then the pages and
+// outside services.
+func printHealth(w io.Writer, app, env string, h platform.Health) {
+	var busy []platform.HealthPoint
+	for _, p := range h.Series {
+		if p.PerSecond > 0 {
+			busy = append(busy, p)
+		}
+	}
+	if len(busy) == 0 {
+		fmt.Fprintf(w, "No requests to %s in %s in this time.\n", app, env)
+	} else {
+		step := time.Duration(h.StepSeconds) * time.Second
+		from, to := h.Series[0].At.UTC(), h.Series[len(h.Series)-1].At.UTC().Add(step)
+		until := to.Format("2006-01-02 15:04")
+		if from.Format(time.DateOnly) == to.Format(time.DateOnly) {
+			until = to.Format("15:04")
+		}
+		fmt.Fprintf(w, "Health of %s in %s from %s to %s UTC, %s:\n", app, env, from.Format("2006-01-02 15:04"), until, steps(step))
+		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+		fmt.Fprintln(tw, "time\trequests/s\tp50 ms\tp95 ms\tp99 ms\tfailed\tclient errors (4xx)")
+		for _, p := range busy {
+			fmt.Fprintf(tw, "%s\t%.2f\t%s\t%s\t%s\t%s\t%s\n", p.At.UTC().Format("2006-01-02 15:04"), p.PerSecond, latency(p.P50Ms),
+				latency(p.P95Ms), latency(p.P99Ms), percent(p.FailedShare), percent(p.Client4xxShare))
+		}
+		_ = tw.Flush()
+		if len(busy) < len(h.Series) {
+			fmt.Fprintln(w, "Steps without requests are left out.")
+		}
+	}
+	if len(h.Targets) > 0 {
+		fmt.Fprintln(w)
+		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+		fmt.Fprintln(tw, "kind\ttarget\trequests\tp95 ms\tfailed")
+		for _, t := range h.Targets {
+			var p95 *float64
+			if t.P95Ms > 0 {
+				p95 = &t.P95Ms
+			}
+			fmt.Fprintf(tw, "%s\t%s\t%d\t%s\t%s\n", t.Shown(), t.Target, t.Requests, latency(p95), percent(t.FailedShare))
+		}
+		_ = tw.Flush()
+	}
+	if h.NotRecorded != nil && *h.NotRecorded > 0 {
+		fmt.Fprintf(w, "\n%d requests were not recorded.\n", *h.NotRecorded)
+	}
+}
+
+// steps names the step of a series.
+func steps(step time.Duration) string {
+	switch step {
+	case time.Minute:
+		return "by the minute"
+	case time.Hour:
+		return "by the hour"
+	}
+	return "in steps of " + step.String()
+}
+
+// latency writes a latency in milliseconds, or a dash when none was timed.
+func latency(ms *float64) string {
+	if ms == nil {
+		return "—"
+	}
+	return fmt.Sprintf("%.1f", *ms)
+}
+
+func percent(share float64) string { return fmt.Sprintf("%.1f%%", share*100) }

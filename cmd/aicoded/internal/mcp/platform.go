@@ -140,3 +140,36 @@ func devSpan(app string, sp platform.Span) devapi.Span {
 	}
 	return out
 }
+
+// health returns the health of an app on the platform, in production unless in.Env says preview.
+func (s *server) health(ctx context.Context, in healthIn) (healthOut, error) {
+	if err := validApp(in.App, false); err != nil {
+		return healthOut{}, err
+	}
+	now := time.Now()
+	from, err := platform.When("since", in.Since, now)
+	if err != nil {
+		return healthOut{}, err
+	}
+	to, err := platform.When("until", in.Until, now)
+	if err != nil {
+		return healthOut{}, err
+	}
+	c, err := s.platformClient()
+	if err != nil {
+		return healthOut{}, err
+	}
+	h, err := c.Health(ctx, in.App, cmp.Or(in.Env, "production"), from, to)
+	if err != nil {
+		return healthOut{}, err
+	}
+	out := healthOut{StepSeconds: h.StepSeconds, Series: h.Series, Targets: make([]healthTarget, 0, len(h.Targets)), NotRecorded: h.NotRecorded}
+	for _, t := range h.Targets {
+		ht := healthTarget{Kind: t.Shown(), Target: t.Target, Requests: t.Requests, FailedShare: t.FailedShare}
+		if t.P95Ms > 0 {
+			ht.P95Ms = &t.P95Ms
+		}
+		out.Targets = append(out.Targets, ht)
+	}
+	return out, nil
+}

@@ -233,10 +233,11 @@ func TestToolsListed(t *testing.T) {
 	}
 	assert.Equal(t, map[string]bool{
 		"app_create": false, "check": false, "preview": false, "mail_receive": false, "publish": false,
-		"what_broke": true, "describe": true, "howto": true, "logs": true, "traces": true, "trace": true,
+		"what_broke": true, "describe": true, "howto": true, "logs": true, "traces": true, "trace": true, "health": true,
 		"mail_list": true, "mail_get": true, "release_status": false, "preview_publish": false, "preview_end": false, "release": false,
 	}, readOnly)
-	assert.ElementsMatch(t, []string{"publish", "release_status", "release", "logs", "traces", "trace", "preview_publish", "preview_end"}, openWorld,
+	assert.ElementsMatch(t, []string{"publish", "release_status", "release", "logs", "traces", "trace", "health", "preview_publish", "preview_end"},
+		openWorld,
 		"only these reach the platform")
 	assert.ElementsMatch(t, []string{"preview_publish", "preview_end", "release"}, destructive,
 		"only these may delete a preview's data or replace what production runs")
@@ -333,6 +334,7 @@ func TestAppNamesAreChecked(t *testing.T) {
 			"preview":      {"app": name},
 			"logs":         {"app": name},
 			"traces":       {"app": name},
+			"health":       {"app": name},
 			"mail_list":    {"app": name},
 			"mail_get":     {"app": name, "id": "1"},
 			"mail_receive": {"app": name, "from": "a@b.example", "subject": "s", "text": "t"},
@@ -368,6 +370,7 @@ func TestSchemasAreChecked(t *testing.T) {
 		"trace":           {"trace_id": "../x"},
 		"logs":            {"level": "TRACE"},
 		"traces":          {"limit": 201},
+		"health":          {"app": "demo", "env": "dev"},
 		"preview":         {"app": "hello", "path": "/etc"},
 		"howto":           {"topic": "E-DEV-001", "file": "/etc/passwd"},
 		"publish":         {"app": "hello", "summary": "First", "path": "/etc"},
@@ -767,6 +770,52 @@ func TestTelemetryToolsReadThePlatform(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotRegexp(t, `aicoded_(at|rt)_`, string(data))
 	}
+}
+
+func TestHealthTool(t *testing.T) {
+	home := testhome.Set(t)
+	p := platformtest.New(t)
+	t.Setenv("AICODED_PLATFORM", p.URL)
+	p.SignIn(t)
+	p.AddApp("demo", platformtest.Email)
+	p.AddApp("payroll", "bo@acme.example")
+	p.Health("demo", map[string]any{"step_seconds": 60,
+		"series": []map[string]any{{"at": "2026-10-24T12:00:00Z", "per_second": 2.5, "p50_ms": 12, "p95_ms": 80, "p99_ms": 140,
+			"failed_share": 0.01, "client_4xx_share": 0.03}},
+		"targets": []map[string]any{{"kind": "route", "target": "/rooms/{id}", "requests": 150, "p95_ms": 80, "failed_share": 0.01},
+			{"kind": "outbound", "target": "api.example.com", "requests": 4, "p95_ms": 0, "failed_share": 0.25}},
+		"not_recorded": 3})
+	cs := connect(t, t.TempDir(), io.Discard)
+
+	out, err := json.Marshal(result[any](t, call(t, cs, "health", map[string]any{"app": "demo", "since": "30m"})))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"step_seconds": 60, "not_recorded": 3,
+		"series": [{"at": "2026-10-24T12:00:00Z", "per_second": 2.5, "p50_ms": 12, "p95_ms": 80, "p99_ms": 140, "failed_share": 0.01,
+			"client_4xx_share": 0.03}],
+		"targets": [{"kind": "page", "target": "/rooms/{id}", "requests": 150, "p95_ms": 80, "failed_share": 0.01},
+			{"kind": "outside service", "target": "api.example.com", "requests": 4, "p95_ms": null, "failed_share": 0.25}]}`,
+		string(out))
+	result[any](t, call(t, cs, "health", map[string]any{"app": "demo", "env": "preview", "until": "2026-10-24T12:00:00Z"}))
+	reads := p.Reads()
+	require.Len(t, reads, 2)
+	assert.Regexp(t, `^/v1/apps/demo/health\?env=production&from=`, reads[0])
+	assert.Equal(t, "/v1/apps/demo/health?env=preview&to=2026-10-24T12%3A00%3A00Z", reads[1])
+
+	for want, args := range map[string]map[string]any{
+		"E-PUB-005": {"app": "payroll"},
+		"E-PUB-019": {"app": "nope", "env": "preview"},
+		"E-PUB-017": {"app": "demo", "since": "yesterday"},
+	} {
+		res := call(t, cs, "health", args)
+		assert.True(t, res.IsError, want)
+		assert.Contains(t, text(res), want)
+	}
+	p.RefuseTelemetry(http.StatusNotImplemented, "not_implemented", "E-REL-011")
+	res := call(t, cs, "health", map[string]any{"app": "demo"})
+	assert.True(t, res.IsError)
+	assert.Contains(t, text(res), "E-REL-011: refused as the test asked\n  fix: read the app's logs instead")
+	assert.Len(t, p.Reads(), 2)
+	assert.NoDirExists(t, filepath.Join(home, ".local", "state"), "no aicoded dev was started")
 }
 
 func TestMCPPreviewTools(t *testing.T) {

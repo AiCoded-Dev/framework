@@ -63,7 +63,7 @@ defer func() {
 
 `aicoded dev` keeps each app's last 10000 spans and shows them on the Traces page of the dev UI,
 as a tree with their timing, attributes and errors, and through the `traces` and `trace` tools of
-`aicoded mcp`. Exporting the spans to the company's tools comes later, and so do metrics.
+`aicoded mcp`.
 
 ## On the platform
 
@@ -81,6 +81,41 @@ other line counts as `INFO`. You read them with your sign-in, for an app you own
 One read covers at most 7 days and 1000 rows, and the platform writes it to its audit log: who read
 which app, the range and the filters, never the rows. On the platform, secret values are not
 hidden from the logs: never log one.
+
+## What the platform records about each request
+
+Hosted by us, the runner, which carries every request to the app and every call it makes to an
+outside service, records each one itself; the app cannot change, add to or suppress these
+records, and needs no code for them. For each request it records:
+
+- the page or path it reached, as the `access` section of the permission list names it, such as
+  `/rooms/{id}`, `assets` for the app's assets, or `other` for any other path and for a page that
+  answered 404: never the path or query that was typed;
+- whether it was a page opened in the browser, another request or a live connection, its method
+  and status, and how long the app took to answer it; a live connection is counted when it opens
+  and never timed;
+- for a call to an outside service, the `egress` entry it matched, or `other` for a call that was
+  refused, its status or the code of its refusal, and how long it took;
+- in production, a pseudonym of the viewer, described below; never in preview.
+
+Calls a page makes in its live connection, such as page calls and live updates, are part of that
+connection: a page whose work is done by calls shows no latency or failures of its own.
+
+From these records the platform shows each app's health: requests per second, latency and
+failures, by page and outside service. You read it with your sign-in, for an app you own, with
+`aicoded health` or the `health` tool of `aicoded mcp`; see [the tools](tools.md). In the console,
+the app's owner and the organisation's admins also see its usage: how many people opened it and
+which pages, as numbers only. The records are kept 32 days; health by the minute 14 days and by
+the hour 90 days; the daily usage numbers 13 months. Usage and health are Hosted by us only for
+now: In your own cloud the runner records none of this, and a read is refused with E-REL-011.
+
+The viewer's pseudonym is the first 16 bytes of an HMAC-SHA256 of the viewer's sign-in, with a
+key of 32 random bytes that the platform keeps for each app and never gives to the app. That is
+not what E-LINT-008 forbids: a hash the app makes of the viewer's identity can be made again by
+anyone who has the app's code and the identity, so it names the viewer wherever the hash goes. The
+platform's key is outside the app, so neither the app nor a reader of its logs can make the
+pseudonym, and one person's pseudonyms in two apps cannot be joined. It is still personal data:
+it is kept 32 days with the records and is never shown; usage shows only counts.
 
 ## No personal data
 
@@ -115,6 +150,7 @@ texts, and no secret.
 ## See also
 
 - [aicoded dev](dev.md): the Logs and Traces pages.
-- [MCP](mcp.md): the `logs`, `traces` and `trace` tools.
+- [MCP](mcp.md): the `logs`, `traces`, `trace` and `health` tools.
+- [The tools](tools.md): `aicoded logs`, `aicoded traces` and `aicoded health`.
 - [people/deps/users.go](../../examples/people/deps/users.go): a span of its own, with no personal
   data.

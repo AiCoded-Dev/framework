@@ -140,14 +140,7 @@ func spans(out []Span, err error) ([]Span, error) {
 // readTelemetry reads the list of T at /v1/apps/<path> for q; filters is whether the path takes
 // q's level and trace. what names what is read, for errors.
 func readTelemetry[T any](ctx context.Context, c *Client, q TelemetryQuery, what, path string, filters bool) ([]T, error) {
-	if !manifest.ValidApp(q.App) {
-		return nil, errs.New("E-PUB-017", "an app's name is 2 to 63 lowercase letters, digits and dashes, starting with a letter",
-			Fix("E-PUB-017"))
-	}
-	if !slices.Contains(Envs, q.Env) {
-		return nil, errs.New("E-PUB-017", "the environment is preview or production", Fix("E-PUB-017"))
-	}
-	v := url.Values{"env": {q.Env}}
+	v := url.Values{}
 	if !q.Since.IsZero() {
 		v.Set("since", q.Since.UTC().Format(time.RFC3339Nano))
 	}
@@ -163,24 +156,9 @@ func readTelemetry[T any](ctx context.Context, c *Client, q TelemetryQuery, what
 	if q.Limit != 0 {
 		v.Set("limit", strconv.Itoa(q.Limit))
 	}
-	status, answer, err := c.call(ctx, c.HTTP, http.MethodGet, "/v1/apps/"+path+"?"+v.Encode(), "", nil, maxTelemetry)
+	answer, err := c.readApp(ctx, q.App, q.Env, what, path, v)
 	if err != nil {
 		return nil, err
-	}
-	e := parseError(answer)
-	switch {
-	case status == http.StatusOK:
-	case status == http.StatusForbidden && (e.Code == "" || e.Code == "E-PUB-005"):
-		return nil, errs.New("E-PUB-005", "the platform refused to show the "+what+" of "+q.App+": "+clean(cmp.Or(e.Description,
-			"the app belongs to another builder"), 300), "read the "+what+" of an app you own: ask its owner, or your administrator to transfer it to you")
-	case known(e.Code):
-		return nil, refusal(e, e.Code, "the platform refused to show the "+what+" of "+q.App)
-	case status == http.StatusNotFound:
-		return nil, refusal(e, "E-PUB-019", "your organisation has no app "+q.App+" on the platform")
-	case status == http.StatusServiceUnavailable:
-		return nil, refusal(e, "E-PUB-018", "the platform cannot read logs and traces right now")
-	default:
-		return nil, unexpected(status, answer)
 	}
 	var out []T
 	if err := json.Unmarshal(answer, &out); err != nil {
@@ -190,6 +168,126 @@ func readTelemetry[T any](ctx context.Context, c *Client, q TelemetryQuery, what
 		out = []T{}
 	}
 	return out, nil
+}
+
+// readApp reads /v1/apps/<path>, of the app app in the environment env, with the query v, and
+// returns the platform's answer. what names what is read, for errors.
+func (c *Client) readApp(ctx context.Context, app, env, what, path string, v url.Values) ([]byte, error) {
+	if !manifest.ValidApp(app) {
+		return nil, errs.New("E-PUB-017", "an app's name is 2 to 63 lowercase letters, digits and dashes, starting with a letter",
+			Fix("E-PUB-017"))
+	}
+	if !slices.Contains(Envs, env) {
+		return nil, errs.New("E-PUB-017", "the environment is preview or production", Fix("E-PUB-017"))
+	}
+	v.Set("env", env)
+	status, answer, err := c.call(ctx, c.HTTP, http.MethodGet, "/v1/apps/"+path+"?"+v.Encode(), "", nil, maxTelemetry)
+	if err != nil {
+		return nil, err
+	}
+	e := parseError(answer)
+	switch {
+	case status == http.StatusOK:
+		return answer, nil
+	case status == http.StatusForbidden && (e.Code == "" || e.Code == "E-PUB-005"):
+		return nil, errs.New("E-PUB-005", "the platform refused to show the "+what+" of "+app+": "+clean(cmp.Or(e.Description,
+			"the app belongs to another builder"), 300), "read the "+what+" of an app you own: ask its owner, or your administrator to transfer it to you")
+	case known(e.Code):
+		return nil, refusal(e, e.Code, "the platform refused to show the "+what+" of "+app)
+	case status == http.StatusNotFound:
+		return nil, refusal(e, "E-PUB-019", "your organisation has no app "+app+" on the platform")
+	case status == http.StatusServiceUnavailable:
+		return nil, refusal(e, "E-PUB-018", "the platform cannot read the "+what+" right now")
+	default:
+		return nil, unexpected(status, answer)
+	}
+}
+
+// Health is the health of an app on the platform over a time range, as the platform answers it:
+// a point per step of StepSeconds, oldest first; the totals of each page and outside service; and
+// NotRecorded, the requests the platform could not record in the range, nil when it no longer
+// knows. Calls of a page made in its live connection are not requests of their own.
+type Health struct {
+	StepSeconds int            `json:"step_seconds"`
+	Series      []HealthPoint  `json:"series"`
+	Targets     []HealthTarget `json:"targets"`
+	NotRecorded *uint64        `json:"not_recorded"`
+}
+
+// HealthPoint is the requests to an app's pages in one step from At: their number per second; the
+// median, 95th and 99th percentile of their latency in milliseconds, nil when none was timed; and
+// the shares of them that failed and that the app refused as the client's error (4xx).
+type HealthPoint struct {
+	At             time.Time `json:"at"`
+	PerSecond      float64   `json:"per_second"`
+	P50Ms          *float64  `json:"p50_ms"`
+	P95Ms          *float64  `json:"p95_ms"`
+	P99Ms          *float64  `json:"p99_ms"`
+	FailedShare    float64   `json:"failed_share"`
+	Client4xxShare float64   `json:"client_4xx_share"`
+}
+
+// The kinds of a HealthTarget: a page or path of the app, and an outside service it calls.
+const (
+	TargetRoute    = "route"
+	TargetOutbound = "outbound"
+)
+
+// HealthTarget is the totals of a page or outside service over the range: its number of requests,
+// the 95th percentile of their latency in milliseconds, 0 when none was timed, and the share of
+// them that failed. Target is the page as the permission list's access section names it, assets
+// or other, or the outside service as its egress entry names it.
+type HealthTarget struct {
+	Kind        string  `json:"kind"`
+	Target      string  `json:"target"`
+	Requests    uint64  `json:"requests"`
+	P95Ms       float64 `json:"p95_ms"`
+	FailedShare float64 `json:"failed_share"`
+}
+
+// Shown is the target's kind as people see it: page or outside service.
+func (t HealthTarget) Shown() string {
+	switch t.Kind {
+	case TargetRoute:
+		return "page"
+	case TargetOutbound:
+		return "outside service"
+	}
+	return t.Kind
+}
+
+// Health returns the health of the app in the environment env, preview or production, from from
+// to to: zero for the platform's own, the hour up to now.
+func (c *Client) Health(ctx context.Context, app, env string, from, to time.Time) (Health, error) {
+	v := url.Values{}
+	if !from.IsZero() {
+		v.Set("from", from.UTC().Format(time.RFC3339Nano))
+	}
+	if !to.IsZero() {
+		v.Set("to", to.UTC().Format(time.RFC3339Nano))
+	}
+	answer, err := c.readApp(ctx, app, env, "health", url.PathEscape(app)+"/health", v)
+	if e := (*errs.Error)(nil); errors.As(err, &e) && e.Code == "E-REL-011" {
+		e.Fix = "read the app's logs instead, with aicoded logs or the logs tool: health is not available In your own cloud yet"
+	}
+	if err != nil {
+		return Health{}, err
+	}
+	var h Health
+	if err := json.Unmarshal(answer, &h); err != nil {
+		return Health{}, errors.New("the platform's answer about the health of " + app + " is not valid")
+	}
+	if h.Series == nil {
+		h.Series = []HealthPoint{}
+	}
+	if h.Targets == nil {
+		h.Targets = []HealthTarget{}
+	}
+	for i := range h.Targets {
+		t := &h.Targets[i]
+		t.Kind, t.Target = clean(t.Kind, 32), clean(t.Target, 300)
+	}
+	return h, nil
 }
 
 // hexID returns s when it matches id, and "" otherwise.

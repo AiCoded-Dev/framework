@@ -2,7 +2,7 @@
 
 `aicoded mcp` gives your AI assistant the tools of `aicoded` over MCP: it creates apps, checks
 them, previews them in `aicoded dev`, reads what went wrong, publishes them, runs their previews
-on the platform, releases a publish held for preview, reads their logs and traces there, and reads these docs offline. No tool runs a shell command or takes a file
+on the platform, releases a publish held for preview, reads their logs, traces and health there, and reads these docs offline. No tool runs a shell command or takes a file
 path, and nothing a tool returns of `aicoded dev` holds a secret value.
 
 ## Setting it up
@@ -30,6 +30,7 @@ The MCP setup page of the dev UI shows the commands for Claude Code and Codex, a
 | `logs` | the newest log lines of the apps, by app, lowest level, trace or text; with `env` `preview` or `production`, those of one app on the platform, as `aicoded logs` reads them |
 | `traces` | the newest traces, each request or call across the apps, by app or with an error only; with `env`, those of one app on the platform, from its newest 1000 spans |
 | `trace` | every span of one trace, in start order; with `env` and `app`, that app's spans of the trace on the platform |
+| `health` | the health of one app on the platform, as `aicoded health --json` reads it, in `production` or, with `env`, `preview`, from `since` to `until`: for each step its requests per second, latency and failed shares, and for each page and outside service its requests, 95th percentile latency and failed share; its targets' `kind` is `page` or `outside service`, and a latency not timed is null |
 | `mail_list` | the mail an app sent, which `aicoded dev` caught, and its mailbox, newest first |
 | `mail_get` | one message from `mail_list` |
 | `mail_receive` | delivers a test message to an app's inbox, as if it had arrived by mail |
@@ -43,12 +44,13 @@ All but `app_create`, `check`, `preview`, `mail_receive`, `publish`, `release`, 
 and `preview_end` only read; `preview_publish` and `preview_end` may delete a preview's data, and
 `release` may replace what production runs, so your AI assistant may ask you before it calls
 them. `publish`, `release_status`, `release`,
-`preview_publish`, `preview_end`, and `logs`, `traces` and `trace` with `env` set to `preview` or
+`preview_publish`, `preview_end`, `health`, and `logs`, `traces` and `trace` with `env` set to `preview` or
 `production`, reach the platform, with your sign-in; the other tools stay on this computer. On the
 platform, `logs`, `traces` and `trace` also take `since` and `until`, as `aicoded logs` does, read one app,
 which you must own, and refuse `contains`; their answers have the shape of those of
 `aicoded dev`. Production logs hold what the app logged while people used it, which can be
 personal data: the server tells the assistant to read them only when you ask.
+`health` holds nothing about who used the app.
 Tools name apps by the `app:` line of their `aicoded.yaml`, never by a folder or a path
 (E-DEV-014).
 

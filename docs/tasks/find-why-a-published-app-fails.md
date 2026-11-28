@@ -9,7 +9,9 @@ app logged while people used it.
 
 1. Ask the developer what failed and when, such as "saving a ticket failed at about 9:10". The
    platform keeps 30 days, and one read covers at most 7 days and 1000 rows (E-PUB-015,
-   E-PUB-016), and an answer of at most 16 MiB (E-PUB-020).
+   E-PUB-016), and an answer of at most 16 MiB (E-PUB-020). When the developer does not know,
+   `aicoded health --since 6h`, or the MCP tool `health`, shows when requests failed or slowed
+   and which page or outside service it was; it holds no personal data.
 2. Read the errors of that time, in the app's folder or with `--app`. `--env` is `preview` or
    `production` and must be given:
 
@@ -45,6 +47,6 @@ app logged while people used it.
 
 ## See also
 
-- [The tools](../guides/tools.md): `aicoded logs` and `aicoded traces`.
-- [MCP](../guides/mcp.md): the `logs`, `traces` and `trace` tools.
+- [The tools](../guides/tools.md): `aicoded logs`, `aicoded traces` and `aicoded health`.
+- [MCP](../guides/mcp.md): the `logs`, `traces`, `trace` and `health` tools.
 - [Telemetry](../guides/telemetry.md): what an app logs and traces, and what it must not.

@@ -83,6 +83,32 @@ type traceIn struct {
 	onPlatform
 }
 
+type healthIn struct {
+	App   string `json:"app"`
+	Env   string `json:"env,omitempty"`
+	Since string `json:"since,omitempty"`
+	Until string `json:"until,omitempty"`
+}
+
+// healthOut is the health of an app on the platform, with the kinds of its targets as people see
+// them.
+type healthOut struct {
+	StepSeconds int                    `json:"step_seconds"`
+	Series      []platform.HealthPoint `json:"series"`
+	Targets     []healthTarget         `json:"targets"`
+	NotRecorded *uint64                `json:"not_recorded"`
+}
+
+// healthTarget is a platform.HealthTarget whose kind is page or outside service, and whose
+// latency is nil when none was timed.
+type healthTarget struct {
+	Kind        string   `json:"kind"`
+	Target      string   `json:"target"`
+	Requests    uint64   `json:"requests"`
+	P95Ms       *float64 `json:"p95_ms"`
+	FailedShare float64  `json:"failed_share"`
+}
+
 type mailListOut struct {
 	Mail []devapi.MailSummary `json:"mail"`
 }
@@ -201,6 +227,17 @@ var (
     ` + envProps + `
   },
   "required": ["trace_id"],
+  "additionalProperties": false
+}`)
+	healthSchema = json.RawMessage(`{
+  "type": "object",
+  "properties": {
+    "app": {"type": "string", "description": "the app to read on the platform"},
+    "env": {"type": "string", "enum": ["preview", "production"], "description": "preview or production, the default"},
+    "since": {"type": "string", "description": "read from this time on: RFC 3339, or a while ago such as 30m, 6h or 2d; an hour before until by default; by the minute for a day at most within the last 14 days, else by the hour within the last 90 days"},
+    "until": {"type": "string", "description": "read up to this time, as since takes it; now by default"}
+  },
+  "required": ["app"],
   "additionalProperties": false
 }`)
 	publishSchema = json.RawMessage(`{
@@ -325,6 +362,9 @@ func (s *server) addTools(srv *mcpsdk.Server) {
 			}
 			return withDev(ctx, s, func(b devapi.Backend) (devapi.Trace, error) { return b.Trace(ctx, in.TraceID) })
 		})
+	tool(srv, &mcpsdk.Tool{Name: "health", Annotations: reads, InputSchema: healthSchema,
+		Description: "Show the health of one app on the platform, in preview or production, with the person's sign-in: for each step, oldest first, its requests per second, the median, 95th and 99th percentile of their latency in ms (null when none was timed) and the shares that failed and that the app refused as the client's error (4xx); for each page and outside service its requests, 95th percentile latency and failed share; and not_recorded, the requests the platform could not record. Calls a page makes in its live connection are not counted apart. It holds nothing about who used the app."},
+		s.health)
 	tool(srv, &mcpsdk.Tool{Name: "mail_list", Annotations: readOnly,
 		Description: "List the mail an app sent, which aicoded dev catches instead of sending, and its mailbox, newest first."},
 		func(ctx context.Context, in appIn) (mailListOut, error) {

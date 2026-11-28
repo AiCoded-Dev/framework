@@ -33,6 +33,7 @@ commands:
   dev [dir]       run every app in dir or below it (default: current directory) on a local runner (--manual <app>)
   explain [topic] print a page of the docs, such as guides/overview, changelog or E-DEV-001, or list them all
   generate [dir]  generate the code of the app in dir from pages/, rpc/ and .aicoded/services/
+  health [dir]    print the requests, latency and failures of the app in dir on the platform, by page and outside service (--env preview|production, production by default, --app, --since, --until, --json)
   init <name>     create the app <name> in a new folder of that name in the current directory
   login           sign in to the platform, in the browser or with a code (--org <organisation>, --device)
   logout          revoke the sign-in to the platform and forget it
@@ -155,6 +156,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		return l7runner.Main(ctx, args, stderr)
+	case "health":
+		return runHealth(args, stdout, stderr)
 	case "login":
 		return runLogin(args, stdout, stderr)
 	case "logout":

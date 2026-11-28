@@ -26,6 +26,7 @@ aicoded preview <id>
 aicoded preview end [dir]
 aicoded logs --env <env> [--app <name>] [--since <time>] [--until <time>] [--level <level>] [--trace <id>] [--limit <n>] [--json] [dir]
 aicoded traces --env <env> [--app <name>] [--since <time>] [--until <time>] [--trace <id>] [--limit <n>] [--json] [dir]
+aicoded health [--env <env>] [--app <name>] [--since <time>] [--until <time>] [--json] [dir]
 aicoded version
 ```
 
@@ -381,6 +382,42 @@ refuses the same way. With `--trace`, `--limit` is how many of the trace's newes
 2026-10-24T09:12:04.003Z   sql.exec  9.1ms  failed: E-SQL-001
 ```
 
+## aicoded health
+
+`aicoded health [dir]` prints the health of an app on the platform: for each minute, or each hour
+of a longer or older time, with requests, how many came per second, the median, 95th and 99th
+percentile of how long the app took to answer them in milliseconds, and the shares that failed
+and that the app refused as the client's error (4xx); then, for each page and each outside service
+the app calls, its requests, 95th percentile and failed share. A latency that was not timed, as of
+a live connection, shows as `—`. It reads the app as `aicoded logs` does, with your sign-in, and
+holds nothing about who used the app; see [telemetry](telemetry.md) for what the platform records.
+
+- `--env` is `preview` or `production`, `production` by default.
+- `--since` and `--until` bound the time read, as `aicoded logs` takes them; by default it reads
+  the hour up to now. The platform keeps health by the minute for 14 days, read so for a day at
+  most, and by the hour for 90 days; a time outside them, empty or in the future, is E-PUB-022.
+- `--json` prints the health as the platform answers it: `step_seconds`, `series` (`at`,
+  `per_second`, `p50_ms`, `p95_ms` and `p99_ms`, null when none was timed, `failed_share` and
+  `client_4xx_share`), `targets` (`kind`, `route` for a page and `outbound` for an outside
+  service, `target`, `requests`, `p95_ms`, 0 when none was timed, and `failed_share`) and
+  `not_recorded`.
+- It refuses as `aicoded logs` does, and an app In your own cloud with E-REL-011: health is not
+  available there yet. Every read is written to the platform's audit log.
+
+```text
+Health of rooms in production from 2026-10-24 09:00 to 10:00 UTC, by the minute:
+time              requests/s  p50 ms  p95 ms  p99 ms  failed  client errors (4xx)
+2026-10-24 09:12  2.50        12.0    80.3    140.0   1.3%    3.0%
+2026-10-24 09:13  0.50        —       —       —       0.0%    0.0%
+Steps without requests are left out.
+
+kind             target           requests  p95 ms  failed
+page             /rooms/{id}      150       80.3    1.3%
+outside service  api.example.com  4         —       25.0%
+
+3 requests were not recorded.
+```
+
 ## The control socket
 
 One `aicoded dev` runs per workspace. It serves a control socket, `control.sock` with mode 600,
@@ -402,5 +439,5 @@ path of the checkout built in for `aicoded init`.
 - [aicoded dev](dev.md): running the apps.
 - [MCP](mcp.md): these tools for your AI assistant.
 - [Publishing](publishing.md): sending an app to the platform, and reading the outcome.
-- [Telemetry](telemetry.md): what the logs and traces hold.
+- [Telemetry](telemetry.md): what the logs and traces hold, and what the platform records about each request.
 - [The error catalogue](../errors/README.md): every code with its page.
