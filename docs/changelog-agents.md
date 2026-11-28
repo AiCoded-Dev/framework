@@ -20,8 +20,9 @@ Changes to the API that AI assistants build apps with. Newest first.
   makes to an outside service when the call ends, whether or not a span is exported: an
   `OutboundCall` with the egress entry it matched (empty when refused before a match), the method
   (`OTHER` for one the runner does not send), the answer's status, the code of the error the app
-  got and whether it failed, which it never did when the app's request ended first. It never holds
-  text the app wrote. Nothing changes for apps.
+  got and whether it failed, which it never did when the app's request was cancelled first, and
+  did when a deadline the app set passed first. It never holds text the app wrote. Nothing
+  changes for apps.
 - `manifest.MatchRoute` gives runners the key of the `access` section whose page the pages
   handler serves at a request target, a page's `/__ws` included; `manifest.TargetAssets` for a
   path under `/_aicoded/assets/`, and `manifest.TargetOther` for any other path. It never returns

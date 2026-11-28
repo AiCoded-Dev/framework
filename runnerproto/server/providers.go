@@ -173,7 +173,8 @@ type OutboundCall struct {
 	// refused after its status arrived, such as a body over the limit; Refused wins.
 	Refused string
 	// Failed is whether the request was refused, got no answer or got a 5xx answer. It is false
-	// when the app's request ended first, such as when the viewer left: the service did not fail.
+	// when the app's request was cancelled first, such as when the viewer left: the service did
+	// not fail. A deadline the app set that passes first is a failure.
 	Failed bool
 }
 

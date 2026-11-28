@@ -98,7 +98,7 @@ func (o *outboundService) Do(ctx context.Context, req *connect.Request[runnerv1.
 		}
 	}
 	o.span(ctx, req.Header().Get("traceparent"), call)
-	o.record(call, ctx.Err() != nil)
+	o.record(call, ended(ctx))
 	if err != nil {
 		return nil, appError(err)
 	}
@@ -335,7 +335,22 @@ func (o *outboundService) span(ctx context.Context, traceparent string, call *ou
 	tel.Export(context.WithoutCancel(ctx), []*runnerv1.Span{sp}, 0)
 }
 
-// record tells Providers.OutboundLog of call, which never failed when the app's request ended.
+// deadlineSlack is how long before a deadline the app set a cancellation counts as that deadline:
+// the client cancels at its own deadline, which can reach the runner before the deadline of the
+// timeout it sent, rounded down to milliseconds.
+const deadlineSlack = 100 * time.Millisecond
+
+// ended is whether the app's request was cancelled, such as when the viewer left, and not ended
+// by a deadline the app set.
+func ended(ctx context.Context) bool {
+	if dl, ok := ctx.Deadline(); ok && time.Until(dl) < deadlineSlack {
+		return false
+	}
+	return errors.Is(ctx.Err(), context.Canceled)
+}
+
+// record tells Providers.OutboundLog of call, which never failed when the app's request was
+// cancelled.
 func (o *outboundService) record(call *outboundCall, ended bool) {
 	rec := o.s.providers.OutboundLog
 	if rec == nil {
