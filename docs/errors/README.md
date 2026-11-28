@@ -79,6 +79,7 @@ Publishing uses these codes:
 - E-PUB-015 to E-PUB-021: a read of an app's logs and traces on the platform that it refuses: a
   range over 7 days, over 1000 rows, a value that is not valid, a store that cannot be read right
   now, an app that is not on the platform, an answer too large, and rows that cannot be read.
+- E-PUB-022: a read of an app's health or usage over a time range that the platform keeps none for.
 - E-GATE-001 to E-GATE-008: `go.mod`, `go.sum` and the modules an app uses.
 - E-GATE-009 and E-GATE-010: the files of the commit.
 - E-GATE-011 and E-GATE-027: the commit's permission list, which must name the app and be
@@ -154,7 +155,8 @@ Releasing uses these codes, each a release that the platform refuses before anyt
 - E-REL-014: an `email.from` other than the address the app sends from already.
 - E-REL-010: an app that has a release pending already.
 - E-REL-011: a building block that the target of the organisation's server does not offer, or,
-  In your own cloud, more file stores or mail domains than one app's role there holds.
+  In your own cloud, more file stores or mail domains than one app's role there holds, or a read
+  of an app's traces, usage or health, which are not available there yet.
 - E-REL-033 to E-REL-036: a target In your own cloud that the platform cannot sign in to, whose
   guest zone is not installed as the platform needs it, whose database provisioner refused, or
   where a mail domain has another MAIL FROM domain than `bounce.<domain>`.
