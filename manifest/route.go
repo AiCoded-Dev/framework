@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// What MatchRoute returns for the framework's assets and for a path that matches no page.
+// What MatchRoute and Routes.Match return for the framework's assets and for a path that matches no page.
 const (
 	TargetAssets = "assets"
 	TargetOther  = "other"
@@ -23,8 +23,28 @@ const (
 // key. The result is always a key of access or one of these constants, never text from path.
 //
 // Keys do not say whether a parameter takes only numbers, so a key may match a path where the
-// pages handler answers 404.
+// pages handler answers 404. A caller that matches many paths against the same keys uses
+// NewRoutes once instead.
 func MatchRoute(access map[string]Access, path string) string {
+	return NewRoutes(access).Match(path)
+}
+
+// Routes is the compiled form of the keys of an access section, safe for concurrent use.
+type Routes struct {
+	root routeNode
+}
+
+// NewRoutes compiles the keys of access for Match.
+func NewRoutes(access map[string]Access) *Routes {
+	r := &Routes{}
+	for k := range access {
+		r.root.add(k)
+	}
+	return r
+}
+
+// Match returns what MatchRoute returns for path and the keys r was compiled from.
+func (r *Routes) Match(path string) string {
 	u, err := url.ParseRequestURI(path)
 	if err != nil {
 		return TargetOther
@@ -32,11 +52,7 @@ func MatchRoute(access map[string]Access, path string) string {
 	if strings.HasPrefix(u.Path, assetsPrefix) {
 		return TargetAssets
 	}
-	root := &routeNode{}
-	for k := range access {
-		root.add(k)
-	}
-	n := root
+	n := &r.root
 	for _, seg := range routeSegments(strings.TrimSuffix(u.Path, liveSuffix)) {
 		if seg == "" {
 			return TargetOther

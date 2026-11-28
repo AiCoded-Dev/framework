@@ -170,6 +170,9 @@ func readTelemetry[T any](ctx context.Context, c *Client, q TelemetryQuery, what
 	return out, nil
 }
 
+// noApp is how the platform describes an app it does not have.
+const noApp = "your organisation has no app of that name"
+
 // readApp reads /v1/apps/<path>, of the app app in the environment env, with the query v, and
 // returns the platform's answer. what names what is read, for errors.
 func (c *Client) readApp(ctx context.Context, app, env, what, path string, v url.Values) ([]byte, error) {
@@ -194,7 +197,7 @@ func (c *Client) readApp(ctx context.Context, app, env, what, path string, v url
 			"the app belongs to another builder"), 300), "read the "+what+" of an app you own: ask its owner, or your administrator to transfer it to you")
 	case known(e.Code):
 		return nil, refusal(e, e.Code, "the platform refused to show the "+what+" of "+app)
-	case status == http.StatusNotFound:
+	case status == http.StatusNotFound && e.Error == "not_found" && e.Description == noApp:
 		return nil, refusal(e, "E-PUB-019", "your organisation has no app "+app+" on the platform")
 	case status == http.StatusServiceUnavailable:
 		return nil, refusal(e, "E-PUB-018", "the platform cannot read the "+what+" right now")
@@ -246,7 +249,8 @@ type HealthTarget struct {
 	FailedShare float64 `json:"failed_share"`
 }
 
-// Shown is the target's kind as people see it: page or outside service.
+// Shown is the target's kind as people see it: page, outside service, or other for a kind this
+// version does not know.
 func (t HealthTarget) Shown() string {
 	switch t.Kind {
 	case TargetRoute:
@@ -254,7 +258,7 @@ func (t HealthTarget) Shown() string {
 	case TargetOutbound:
 		return "outside service"
 	}
-	return t.Kind
+	return "other"
 }
 
 // HealthError returns err, an error of a read of health, with the fix of health for the codes whose

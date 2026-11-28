@@ -99,7 +99,7 @@ type healthOut struct {
 	NotRecorded *uint64                `json:"not_recorded"`
 }
 
-// healthTarget is a platform.HealthTarget whose kind is page or outside service, and whose
+// healthTarget is a platform.HealthTarget whose kind is as HealthTarget.Shown gives it, and whose
 // latency is nil when none was timed.
 type healthTarget struct {
 	Kind        string   `json:"kind"`

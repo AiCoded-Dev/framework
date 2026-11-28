@@ -30,7 +30,7 @@ The MCP setup page of the dev UI shows the commands for Claude Code and Codex, a
 | `logs` | the newest log lines of the apps, by app, lowest level, trace or text; with `env` `preview` or `production`, those of one app on the platform, as `aicoded logs` reads them |
 | `traces` | the newest traces, each request or call across the apps, by app or with an error only; with `env`, those of one app on the platform, from its newest 1000 spans |
 | `trace` | every span of one trace, in start order; with `env` and `app`, that app's spans of the trace on the platform |
-| `health` | the health of one app on the platform, as `aicoded health --json` reads it, in `production` or, with `env`, `preview`, from `since` to `until`: for each step that had requests, the others left out, its requests per second, latency and failed shares, and for each page and outside service its requests, 95th percentile latency and failed share; its targets' `kind` is `page` or `outside service`, and a latency not timed is null |
+| `health` | the health of one app on the platform, as `aicoded health --json` reads it, in `production` or, with `env`, `preview`, from `since` to `until`: for each step that had requests, the others left out, its requests per second, latency and failed shares, and for each page and outside service its requests, 95th percentile latency and failed share; its targets' `kind` is `page` or `outside service`, or `other` for a kind this version does not know, and a latency not timed is null |
 | `mail_list` | the mail an app sent, which `aicoded dev` caught, and its mailbox, newest first |
 | `mail_get` | one message from `mail_list` |
 | `mail_receive` | delivers a test message to an app's inbox, as if it had arrived by mail |

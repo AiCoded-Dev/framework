@@ -644,6 +644,22 @@ func TestRecordOutboundAnswered(t *testing.T) {
 	}
 }
 
+func TestRecordOutboundEndedRequestNotFailed(t *testing.T) {
+	c, f, r := serveRecorded(t, func(*Options) {})
+	reached := make(chan struct{})
+	f.outbound.answerWith(func(req *http.Request) (*http.Response, error) {
+		close(reached)
+		<-req.Context().Done()
+		return nil, req.Context().Err()
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	go func() { <-reached; cancel() }()
+	_, err := c.out.Do(ctx, connect.NewRequest(get("https://status.partner.example/")))
+	require.Error(t, err)
+	require.Eventually(t, func() bool { return len(r.got()) == 1 }, 5*time.Second, 10*time.Millisecond)
+	assert.Equal(t, OutboundCall{Entry: "status.partner.example", Method: http.MethodGet, Refused: "E-OUT-008"}, recorded(t, r))
+}
+
 func TestRecordOutboundKeyNotRead(t *testing.T) {
 	for name, tc := range map[string]struct {
 		err     error

@@ -135,6 +135,7 @@ func TestHealth(t *testing.T) {
 		Targets: []platform.HealthTarget{{Kind: "route", Target: "/rooms/{id}?[2J", Requests: 150, P95Ms: 80, FailedShare: 0.01},
 			{Kind: "outbound", Target: "api.example.com", Requests: 4, FailedShare: 0.25}}}, h, "cleaned for a terminal")
 	assert.Equal(t, []string{"page", "outside service"}, []string{h.Targets[0].Shown(), h.Targets[1].Shown()})
+	assert.Equal(t, "other", platform.HealthTarget{Kind: "queue\x1b[31m"}.Shown())
 
 	h, err = c.Health(t.Context(), "demo", "preview", time.Time{}, at)
 	require.NoError(t, err)
@@ -179,6 +180,27 @@ func TestHealthRefused(t *testing.T) {
 		assert.Contains(t, err.Error(), tc.fix)
 	}
 	assert.Empty(t, p.Reads())
+}
+
+func TestTelemetryNotFound(t *testing.T) {
+	for name, tc := range map[string]struct {
+		body any
+		code string
+	}{
+		"a coded answer":     {map[string]string{"error": "not_found", "error_description": "no app here", "code": "E-PUB-019"}, "E-PUB-019"},
+		"the platform's own": {map[string]string{"error": "not_found", "error_description": "your organisation has no app of that name"}, "E-PUB-019"},
+		"no body":            {nil, ""},
+		"another answer":     {map[string]string{"error": "not_found", "error_description": "no route"}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := answering(t, http.StatusNotFound, tc.body).Health(t.Context(), "demo", "production", time.Time{}, time.Time{})
+			require.Error(t, err)
+			assert.Equal(t, tc.code, errs.Code(err), "%v", err)
+			if tc.code == "" {
+				assert.Contains(t, err.Error(), "the platform answered 404")
+			}
+		})
+	}
 }
 
 func TestTelemetryPagesAgreeWithTheirFixes(t *testing.T) {

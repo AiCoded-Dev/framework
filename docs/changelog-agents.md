@@ -11,19 +11,24 @@ Changes to the API that AI assistants build apps with. Newest first.
   percentile latency in milliseconds and the shares that failed and that were the client's error
   (4xx); for each page and outside service its requests, 95th percentile latency and failed share;
   and the requests the platform could not record. `--env` and `env` are `production` by default.
-  The tool names its targets' kinds `page` and `outside service`, and gives a latency that was not
-  timed as null; `aicoded health` prints it as `—`. A time the platform keeps no health for is
-  E-PUB-022, and an app In your own cloud E-REL-011. Health holds nothing about who used the app;
-  `guides/telemetry` says what the platform records about each request.
+  The tool names its targets' kinds `page` and `outside service`, and `other` for a kind it does
+  not know, and gives a latency that was not timed as null; `aicoded health` prints it as `—`. A
+  time the platform keeps no health for is E-PUB-022, and an app In your own cloud E-REL-011.
+  Health holds nothing about who used the app; `guides/telemetry` says what the platform records
+  about each request.
 - `server.Providers.OutboundLog` in `runnerproto/server` tells a runner of each request an app
-  makes to an outside service, once its span is exported: an `OutboundCall` with the egress entry
-  it matched (empty when refused before a match), the method (`OTHER` for one the runner does not
-  send), the answer's status, the code of the error the app got and whether it failed. It never holds
+  makes to an outside service when the call ends, whether or not a span is exported: an
+  `OutboundCall` with the egress entry it matched (empty when refused before a match), the method
+  (`OTHER` for one the runner does not send), the answer's status, the code of the error the app
+  got and whether it failed, which it never did when the app's request ended first. It never holds
   text the app wrote. Nothing changes for apps.
 - `manifest.MatchRoute` gives runners the key of the `access` section whose page the pages
   handler serves at a request target, a page's `/__ws` included; `manifest.TargetAssets` for a
   path under `/_aicoded/assets/`, and `manifest.TargetOther` for any other path. It never returns
   text from the path.
+- `manifest.NewRoutes` compiles the keys of an `access` section once, and its `Match` returns what
+  `manifest.MatchRoute` returns, for a runner that matches many request targets. Nothing changes
+  for apps.
 - `classes` in `data` of the permission list are optional and decide nothing: remove them, and
   never write them, unless a release was refused with E-REL-041, a server whose runner is older
   than v0.16.0; then keep them until the platform's operator updates that runner. A source is

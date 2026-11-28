@@ -98,7 +98,7 @@ func (o *outboundService) Do(ctx context.Context, req *connect.Request[runnerv1.
 		}
 	}
 	o.span(ctx, req.Header().Get("traceparent"), call)
-	o.record(call)
+	o.record(call, ctx.Err() != nil)
 	if err != nil {
 		return nil, appError(err)
 	}
@@ -335,8 +335,8 @@ func (o *outboundService) span(ctx context.Context, traceparent string, call *ou
 	tel.Export(context.WithoutCancel(ctx), []*runnerv1.Span{sp}, 0)
 }
 
-// record tells Providers.OutboundLog of call.
-func (o *outboundService) record(call *outboundCall) {
+// record tells Providers.OutboundLog of call, which never failed when the app's request ended.
+func (o *outboundService) record(call *outboundCall, ended bool) {
 	rec := o.s.providers.OutboundLog
 	if rec == nil {
 		return
@@ -346,5 +346,5 @@ func (o *outboundService) record(call *outboundCall) {
 		method = call.method
 	}
 	rec.RecordOutbound(OutboundCall{Start: call.start, Duration: call.duration, Entry: call.entry, Method: method,
-		Status: call.status, Refused: call.refused, Failed: call.fail != "" || call.status >= 500})
+		Status: call.status, Refused: call.refused, Failed: !ended && (call.fail != "" || call.status >= 500)})
 }

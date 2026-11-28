@@ -48,10 +48,12 @@ func FuzzMatchRoute(f *testing.F) {
 	}
 	f.Add("/_aicoded/assets/x.js")
 	f.Add("/notes/12/__ws?q=s")
+	routes := manifest.NewRoutes(access)
 	f.Fuzz(func(t *testing.T, path string) {
 		got := manifest.MatchRoute(access, path)
 		if got != manifest.TargetAssets && got != manifest.TargetOther {
 			assert.Contains(t, access, got, path)
 		}
+		assert.Equal(t, got, routes.Match(path), path)
 	})
 }

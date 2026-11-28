@@ -9,9 +9,21 @@ import (
 	"aicoded.dev/framework/manifest"
 )
 
+// matchers are the two ways to match a path against the keys of an access section.
+var matchers = map[string]func(map[string]manifest.Access, string) string{
+	"MatchRoute":   manifest.MatchRoute,
+	"Routes.Match": func(a map[string]manifest.Access, path string) string { return manifest.NewRoutes(a).Match(path) },
+}
+
 func TestMatchRoute(t *testing.T) {
+	for name, match := range matchers {
+		t.Run(name, func(t *testing.T) { testMatch(t, match) })
+	}
+}
+
+func testMatch(t *testing.T, match func(map[string]manifest.Access, string) string) {
 	for _, c := range routecases.Cases {
-		got := manifest.MatchRoute(accessKeys(c.Keys...), c.Path)
+		got := match(accessKeys(c.Keys...), c.Path)
 		if c.Want != "" {
 			assert.Equal(t, c.Want, got, "%v at %s", c.Keys, c.Path)
 		} else if got != manifest.TargetOther {
@@ -36,9 +48,9 @@ func TestMatchRoute(t *testing.T) {
 		"notes":                 manifest.TargetOther,
 		"":                      manifest.TargetOther,
 	} {
-		assert.Equal(t, want, manifest.MatchRoute(notes, path), path)
+		assert.Equal(t, want, match(notes, path), path)
 	}
-	assert.Equal(t, manifest.TargetOther, manifest.MatchRoute(nil, "/"))
+	assert.Equal(t, manifest.TargetOther, match(nil, "/"))
 }
 
 func accessKeys(keys ...string) map[string]manifest.Access {
