@@ -179,3 +179,8 @@ func TestCanonicalBindings(t *testing.T) {
 func TestHashKeepsClasses(t *testing.T) {
 	assert.Equal(t, "sha256:cd5a3a18603c7557eb7be1666c61df44ae75913e11b494ffce1aba9ec19b5112", manifest.Hash(load(t, minimal+"data:\n  - source: sqldb\n    classes: [internal]\n")))
 }
+
+func TestCanonicalPublic(t *testing.T) {
+	m := manifest.Manifest{App: "a1", Audience: manifest.Audience{Public: true}, Access: map[string]manifest.Access{"/": {Public: true}}}
+	assert.JSONEq(t, `{"app":"a1","audience":{"public":true},"access":{"/":{"public":true}}}`, string(manifest.Canonical(m)))
+}

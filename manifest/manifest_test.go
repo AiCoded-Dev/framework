@@ -199,6 +199,14 @@ func TestAccess(t *testing.T) {
 	}
 }
 
+func TestPublic(t *testing.T) {
+	m := load(t, a1("audience: {public: true}\naccess: {/: {public: true, calls: [Book]}, /admin: {require: [staff]}}\ndata: [{source: sqldb}]"))
+	assert.Equal(t, manifest.Audience{Public: true}, m.Audience, "public pages need no internal audience")
+	assert.Equal(t, manifest.Access{Public: true, Calls: []string{"Book"}}, m.Access["/"])
+	assert.True(t, m.HasPublic())
+	assert.False(t, load(t, a1("")).HasPublic())
+}
+
 func TestServices(t *testing.T) {
 	m := load(t, `app: shop
 audience: {internal: [everyone]}
@@ -345,6 +353,19 @@ func TestFieldErrors(t *testing.T) {
 		"schedule:\n  - cron: '0 6 * * *'\n    job: Daily":                            "4 E-MAN-019",
 		"schedule:\n  - job: daily\n    cron: '0 25 * * *'":                           "4 E-MAN-019",
 		"schedule:\n  - {cron: '0 6 * * *', job: a}\n  - {cron: '0 7 * * *', job: a}": "4 E-MAN-019",
+
+		"audience: {}":              "2 E-MAN-024",
+		"audience: {public: false}": "2 E-MAN-024",
+		"audience: {public: true}\naccess:\n  /:\n    public: true\n    require: [a]":                                     "4 E-MAN-027",
+		"audience: {public: true}\naccess: {/: {public: true, guard: true}}":                                              "3 E-MAN-027",
+		"audience: {public: true}\naccess: {/: {public: true, shared: true}}":                                             "3 E-MAN-027",
+		"access:\n  /a: {public: true}":                                                                                   "3 E-MAN-028",
+		"audience:\n  public: true":                                                                                       "3 E-MAN-029",
+		"audience: {public: true}\naccess: {/: {require: [a]}}":                                                           "2 E-MAN-029",
+		"audience:\n  public: true\n  external: [magic-link]\naccess: {/: {public: true}}":                                "4 E-MAN-030",
+		"audience: {public: true}\naccess: {/: {public: true}}\ndata:\n  - source: sqldb\n  - source: connector:crm":      "6 E-MAN-031",
+		"audience: {public: true}\naccess: {/: {public: true}}\nservices:\n  calls: {billing: [Pay]}":                     "4 E-MAN-032",
+		"audience: {public: true}\naccess: {/: {public: true}}\nservices: {serves: {Get: {callers: [shop], apps: true}}}": "4 E-MAN-032",
 	} {
 		assert.Equal(t, []string{"aicoded.yaml:" + want}, problems(t, a1(src)), src)
 	}
@@ -382,7 +403,7 @@ func TestUnknownKeys(t *testing.T) {
 	for src, want := range map[string]struct{ pos, msg, fix string }{
 		"owners: x": {":2", `unknown key "owners" in the top level`,
 			"remove it, or correct its name: the keys there are app, class, owner, audience, data, access, services, egress, email, schedule, settings, secrets, modules, size, resources, ttl"},
-		"audience:\n  internal: [everyone]\n  inside: [everyone]":         {":4", `unknown key "inside" in audience`, "remove it, or correct its name: the keys there are internal, external"},
+		"audience:\n  internal: [everyone]\n  inside: [everyone]":         {":4", `unknown key "inside" in audience`, "remove it, or correct its name: the keys there are internal, external, public"},
 		"data:\n  - source: sqldb\n    classes: [internal]\n    class: x": {":5", `unknown key "class" in data`, "remove it, or correct its name: the keys there are source, classes"},
 		"access:\n  \"/\":\n    require: [\"*\"]\n    roles: [x]":         {":5", `unknown key "roles" in access "/"`, generated},
 		"services:\n  call: {}": {":3", `unknown key "call" in services`, generated},

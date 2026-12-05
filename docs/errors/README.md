@@ -54,6 +54,9 @@ The permission list uses these codes for what its fields may hold:
   or a bad prefix.
 - E-MAN-026: a note on a data source that lists `classes`, which decide nothing: the security
   admin sets the class of each outside source in the console. It never stops `aicoded check`.
+- E-MAN-027 to E-MAN-032: public pages: a public access entry with other rules, a public page
+  without `public: true` under `audience`, that audience with no public page, with `external`,
+  with a `connector:` source, or with calls between apps.
 
 Signing in to the platform uses these codes:
 

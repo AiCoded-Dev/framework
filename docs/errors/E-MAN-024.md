@@ -2,7 +2,7 @@
 
 The permission list (`aicoded.yaml`) asks for something no app may do, whatever its app type: the release would be *Not allowed*, so `aicoded check`, the delivery pipeline and the runner refuse it. One of these is true:
 
-- `audience` lists no one: it is left out, or neither `internal` nor `external` has an entry. Every app is used by someone who signs in, and no app is open to anyone.
+- `audience` lists no one: it is left out, or it has no entry in `internal` or `external` and does not say `public: true`. Every app is used by someone who signs in, or has public pages open to anyone on the internet.
 - A data source lists the class `health`, `hr` or `card` in `classes`: health, HR and payment card data stay out of apps. Leave `classes` out: they decide nothing (E-MAN-026).
 
 ```yaml

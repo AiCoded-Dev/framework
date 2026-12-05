@@ -15,14 +15,15 @@ type Change struct{ Field, Key, Before, After string }
 //
 // The changes come in the order of the fields, then by key. A list, such as egress, changes by
 // each item removed or added, removals first, each sorted; a new order is no change, and a field
-// left out equals an empty one. A keyed entry changes as a whole, written as text: a data
-// source is "present", whatever classes it states, so only adding or removing one is a change;
-// an access path's "require <rules>", then "; guard" or "; shared",
-// then "; calls <names>", when they apply, its lists in written order; a served function's
-// "callers <apps>", then "; require <rules>" and "; apps" when they apply, its lists sorted; a
-// job's cron. Egress changes by each host removed or added, then by each key binding, keyed by its
-// host: "secret <name> in <header>", then ` after "<prefix>"` with a prefix, and empty for a host
-// without a key. The functions called from another app change one by one, keyed by that app.
+// left out equals an empty one. audience.public is "true", or empty when false. A keyed entry
+// changes as a whole, written as text: a data source is "present", whatever classes it states,
+// so only adding or removing one is a change; an access path's "public", or "require <rules>",
+// then "; guard" or "; shared", and then "; calls <names>", when they apply, its lists in written
+// order; a served function's "callers <apps>", then "; require <rules>" and "; apps" when they
+// apply, its lists sorted; a job's cron. Egress changes by each host removed or added, then by
+// each key binding, keyed by its host: "secret <name> in <header>", then ` after "<prefix>"` with
+// a prefix, and empty for a host without a key. The functions called from another app change one
+// by one, keyed by that app.
 func Diff(before, after Manifest) []Change {
 	var c changes
 	c.value("app", "", before.App, after.App)
@@ -30,6 +31,7 @@ func Diff(before, after Manifest) []Change {
 	c.value("owner", "", before.Owner, after.Owner)
 	c.set("audience.internal", "", before.Audience.Internal, after.Audience.Internal)
 	c.set("audience.external", "", before.Audience.External, after.Audience.External)
+	c.value("audience.public", "", flag(before.Audience.Public), flag(after.Audience.Public))
 	c.keyed("data", dataText(before.Data), dataText(after.Data))
 	c.keyed("access", accessText(before.Access), accessText(after.Access))
 	for _, app := range union(before.Services.Calls, after.Services.Calls) {
@@ -98,6 +100,14 @@ func union[V any](a, b map[string]V) []string {
 	return slices.Compact(keys)
 }
 
+// flag returns "true" for true and "" for false.
+func flag(b bool) string {
+	if b {
+		return "true"
+	}
+	return ""
+}
+
 func emailOf(e *Email) Email {
 	if e == nil {
 		return Email{}
@@ -116,12 +126,15 @@ func dataText(ds []Data) map[string]string {
 func accessText(access map[string]Access) map[string]string {
 	out := make(map[string]string, len(access))
 	for path, a := range access {
-		text := "require " + strings.Join(a.Require, ", ")
-		if a.Guard {
-			text += "; guard"
-		}
-		if a.Shared {
-			text += "; shared"
+		text := "public"
+		if !a.Public {
+			text = "require " + strings.Join(a.Require, ", ")
+			if a.Guard {
+				text += "; guard"
+			}
+			if a.Shared {
+				text += "; shared"
+			}
 		}
 		if len(a.Calls) > 0 {
 			text += "; calls " + strings.Join(a.Calls, ", ")

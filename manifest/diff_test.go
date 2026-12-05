@@ -117,3 +117,16 @@ func TestDiff(t *testing.T) {
 		assert.Equal(t, c.want, manifest.Diff(parse(c.before), parse(c.after)), name)
 	}
 }
+
+func TestDiffPublic(t *testing.T) {
+	before := manifest.Manifest{Access: map[string]manifest.Access{"/": {Require: []string{"a"}}}}
+	after := manifest.Manifest{Audience: manifest.Audience{Public: true}, Access: map[string]manifest.Access{"/": {Public: true}}}
+	assert.Equal(t, []manifest.Change{
+		{Field: "audience.public", After: "true"},
+		{Field: "access", Key: "/", Before: "require a", After: "public"},
+	}, manifest.Diff(before, after))
+	assert.Equal(t, []manifest.Change{
+		{Field: "audience.public", Before: "true"},
+		{Field: "access", Key: "/", Before: "public", After: "require a"},
+	}, manifest.Diff(after, before))
+}

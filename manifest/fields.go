@@ -60,7 +60,7 @@ func isGroup(ref string) bool {
 }
 
 func (c *checker) checkAudience(a Audience, n *yaml.Node) {
-	if len(a.Internal) == 0 && len(a.External) == 0 {
+	if len(a.Internal) == 0 && len(a.External) == 0 && !a.Public {
 		c.add(c.keyLine("audience"), "E-MAN-024", "the audience lists no one, and an app that no one signs in to is not allowed",
 			"list who uses the app under audience, such as audience: {internal: [everyone]} or {internal: [group:<name>]}")
 	}

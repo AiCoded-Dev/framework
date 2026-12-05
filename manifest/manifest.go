@@ -53,6 +53,12 @@ type Manifest struct {
 type Audience struct {
 	Internal []string `yaml:"internal" json:"internal,omitzero"`
 	External []string `yaml:"external" json:"external,omitzero"`
+	Public   bool     `yaml:"public" json:"public,omitzero"`
+}
+
+// HasPublic reports whether the app has public pages, open to anyone on the internet.
+func (m Manifest) HasPublic() bool {
+	return m.Audience.Public
 }
 
 // Job is one scheduled job: its name and the cron expression, in UTC, of when it runs.
@@ -70,6 +76,7 @@ type Access struct {
 	Guard   bool     `yaml:"guard" json:"guard,omitzero"`
 	Shared  bool     `yaml:"shared" json:"shared,omitzero"`
 	Calls   []string `yaml:"calls" json:"calls,omitzero"`
+	Public  bool     `yaml:"public" json:"public,omitzero"`
 }
 
 // Services is the services section aicoded generate writes: the functions of other apps this
@@ -457,7 +464,7 @@ func (c *checker) check(m Manifest) {
 	c.checkOwner(m.Owner, c.section("owner"))
 	c.checkAudience(m.Audience, c.section("audience"))
 	c.checkData(m.Data, c.section("data"))
-	c.checkAccess(m.Access, c.section("access"))
+	c.checkAccess(m.Access, m.Audience.Public, c.section("access"))
 	c.checkEgress(m.Egress, m.Secrets, c.section("egress"))
 	c.section("email")
 	c.checkEmail(m.Email)
@@ -468,6 +475,7 @@ func (c *checker) check(m Manifest) {
 	c.checkChoice(m.Size, "size", c.section("size"), "E-MAN-020", "S", "M", "L")
 	c.checkChoice(m.Resources, "resources", c.section("resources"), "E-MAN-021", "small", "medium", "large")
 	c.checkTTL(m.TTL, c.section("ttl"))
+	c.checkPublic(m)
 }
 
 func (c *checker) checkNames(names []string, key string, n *yaml.Node) {
@@ -484,18 +492,57 @@ func (c *checker) checkNames(names []string, key string, n *yaml.Node) {
 	}
 }
 
-// checkAccess refuses an access entry that is both guarded and shared, which aicoded generate
-// never writes. The problem is at the entry's path.
-func (c *checker) checkAccess(access map[string]Access, n *yaml.Node) {
+// checkAccess refuses an access entry that is both guarded and shared, or public with any role
+// rule, guard or shared, which aicoded generate never writes, and a public entry when the
+// audience is not public. The problem is at the entry's path.
+func (c *checker) checkAccess(access map[string]Access, public bool, n *yaml.Node) {
 	if n == nil || n.Kind != yaml.MappingNode {
 		return
 	}
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		path := n.Content[i]
-		if a := access[path.Value]; a.Guard && a.Shared {
+		a := access[path.Value]
+		if a.Guard && a.Shared {
 			c.add(path.Line, "E-MAN-023", fmt.Sprintf("access %q is both guarded and shared", path.Value),
 				"run aicoded generate and do not edit the access section by hand")
 		}
+		if a.Public && (len(a.Require) > 0 || a.Guard || a.Shared) {
+			c.add(path.Line, "E-MAN-027", fmt.Sprintf("access %q is public and also has require, guard or shared", path.Value),
+				"run aicoded generate and do not edit the access section by hand")
+		}
+		if a.Public && !public {
+			c.add(path.Line, "E-MAN-028", fmt.Sprintf("access %q is public, but audience.public is not true", path.Value),
+				"add public: true under audience, or give the page a role other than public in its <ssr:access> and run aicoded generate")
+		}
+	}
+}
+
+// checkPublic refuses audience.public without a public page, or with an outside audience, a
+// connector or calls between apps.
+func (c *checker) checkPublic(m Manifest) {
+	if !m.Audience.Public {
+		return
+	}
+	audience := c.section("audience")
+	if !slices.ContainsFunc(slices.Collect(maps.Values(m.Access)), func(a Access) bool { return a.Public }) {
+		c.add(line(value(audience, "public")), "E-MAN-029", "audience.public is true, but no page is public",
+			`remove public from audience, or make a page public with <ssr:access role="public"> and run aicoded generate`)
+	}
+	if len(m.Audience.External) > 0 {
+		c.add(line(value(audience, "external")), "E-MAN-030", "an app with public pages may not list audience.external",
+			"remove external from audience, or move the pages for outside people to an app without public pages")
+	}
+	data := c.section("data")
+	for i, d := range m.Data {
+		if strings.HasPrefix(d.Source, "connector:") {
+			c.add(line(item(data, i)), "E-MAN-031", fmt.Sprintf("an app with public pages may not read the outside source %s", d.Source),
+				"remove the connector: source from data, or move the public pages to an app of their own")
+		}
+	}
+	if len(m.Services.Calls) > 0 || len(m.Services.Serves) > 0 {
+		c.section("services")
+		c.add(c.keyLine("services"), "E-MAN-032", "an app with public pages may not call other apps or serve calls from them",
+			"remove the calls to other apps and the app's rpc package, or move the public pages to an app of their own, then run aicoded generate")
 	}
 }
 
