@@ -31,6 +31,7 @@ type Reactive interface {
 // the checks again.
 var maxConnAge = 10 * time.Minute
 
+// maxConnsPerViewer bounds a signed-in viewer's live connections; the runner bounds anonymous ones.
 const maxConnsPerViewer = 8
 
 type liveConns struct {
@@ -102,12 +103,14 @@ func (m *mux) serveLive(w http.ResponseWriter, r *Request, routes []Route, paren
 		fail(w, r.Request, NotFound())
 		return
 	}
-	release, ok := m.live.acquire(r.viewer.Subject)
-	if !ok {
-		fail(w, r.Request, Error(http.StatusTooManyRequests, "Too many pages are open."))
-		return
+	if r.viewer.Subject != "" {
+		release, ok := m.live.acquire(r.viewer.Subject)
+		if !ok {
+			fail(w, r.Request, Error(http.StatusTooManyRequests, "Too many pages are open."))
+			return
+		}
+		defer release()
 	}
-	defer release()
 	age := maxConnAge
 	conn, err := reactive.Accept(w, r.Request)
 	if err != nil {

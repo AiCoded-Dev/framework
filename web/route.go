@@ -18,7 +18,12 @@ type Access struct {
 	Public bool
 }
 
+func (a Access) ruled() bool { return len(a.Roles) > 0 || a.Public }
+
 func (a Access) allows(v identity.Identity) bool {
+	if a.Public {
+		return true
+	}
 	for _, role := range a.Roles {
 		if role == "*" || v.HasRole(role) {
 			return true

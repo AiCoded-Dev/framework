@@ -78,7 +78,7 @@ func answerCall(ctx context.Context, r *Request, routes []Route, msg reactive.Ca
 }
 
 func dispatchCall(ctx context.Context, r *Request, routes []Route, msg reactive.CallMsg) (any, error) {
-	cr := &Request{Request: r.WithContext(ctx), params: r.params, session: r.session, viewer: r.viewer}
+	cr := &Request{Request: r.WithContext(ctx), params: r.params, session: r.session, viewer: r.viewer, public: r.public}
 	states, err := admit(ctx, cr, routes)
 	if err != nil {
 		return nil, err

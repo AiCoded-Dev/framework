@@ -16,6 +16,8 @@ type Request struct {
 	session *runner.Session
 	viewer  identity.Identity
 	token   string
+	// public is whether the request is on a public path, served without a viewer.
+	public bool
 }
 
 // URLParam returns the part of the URL that the folder s_name or n_name matched, or "".
@@ -31,10 +33,14 @@ func (r *Request) URLParamInt(name string) int64 {
 	return n
 }
 
-// CSRFToken returns the token the forms on this page carry. Generated code writes it.
+// CSRFToken returns the token the forms on this page carry, or "" on a public page, whose forms
+// carry none. Generated code writes it.
 //
 // Generated code only.
 func (r *Request) CSRFToken() string {
+	if r.public {
+		return ""
+	}
 	if r.token == "" {
 		r.token = mintCSRF(r.session.CSRFKey, r.session.App, r.viewer.Subject, time.Now())
 	}

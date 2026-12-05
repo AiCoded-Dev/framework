@@ -1,6 +1,7 @@
 package manifest_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -59,10 +60,14 @@ func TestPublicPathsAgree(t *testing.T) {
 		for _, k := range c.PublicKeys {
 			access[k] = manifest.Access{Public: true}
 		}
-		got := manifest.NewRoutes(access).Public(c.Path)
-		if c.Public {
+		routes := manifest.NewRoutes(access)
+		got := routes.Public(c.Path)
+		switch {
+		case c.Public:
 			assert.True(t, got, "%v at %s", c.Keys, c.Path)
-		} else if c.Want != "" {
+		case c.Want != "" || !strings.Contains(routes.Match(c.Path), "{"):
+			// Keys do not say whether a parameter takes only numbers, so only a key with one may
+			// call public a path where the pages handler serves no page.
 			assert.False(t, got, "%v at %s", c.Keys, c.Path)
 		}
 	}

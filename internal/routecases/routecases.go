@@ -9,8 +9,9 @@ package routecases
 // that is not a parameter folder; PublicKeys the keys whose entry has public; Layouts the folders
 // with a key that are layouts too, as a public layout is; Path the request target; Want the key
 // of the page the pages handler serves at Path to a plain GET, or "" when it serves no page, such
-// as a 404, a redirect or a live connection's path; and Public whether the pages handler serves
-// Path to anyone.
+// as a 404, a redirect or a live connection's path; and Public whether Path is a public path,
+// where the pages handler takes a request without a signed-in viewer: a plain GET gets the page
+// or its redirect, and a live connection's path takes the upgrade.
 type Case struct {
 	Folders    []string
 	Keys       []string
@@ -82,4 +83,11 @@ var Cases = []Case{
 	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/book/abc"},
 	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/admin", Want: "/admin"},
 	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/admin/x"},
+	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/__ws", Public: true},
+	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/book%2F12", Want: "/book/{id}", Public: true},
+	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/admin/__ws"},
+	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/admin/", Want: "/admin"},
+	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/%61dmin", Want: "/admin"},
+	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/admin?x=/book", Want: "/admin"},
+	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/admin%2Fx"},
 }

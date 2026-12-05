@@ -56,3 +56,8 @@ const (
 	OriginHeader = "Aicoded-Origin"
 	OriginRunner = "runner"
 )
+
+// SameOriginHeader names the request header the runner sets to "1" on a request to a public path
+// that it found to come from the app's own site. The runner drops it from every client request,
+// and the pages handler takes a form post on a public path only with it.
+const SameOriginHeader = "Aicoded-Same-Origin"

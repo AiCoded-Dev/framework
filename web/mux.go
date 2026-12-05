@@ -19,6 +19,7 @@ import (
 	"aicoded.dev/framework/internal/errs"
 	"aicoded.dev/framework/internal/identity"
 	"aicoded.dev/framework/internal/runner"
+	"aicoded.dev/framework/runnerproto"
 	"aicoded.dev/framework/web/form"
 )
 
@@ -166,17 +167,21 @@ func (m *mux) ServeHTTP(w http.ResponseWriter, hr *http.Request) {
 		return
 	}
 	v := identity.From(hr.Context())
-	if !v.Authenticated() {
-		errorPage(w, http.StatusUnauthorized, "Sign in through the company login.")
-		return
-	}
 	p, live := strings.CutSuffix(hr.URL.Path, liveSuffix)
 	routes, params, parent, ok := m.match(p)
-	if !ok {
+	public := ok && publicPath(routes)
+	switch {
+	case public:
+		v = identity.Identity{}
+		hr = hr.WithContext(identity.WithToken(identity.With(hr.Context(), v), ""))
+	case !v.Authenticated():
+		errorPage(w, http.StatusUnauthorized, "Sign in through the company login.")
+		return
+	case !ok:
 		fail(w, hr, NotFound())
 		return
 	}
-	r := &Request{Request: hr, params: params, session: s, viewer: v}
+	r := &Request{Request: hr, params: params, session: s, viewer: v, public: public}
 	switch {
 	case live:
 		r.Request = pageRequest(hr, cmp.Or(p, "/"))
@@ -187,6 +192,20 @@ func (m *mux) ServeHTTP(w http.ResponseWriter, hr *http.Request) {
 		h.Set("Allow", "GET, HEAD, POST")
 		fail(w, hr, Error(http.StatusMethodNotAllowed, "This page does not take this kind of request."))
 	}
+}
+
+// publicPath reports whether routes, the routes on a path, make it a public path: the last
+// route is public and so is every route on the path with an access rule.
+func publicPath(routes []Route) bool {
+	if len(routes) == 0 || !routes[len(routes)-1].Access().Public {
+		return false
+	}
+	for _, rt := range routes {
+		if a := rt.Access(); a.ruled() && !a.Public {
+			return false
+		}
+	}
+	return true
 }
 
 // pageRequest returns a copy of the live connection's request hr whose URL names the page at
@@ -208,7 +227,7 @@ func pageRequest(hr *http.Request, p string) *http.Request {
 func (m *mux) servePage(w http.ResponseWriter, r *Request, routes []Route, parent bool) {
 	ctx := r.Context()
 	post := r.Method == http.MethodPost
-	if post && crossSite(r.Request, false) {
+	if post && crossSite(r.Request, r.public) {
 		slog.WarnContext(ctx, "cross-site form refused", "origin", r.Header.Get("Origin"), "host", r.Host)
 		fail(w, r.Request, Forbidden())
 		return
@@ -278,7 +297,7 @@ func admit(ctx context.Context, r *Request, routes []Route) ([]RouteState, error
 	ruled := false
 	for _, rt := range routes {
 		a := rt.Access()
-		if len(a.Roles) == 0 {
+		if !a.ruled() {
 			continue
 		}
 		ruled = true
@@ -316,7 +335,8 @@ func page(routes []Route, states []RouteState) []RouteState {
 	return out
 }
 
-// readForm limits and parses the body, checks the form token and returns the posted form's id.
+// readForm limits and parses the body, checks the form token, or on a public path the runner's
+// same-origin mark, and returns the posted form's id.
 func readForm(w http.ResponseWriter, r *Request) (string, error) {
 	if r.ContentLength > maxBodyBytes {
 		return "", Error(http.StatusRequestEntityTooLarge, "The form is too large.")
@@ -334,7 +354,12 @@ func readForm(w http.ResponseWriter, r *Request) (string, error) {
 		}
 		return "", Error(http.StatusBadRequest, "The form could not be read.")
 	}
-	if !verifyCSRF(r.session.CSRFKey, r.session.App, r.viewer.Subject, r.PostForm.Get(CSRFField), time.Now()) {
+	if r.public {
+		if r.Header.Get(runnerproto.SameOriginHeader) != "1" {
+			slog.WarnContext(r.Context(), "form refused: public post not marked same-origin by the runner")
+			return "", Forbidden()
+		}
+	} else if !verifyCSRF(r.session.CSRFKey, r.session.App, r.viewer.Subject, r.PostForm.Get(CSRFField), time.Now()) {
 		slog.WarnContext(r.Context(), "form refused: missing or invalid form token")
 		return "", Forbidden()
 	}

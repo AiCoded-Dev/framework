@@ -34,6 +34,40 @@ func TestRouterServesCases(t *testing.T) {
 	}
 }
 
+// An anonymous request reaches exactly the public paths. A fake page has no live values, so on a
+// public live path the checks pass and the handler answers 404 instead of upgrading.
+func TestMuxPublicCases(t *testing.T) {
+	for _, c := range routecases.Cases {
+		routes := map[string]Route{}
+		for _, f := range c.Folders {
+			r := &fakeRoute{name: f, access: Access{Roles: []string{"*"}}, log: &callLog{}}
+			if slices.Contains(c.PublicKeys, accessKey(f)) {
+				r.access = Access{Public: true}
+			}
+			if !slices.Contains(c.Keys, accessKey(f)) || slices.Contains(c.Layouts, f) {
+				r.layout, r.children = true, defaultPage(f, c.Folders)
+			}
+			routes[f] = r
+		}
+		r := request(http.MethodGet, c.Path, "", nil)
+		live := strings.HasSuffix(r.URL.Path, liveSuffix)
+		if live {
+			r.Header.Set("Connection", "Upgrade")
+			r.Header.Set("Upgrade", "websocket")
+		}
+		w := httptest.NewRecorder()
+		New(routes, Options{}).ServeHTTP(w, r)
+		switch {
+		case !c.Public:
+			assert.Equal(t, http.StatusUnauthorized, w.Code, "%v at %s", c.Folders, c.Path)
+		case live:
+			assert.Equal(t, http.StatusNotFound, w.Code, "%v at %s", c.Folders, c.Path)
+		default:
+			assert.Contains(t, []int{http.StatusOK, http.StatusFound}, w.Code, "%v at %s", c.Folders, c.Path)
+		}
+	}
+}
+
 func TestMatchRouteUsesRouterPaths(t *testing.T) {
 	keys := map[string]manifest.Access{"/notes/{id}": {}}
 	assert.Equal(t, "/notes/{id}", manifest.MatchRoute(keys, "/notes/12"+liveSuffix))
