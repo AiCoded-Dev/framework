@@ -52,8 +52,8 @@ var pages = template.Must(template.New("").Parse(`
 // http://localhost:<port>. It stands in for the company login and the runner: a request to a
 // public page reaches the app with a fresh anonymous viewer token, whatever the persona, and
 // every other request with a fresh viewer token for the persona chosen on /_aicoded/persona, or
-// none for the persona anonymous. Client headers that start with Aicoded- or Aicoded_ never reach
-// the app. An app that is starting, failed or stopped gets a page that says so instead.
+// none for the persona anonymous. Client headers that start with Aicoded- or Aicoded_, and the
+// persona cookie, never reach the app. An app that is starting, failed or stopped gets a page that says so instead.
 type Gateway struct {
 	port     string
 	signer   *Signer
@@ -345,6 +345,7 @@ func newProxy(socketPath string, access map[string]manifest.Access, errLog *log.
 					delete(h, k)
 				}
 			}
+			dropPersonaCookie(h)
 			f, _ := pr.In.Context().Value(forwardKey{}).(forward)
 			if f.token != "" {
 				h.Set(viewer.Header, f.token)
@@ -356,6 +357,24 @@ func newProxy(socketPath string, access map[string]manifest.Access, errLog *log.
 			pr.Out.Header.Set("traceparent", sc.Traceparent())
 		},
 	}}
+}
+
+// dropPersonaCookie removes the persona cookie, in any case, from the Cookie headers of h, and
+// joins the other cookies into one Cookie header, or none.
+func dropPersonaCookie(h http.Header) {
+	var kept []string
+	for _, line := range h.Values("Cookie") {
+		for c := range strings.SplitSeq(line, ";") {
+			c = strings.TrimSpace(c)
+			if name, _, _ := strings.Cut(c, "="); c != "" && !strings.EqualFold(strings.TrimSpace(name), personaCookie) {
+				kept = append(kept, c)
+			}
+		}
+	}
+	h.Del("Cookie")
+	if len(kept) > 0 {
+		h.Set("Cookie", strings.Join(kept, "; "))
+	}
 }
 
 // entryLog is the output of a logger whose lines st keeps as runner WARN entries, unprinted.

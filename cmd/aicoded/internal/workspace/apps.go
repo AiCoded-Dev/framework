@@ -16,6 +16,14 @@ type App struct{ Name, Dir string }
 // none, with E-DEV-010 when two have one name, and with the error of a permission list that does
 // not load.
 func Apps(root string) ([]App, error) {
+	return AppsWith(root, func(dir string) (manifest.Manifest, error) {
+		return manifest.Load(filepath.Join(dir, manifest.FileName))
+	})
+}
+
+// AppsWith returns the apps under root as Apps does, with load reading the permission list of
+// the app in a folder.
+func AppsWith(root string, load func(dir string) (manifest.Manifest, error)) ([]App, error) {
 	dirs, err := Discover(root)
 	if err != nil {
 		return nil, err
@@ -27,7 +35,7 @@ func Apps(root string) ([]App, error) {
 	apps := make([]App, len(dirs))
 	names := map[string]string{}
 	for i, dir := range dirs {
-		m, err := manifest.Load(filepath.Join(dir, manifest.FileName))
+		m, err := load(dir)
 		if err != nil {
 			return nil, err
 		}

@@ -358,17 +358,37 @@ func (w *Workspace) watchExit(s *slot, inst *Instance) {
 	}()
 }
 
-// generateApp checks the permission list of the app in dir, runs aicoded generate with the
-// apps of the workspace ws and returns the permission list with the sections generate wrote.
+// generateApp checks the permission list of the app in dir as loadManifest does, runs aicoded
+// generate with the apps of the workspace ws and returns the permission list with the sections
+// generate wrote.
 func generateApp(dir string, ws map[string]string) (manifest.Manifest, error) {
 	path := filepath.Join(dir, manifest.FileName)
-	if _, err := manifest.Load(path); err != nil {
+	if _, err := loadManifest(dir); err != nil {
 		return manifest.Manifest{}, err
 	}
 	if _, err := generate.Run(dir, generate.Options{Workspace: ws}); err != nil {
 		return manifest.Manifest{}, err
 	}
 	return manifest.Load(path)
+}
+
+// loadManifest loads the permission list of the app in dir. One that does not load as it is is
+// checked as aicoded generate will write it, so a page made public since generate last ran does
+// not stop it; its error is then the one generate would report, or, when the app cannot be read
+// for generate, the list's own.
+func loadManifest(dir string) (manifest.Manifest, error) {
+	m, err := manifest.Load(filepath.Join(dir, manifest.FileName))
+	if err == nil {
+		return m, nil
+	}
+	planned, perr := generate.Manifest(dir)
+	switch {
+	case perr == nil:
+		return planned, nil
+	case strings.HasPrefix(errs.Code(perr), "E-MAN-"):
+		return manifest.Manifest{}, perr
+	}
+	return manifest.Manifest{}, err
 }
 
 // removeBins removes the binaries of app in dir other than keep.

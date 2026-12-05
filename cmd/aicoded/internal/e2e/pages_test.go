@@ -173,14 +173,12 @@ access:
 	assert.True(t, r.OK(), out.String())
 }
 
-// Under aicoded dev, a public page sees no viewer whichever persona is chosen, takes a post from
-// its own site only, and the persona anonymous opens no other page.
+// aicoded dev starts an app whose public pages generate has not written into its permission list
+// yet. A public page sees no viewer whichever persona is chosen, takes a post from its own site
+// only, and the persona anonymous opens no other page.
 func TestDevPublicPages(t *testing.T) {
 	requireGo(t)
-	dir := writeEvents(t, "")
-	_, err := generate.Run(dir, generate.Options{})
-	require.NoError(t, err)
-	s, err := launch(dir, devconfig.Workspace{Personas: []devconfig.Persona{{Name: "organiser", Roles: []string{"organisers"}}}})
+	s, err := launch(writeEvents(t, ""), devconfig.Workspace{Personas: []devconfig.Persona{{Name: "organiser", Roles: []string{"organisers"}}}})
 	require.NoError(t, err)
 	t.Cleanup(s.stop)
 

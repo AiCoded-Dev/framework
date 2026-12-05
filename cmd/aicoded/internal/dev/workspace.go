@@ -105,7 +105,7 @@ func Open(ctx context.Context, cfg Config) (*Workspace, error) {
 	if !filepath.IsAbs(cfg.Root) || !filepath.IsAbs(cfg.State) {
 		return nil, errors.New("dev: Config.Root and Config.State must be absolute paths")
 	}
-	apps, err := workspace.Apps(cfg.Root)
+	apps, err := workspace.AppsWith(cfg.Root, loadManifest)
 	if err != nil {
 		return nil, err
 	}
@@ -176,7 +176,7 @@ func newWorkspace(ctx context.Context, cfg Config, apps []workspace.App, l net.L
 		}
 	}
 	for _, a := range apps {
-		m, err := manifest.Load(filepath.Join(a.Dir, manifest.FileName))
+		m, err := loadManifest(a.Dir)
 		if err != nil {
 			return nil, err
 		}

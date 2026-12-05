@@ -232,7 +232,7 @@ func (w *Workspace) Rescan(ctx context.Context) {
 	found := map[string]*manifest.Manifest{}
 	failed := map[string]string{}
 	for _, dir := range dirs {
-		if m, err := manifest.Load(filepath.Join(dir, manifest.FileName)); err == nil {
+		if m, err := loadManifest(dir); err == nil {
 			found[dir] = &m
 		} else {
 			found[dir], failed[dir] = nil, err.Error()

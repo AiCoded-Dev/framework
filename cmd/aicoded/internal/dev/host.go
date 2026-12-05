@@ -55,7 +55,7 @@ func Host(ctx context.Context, dir string, out io.Writer, opts Options) (*Worksp
 	if err != nil {
 		return nil, err
 	}
-	if _, err := workspace.Apps(root); err != nil {
+	if _, err := workspace.AppsWith(root, loadManifest); err != nil {
 		return nil, err
 	}
 	if sock, ok := running(ctx, root); ok {

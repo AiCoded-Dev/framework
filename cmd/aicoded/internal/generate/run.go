@@ -57,25 +57,39 @@ func Run(dir string, opts Options) (Result, error) {
 	return res, err
 }
 
+// Manifest returns the permission list of the app in dir with the sections Run would write,
+// checked as Run checks it, without building or writing anything.
+func Manifest(dir string) (manifest.Manifest, error) {
+	app, err := loadApp(dir, "")
+	if err != nil {
+		return manifest.Manifest{}, err
+	}
+	g := newGen(app)
+	routes, _, err := g.discover()
+	if err != nil {
+		return manifest.Manifest{}, err
+	}
+	if err := g.plan(routes); err != nil {
+		return manifest.Manifest{}, err
+	}
+	path := filepath.Join(g.app.Dir, manifest.FileName)
+	if g.manifest == nil {
+		return manifest.Load(path)
+	}
+	return manifest.Parse(path, g.manifest)
+}
+
 func (g *gen) run(opts Options) (Result, error) {
-	var routes []*Route
-	if _, err := os.Stat(filepath.Join(g.app.Dir, "pages")); !errors.Is(err, fs.ErrNotExist) {
-		if routes, err = discover(g.app, g.assets.image); err != nil {
-			return Result{}, err
-		}
+	routes, pages, err := g.discover()
+	if err != nil {
+		return Result{}, err
+	}
+	if pages {
 		if err := g.build(routes); err != nil {
 			return Result{}, err
 		}
 	}
-	serves, err := g.callee()
-	if err != nil {
-		return Result{}, err
-	}
-	calls, err := g.callers()
-	if err != nil {
-		return Result{}, err
-	}
-	if err := g.sections(routes, manifest.Services{Calls: calls, Serves: serves}); err != nil {
+	if err := g.plan(routes); err != nil {
 		return Result{}, err
 	}
 	if err := g.compatible(opts.Workspace); err != nil {
@@ -98,6 +112,29 @@ func (g *gen) run(opts Options) (Result, error) {
 		return Result{}, err
 	}
 	return res, nil
+}
+
+// discover returns the routes of the app's pages, and whether it has a pages folder.
+func (g *gen) discover() ([]*Route, bool, error) {
+	if _, err := os.Stat(filepath.Join(g.app.Dir, "pages")); errors.Is(err, fs.ErrNotExist) {
+		return nil, false, nil
+	}
+	routes, err := discover(g.app, g.assets.image)
+	return routes, true, err
+}
+
+// plan generates the code for the functions the app serves and calls, and the sections of its
+// permission list.
+func (g *gen) plan(routes []*Route) error {
+	serves, err := g.callee()
+	if err != nil {
+		return err
+	}
+	calls, err := g.callers()
+	if err != nil {
+		return err
+	}
+	return g.sections(routes, manifest.Services{Calls: calls, Serves: serves})
 }
 
 // owned returns the files the generator owns in the app, as Result.Files lists them.

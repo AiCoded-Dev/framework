@@ -265,6 +265,34 @@ func TestGenerateApp(t *testing.T) {
 	assert.Empty(t, generated, "nothing is generated without a permission list")
 }
 
+func TestGenerateAppNewPublicPage(t *testing.T) {
+	root := pagesApp(t, `<!doctype html><html><head><ssr:access role="public"/><title>x</title></head></html>`)
+	writeFile(t, filepath.Join(root, manifest.FileName), "app: hello\naudience: {public: true, internal: [everyone]}\n")
+	m, err := generateApp(root, nil)
+	require.NoError(t, err, "the permission list is checked as generate writes it")
+	assert.Equal(t, map[string]manifest.Access{"/": {Public: true}}, m.Access)
+
+	for code, yml := range map[string]string{
+		"E-MAN-014": "app: hello\naudience: {public: true, internal: [everyone]}\ncolour: red\n",
+		"E-MAN-030": "app: hello\naudience: {public: true, internal: [everyone], external: [magic-link]}\n",
+	} {
+		root := pagesApp(t, `<!doctype html><html><head><ssr:access role="public"/><title>x</title></head></html>`)
+		writeFile(t, filepath.Join(root, manifest.FileName), yml)
+		_, err := generateApp(root, nil)
+		assert.Equal(t, code, errs.Code(err))
+		_, err = Open(t.Context(), Config{Root: root, State: t.TempDir(), Out: io.Discard})
+		assert.Equal(t, code, errs.Code(err), "a broken permission list stops aicoded dev")
+		generated, err := filepath.Glob(filepath.Join(root, "pages", "*_gen.go"))
+		require.NoError(t, err)
+		assert.Empty(t, generated, code)
+	}
+
+	root = pagesApp(t, `<!doctype html><html><head><ssr:access role="*"/><title>x</title></head></html>`)
+	writeFile(t, filepath.Join(root, manifest.FileName), "app: hello\naudience: {public: true, internal: [everyone]}\n")
+	_, err = Open(t.Context(), Config{Root: root, State: t.TempDir(), Out: io.Discard})
+	assert.Equal(t, "E-MAN-029", errs.Code(err), "a public audience with no public page")
+}
+
 func TestDefaultPersonas(t *testing.T) {
 	shop := manifest.Manifest{App: "shop", Access: map[string]manifest.Access{"/x": {Require: []string{"editor|admin"}}}}
 	billing := manifest.Manifest{App: "billing", Services: manifest.Services{Serves: map[string]manifest.Serve{

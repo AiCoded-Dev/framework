@@ -268,42 +268,75 @@ func TestGatewayManual(t *testing.T) {
 }
 
 // newPublicGateway serves events, with the public page /signup and the page /admin, through an
-// app that answers with the viewer token's subject, whether it is anonymous and the same-origin
-// mark, or 401 without a valid token.
+// app that answers 401 "no token" without a viewer token, 401 with a token that does not verify,
+// and otherwise with the token's subject, whether it is anonymous, the same-origin marks, the
+// Cookie header and the names of the other headers that start with Aicoded.
 func newPublicGateway(t *testing.T) *Gateway {
 	signer, err := NewSigner()
 	require.NoError(t, err)
 	g := NewGateway(8080, []devconfig.Persona{{Name: "alice", Roles: []string{"organisers"}}}, signer, ui)
 	g.Add("events", serveAt(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		c, err := viewer.Verify([]ed25519.PublicKey{signer.Public()}, r.Header.Get(viewer.Header), "events", time.Now())
+		tokens := r.Header.Values(viewer.Header)
+		if len(tokens) == 0 {
+			http.Error(w, "no token", http.StatusUnauthorized)
+			return
+		}
+		c, err := viewer.Verify([]ed25519.PublicKey{signer.Public()}, strings.Join(tokens, ","), "events", time.Now())
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusUnauthorized)
 			return
 		}
-		fmt.Fprintf(w, "subject=%s anonymous=%t mark=%s", c.Subject, c.Anonymous, r.Header.Get(runnerproto.SameOriginHeader))
+		var other []string
+		for k := range r.Header {
+			if strings.HasPrefix(strings.ToLower(k), "aicoded") && k != viewer.Header && k != runnerproto.SameOriginHeader {
+				other = append(other, k)
+			}
+		}
+		fmt.Fprintf(w, "subject=%s anonymous=%t mark=%s cookie=%s other=%s", c.Subject, c.Anonymous,
+			strings.Join(r.Header.Values(runnerproto.SameOriginHeader), ","), r.Header.Get("Cookie"), strings.Join(other, ","))
 	})), map[string]manifest.Access{"/signup": {Public: true}, "/admin": {Require: []string{"organisers"}}}, newStore("events", io.Discard))
 	return g
 }
 
+// as returns the headers of a request as persona, with another cookie and the headers kv, whose
+// names it keeps as given.
 func as(persona string, kv ...string) http.Header {
-	h := http.Header{"Cookie": {personaCookie + "=" + persona}}
+	h := http.Header{"Cookie": {personaCookie + "=" + persona + "; theme=dark"}}
 	for i := 0; i < len(kv); i += 2 {
-		h.Add(kv[i], kv[i+1])
+		h[kv[i]] = append(h[kv[i]], kv[i+1])
 	}
 	return h
 }
 
+// seen is what the app of newPublicGateway answers for a request it took.
+func seen(subject string, anonymous bool, mark string) string {
+	return fmt.Sprintf("subject=%s anonymous=%t mark=%s cookie=theme=dark other=", subject, anonymous, mark)
+}
+
 func TestDevPublicAnonymous(t *testing.T) {
 	g := newPublicGateway(t)
-	forged := []string{viewer.Header, "forged", runnerproto.SameOriginHeader, runnerproto.SameOriginValue}
+	forged := []string{viewer.Header, "forged", "AICODED-VIEWER", "forged", runnerproto.SameOriginHeader, runnerproto.SameOriginValue,
+		"aicoded_same_origin", "1", "Aicoded-Other", "x"}
 	for _, path := range []string{"/signup", "/signup/", "/signup?x=1", "/_aicoded/assets/pages/index.css"} {
 		w := serve(g, http.MethodGet, "events.localhost:8080", path, as("alice", forged...), "")
-		assert.Equal(t, "subject= anonymous=true mark=", w.Body.String(), path)
+		assert.Equal(t, seen("", true, ""), w.Body.String(), path)
 	}
 	w := serve(g, http.MethodGet, "events.localhost:8080", "/admin", as("alice", forged...), "")
-	assert.Equal(t, "subject=alice anonymous=false mark=", w.Body.String(), "a client's mark never reaches the app")
+	assert.Equal(t, seen("alice", false, ""), w.Body.String(), "no client header that starts with Aicoded reaches the app")
 	w = serve(g, http.MethodPost, "events.localhost:8080", "/admin", as("alice", "Sec-Fetch-Site", "cross-site"), "")
-	assert.Equal(t, "subject=alice anonymous=false mark=", w.Body.String(), "pages that are not public are the app's to check")
+	assert.Equal(t, seen("alice", false, ""), w.Body.String(), "pages that are not public are the app's to check")
+}
+
+func TestDevPersonaCookieDropped(t *testing.T) {
+	g := newPublicGateway(t)
+	for _, path := range []string{"/signup", "/admin"} {
+		h := http.Header{"Cookie": {"theme=dark; " + personaCookie + "=alice", "AICODED_DEV_PERSONA=x"}}
+		w := serve(g, http.MethodGet, "events.localhost:8080", path, h, "")
+		assert.Contains(t, w.Body.String(), "cookie=theme=dark other=", path)
+	}
+	h := http.Header{"Cookie": {personaCookie + "=alice"}}
+	w := serve(g, http.MethodGet, "events.localhost:8080", "/admin", h, "")
+	assert.Equal(t, "subject=alice anonymous=false mark= cookie= other=", w.Body.String(), "no Cookie header is left")
 }
 
 func TestDevCrossSitePost(t *testing.T) {
@@ -334,21 +367,23 @@ func TestDevCrossSitePost(t *testing.T) {
 		"same-origin live":           as("alice", "Upgrade", "websocket", "Sec-Fetch-Site", "same-origin"),
 		"live with our origin":       as("alice", "Upgrade", "websocket", "Origin", "http://events.localhost:8080"),
 		"same-origin, forged mark 0": as("alice", "Sec-Fetch-Site", "same-origin", runnerproto.SameOriginHeader, "0"),
+		"same-origin, forged mark _": as("alice", "Sec-Fetch-Site", "same-origin", "AICODED_SAME_ORIGIN", "0"),
 	} {
 		method, path := http.MethodPost, "/signup"
 		if h.Get("Upgrade") != "" {
 			method, path = http.MethodGet, "/signup/__ws"
 		}
 		w := serve(g, method, "events.localhost:8080", path, h, "")
-		assert.Equal(t, "subject= anonymous=true mark=1", w.Body.String(), name)
+		assert.Equal(t, seen("", true, "1"), w.Body.String(), name)
 	}
 }
 
 func TestDevAnonymousPersonaAdmin(t *testing.T) {
 	g := newPublicGateway(t)
 	assert.Contains(t, serve(g, http.MethodGet, "events.localhost:8080", personaPath, nil, "").Body.String(), `value="anonymous"`)
-	w := serve(g, http.MethodGet, "events.localhost:8080", "/admin", as("anonymous", viewer.Header, "forged"), "")
-	assert.Equal(t, http.StatusUnauthorized, w.Code, "no token reaches the app")
+	w := serve(g, http.MethodGet, "events.localhost:8080", "/admin", as("anonymous", viewer.Header, "forged", "AICODED-VIEWER", "forged"), "")
+	assert.Equal(t, http.StatusUnauthorized, w.Code)
+	assert.Equal(t, "no token\n", w.Body.String(), "no token reaches the app")
 	w = serve(g, http.MethodGet, "events.localhost:8080", "/signup", as("anonymous"), "")
-	assert.Equal(t, "subject= anonymous=true mark=", w.Body.String())
+	assert.Equal(t, seen("", true, ""), w.Body.String())
 }
