@@ -15,12 +15,16 @@ type RouteInfo struct {
 	// Template is the route's template, relative to the app folder.
 	Template string `json:"template"`
 	// Layout tells a layout with pages below it, which only redirects to one of them and has no
-	// entry in the access section.
+	// entry in the access section unless it is public.
 	Layout bool `json:"layout"`
 	// Params are the parameters of the URL, in path order.
 	Params []ParamInfo `json:"params"`
-	// Require holds the role rules a viewer must meet, as the access section writes them.
+	// Require holds the role rules a viewer must meet, as the access section writes them; it is
+	// empty on a public path.
 	Require []string `json:"require"`
+	// Public tells whether anyone on the internet may open the route without signing in: its own
+	// rule is role="public", and so is every rule above it.
+	Public bool `json:"public"`
 	// Guard tells whether a Guard runs on the path, and GuardAt is the path of the route whose
 	// template declares the nearest one, or "".
 	Guard   bool   `json:"guard"`
@@ -79,7 +83,8 @@ func inventory(routes []*Route) []RouteInfo {
 			Template: templateFile(r.Path),
 			Layout:   redirects(r, byPath),
 			Params:   []ParamInfo{},
-			Require:  e.Require,
+			Require:  append([]string{}, e.Require...),
+			Public:   e.Public,
 			Guard:    e.Guard,
 			GuardAt:  guardAt(r.Path, byPath),
 			Shared:   e.Shared,

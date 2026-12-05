@@ -1,0 +1,137 @@
+{
+  "apps": [
+    {
+      "name": "event-signup",
+      "dir": "/apps/event-signup",
+      "class": "public-site",
+      "owner": "group:organisers",
+      "audience": {
+        "internal": [
+          "group:organisers"
+        ],
+        "public": true
+      },
+      "pages": [
+        {
+          "path": "/",
+          "public": true
+        },
+        {
+          "path": "/admin",
+          "require": [
+            "organisers"
+          ]
+        },
+        {
+          "path": "/signup",
+          "public": true
+        }
+      ],
+      "sqldb": true,
+      "email": {
+        "from": "events@acme.example",
+        "to_domains": [
+          "acme.example"
+        ]
+      },
+      "settings": [
+        "team_address"
+      ],
+      "size": "S",
+      "resources": "small",
+      "ttl": "180d",
+      "surface": {
+        "size": 3,
+        "entry_points": 3,
+        "effects": 2,
+        "writes": [
+          "INSERT signups"
+        ]
+      },
+      "routes": [
+        {
+          "path": "/",
+          "template": "pages/index.html",
+          "layout": true,
+          "params": [],
+          "require": [],
+          "public": true,
+          "guard": false,
+          "guard_at": "",
+          "shared": false,
+          "live": false,
+          "calls": [],
+          "forms": []
+        },
+        {
+          "path": "/admin",
+          "template": "pages/admin/index.html",
+          "layout": false,
+          "params": [],
+          "require": [
+            "organisers"
+          ],
+          "public": false,
+          "guard": false,
+          "guard_at": "",
+          "shared": false,
+          "live": false,
+          "calls": [],
+          "forms": []
+        },
+        {
+          "path": "/signup",
+          "template": "pages/signup/index.html",
+          "layout": false,
+          "params": [],
+          "require": [],
+          "public": true,
+          "guard": false,
+          "guard_at": "",
+          "shared": false,
+          "live": false,
+          "calls": [],
+          "forms": [
+            {
+              "name": "signup",
+              "fields": [
+                {
+                  "name": "name",
+                  "kind": "input",
+                  "go_type": "string",
+                  "required": true,
+                  "multiple": false
+                },
+                {
+                  "name": "email",
+                  "kind": "input",
+                  "go_type": "string",
+                  "required": true,
+                  "multiple": false
+                },
+                {
+                  "name": "session",
+                  "kind": "select",
+                  "go_type": "string",
+                  "required": true,
+                  "multiple": false
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "local": {
+        "workspace": "",
+        "note": "dev.yaml names no workspace at or above this folder, so aicoded dev runs the apps here with its defaults: no local MySQL server, no local values, and the personas all-roles and no-roles; howto E-DEV-002 shows the format of dev.yaml",
+        "mysql": false,
+        "settings": [
+          {
+            "name": "team_address",
+            "set": false
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -80,7 +80,7 @@ func subjectsCompared(p *analysis.Pass, e ast.Expr, stack []ast.Node) []comparis
 		case "strings.EqualFold":
 			return pairSubjects(p, e.Args[0], e.Args[1], true, true)
 		case "strings.Compare":
-			if b, ok := parent(stack).(*ast.BinaryExpr); ok && compareWithZero(p, b) == e {
+			if b, ok := aboveParens(stack).(*ast.BinaryExpr); ok && compareWithZero(p, b) == e {
 				return nil
 			}
 			return pairSubjects(p, e.Args[0], e.Args[1], false, false)
@@ -115,12 +115,14 @@ func funcName(p *analysis.Pass, call *ast.CallExpr) string {
 	return ""
 }
 
-// parent returns the last node of stack, or nil.
-func parent(stack []ast.Node) ast.Node {
-	if len(stack) == 0 {
-		return nil
+// aboveParens returns the last node of stack that is not a parenthesis, or nil.
+func aboveParens(stack []ast.Node) ast.Node {
+	for i := len(stack) - 1; i >= 0; i-- {
+		if _, ok := stack[i].(*ast.ParenExpr); !ok {
+			return stack[i]
+		}
 	}
-	return stack[len(stack)-1]
+	return nil
 }
 
 // compareWithZero returns the call of strings.Compare that b, an == or != with the constant 0,

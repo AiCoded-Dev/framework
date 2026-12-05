@@ -98,10 +98,12 @@ type Value struct {
 	Set  bool   `json:"set"`
 }
 
-// Audience is who may use the app: people of the company and outside people.
+// Audience is who may use the app: people of the company, outside people, and, when Public is
+// true, anyone on the internet, who may open its public pages without signing in.
 type Audience struct {
 	Internal []string `json:"internal,omitempty"`
 	External []string `json:"external,omitempty"`
+	Public   bool     `json:"public,omitempty"`
 }
 
 // Job is one scheduled job and the cron expression, in UTC, of when it runs.
@@ -119,12 +121,14 @@ type Binding struct {
 	Prefix string `json:"prefix,omitempty"`
 }
 
-// Page is one page of the access section: its path, the role rules a viewer must meet, whether a
-// Guard on its path decides who sees each record, whether everyone the rules admit may see every
-// record, and the page calls it makes.
+// Page is one page of the access section: its path, the role rules a viewer must meet or, for a
+// public page, that anyone on the internet may open it, whether a Guard on its path decides who
+// sees each record, whether everyone the rules admit may see every record, and the page calls it
+// makes.
 type Page struct {
 	Path    string   `json:"path"`
-	Require []string `json:"require"`
+	Require []string `json:"require,omitempty"`
+	Public  bool     `json:"public,omitempty"`
 	Guard   bool     `json:"guard,omitempty"`
 	Shared  bool     `json:"shared,omitempty"`
 	Calls   []string `json:"calls,omitempty"`
@@ -268,12 +272,12 @@ func describeApp(ctx context.Context, a workspace.App, names map[string]string) 
 			d.Bindings = append(d.Bindings, Binding{Host: b.Host, Secret: b.Secret, Header: b.Header, Prefix: b.Prefix})
 		}
 	}
-	if len(m.Audience.Internal) > 0 || len(m.Audience.External) > 0 {
-		d.Audience = &Audience{Internal: m.Audience.Internal, External: m.Audience.External}
+	if len(m.Audience.Internal) > 0 || len(m.Audience.External) > 0 || m.Audience.Public {
+		d.Audience = &Audience{Internal: m.Audience.Internal, External: m.Audience.External, Public: m.Audience.Public}
 	}
 	for _, path := range slices.Sorted(maps.Keys(m.Access)) {
 		access := m.Access[path]
-		d.Pages = append(d.Pages, Page{Path: path, Require: access.Require, Guard: access.Guard, Shared: access.Shared, Calls: access.Calls})
+		d.Pages = append(d.Pages, Page{Path: path, Require: access.Require, Public: access.Public, Guard: access.Guard, Shared: access.Shared, Calls: access.Calls})
 	}
 	for _, name := range slices.Sorted(maps.Keys(m.Services.Serves)) {
 		serve := m.Services.Serves[name]

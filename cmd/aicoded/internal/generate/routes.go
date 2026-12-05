@@ -125,6 +125,12 @@ func discover(app App, image func(routeDir, src string) (string, error)) ([]*Rou
 				return nil, err
 			}
 			for _, pos := range guards {
+				if a != nil && a.Public {
+					diags = append(diags, errs.At(pos, "E-GEN-032",
+						fmt.Sprintf("Guard is never called: %s is a public page, which anyone on the internet opens with no identity to check", r.Path),
+						`remove the Guard method, or move the record check to a page behind sign-in, with guard="true" in its <ssr:access>: a public page cannot have a Guard`))
+					continue
+				}
 				diags = append(diags, diag(pos, "E-GEN-032", `Guard is never called: %s has no <ssr:access> with guard="true"`, r.Path))
 			}
 		}

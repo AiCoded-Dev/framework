@@ -78,6 +78,7 @@
           "require": [
             "*"
           ],
+          "public": false,
           "guard": false,
           "guard_at": "",
           "shared": false,
@@ -93,6 +94,7 @@
           "require": [
             "*"
           ],
+          "public": false,
           "guard": false,
           "guard_at": "",
           "shared": false,
@@ -142,6 +144,7 @@
           "require": [
             "*"
           ],
+          "public": false,
           "guard": false,
           "guard_at": "",
           "shared": false,
@@ -157,6 +160,7 @@
           "require": [
             "staff"
           ],
+          "public": false,
           "guard": false,
           "guard_at": "",
           "shared": false,
@@ -173,6 +177,7 @@
             "staff",
             "hr"
           ],
+          "public": false,
           "guard": false,
           "guard_at": "",
           "shared": false,
@@ -269,6 +274,7 @@
           "require": [
             "staff"
           ],
+          "public": false,
           "guard": false,
           "guard_at": "",
           "shared": true,
@@ -289,6 +295,7 @@
           "require": [
             "staff"
           ],
+          "public": false,
           "guard": true,
           "guard_at": "/users/{login}/contacts",
           "shared": false,
@@ -309,6 +316,7 @@
           "require": [
             "staff"
           ],
+          "public": false,
           "guard": false,
           "guard_at": "",
           "shared": true,

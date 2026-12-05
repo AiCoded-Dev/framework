@@ -69,6 +69,7 @@
           "require": [
             "staff"
           ],
+          "public": false,
           "guard": false,
           "guard_at": "",
           "shared": false,
@@ -84,6 +85,7 @@
           "require": [
             "staff"
           ],
+          "public": false,
           "guard": false,
           "guard_at": "",
           "shared": false,
@@ -99,6 +101,7 @@
           "require": [
             "staff"
           ],
+          "public": false,
           "guard": false,
           "guard_at": "",
           "shared": false,
@@ -146,6 +149,7 @@
           "require": [
             "staff"
           ],
+          "public": false,
           "guard": true,
           "guard_at": "/tickets/{id}",
           "shared": false,
@@ -166,6 +170,7 @@
           "require": [
             "staff"
           ],
+          "public": false,
           "guard": true,
           "guard_at": "/tickets/{id}/edit",
           "shared": false,
@@ -207,6 +212,7 @@
             "staff",
             "hotel-ops"
           ],
+          "public": false,
           "guard": true,
           "guard_at": "/tickets/{id}",
           "shared": false,

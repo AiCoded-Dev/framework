@@ -187,6 +187,17 @@ func TestGenerateOpensPublicPages(t *testing.T) {
 	assert.Contains(t, string(after), "access:\n  \"/\":\n    public: true\n")
 }
 
+func TestGenerateRefusesPublicPageInClosedApp(t *testing.T) {
+	app := newApp(t, map[string]string{
+		"aicoded.yaml":     "app: site\naudience: {internal: [everyone]}\n",
+		"pages/index.html": doc(`<ssr:access role="public"/>`),
+	})
+	before := listTree(t, app.Dir)
+	_, err := Run(app.Dir, Options{})
+	assert.Equal(t, "E-MAN-028", errs.Code(err))
+	assert.Equal(t, before, listTree(t, app.Dir), "nothing is written")
+}
+
 func TestGenerateKeepsModules(t *testing.T) {
 	dir := copyApp(t, "app")
 	manifest := filepath.Join(dir, "aicoded.yaml")

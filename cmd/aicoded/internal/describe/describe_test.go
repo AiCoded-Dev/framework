@@ -96,14 +96,14 @@ func TestDescribe(t *testing.T) {
 		"settings": ["greeting"], "secrets": ["token"], "surface": {"size": 0, "entry_points": 0, "effects": 0}, "local": `+helloLocal+`}]}`, string(data))
 }
 
-// The room-maintenance and people examples, described in text and JSON, match their golden
+// The room-maintenance, people and event-signup examples, described in text and JSON, match their golden
 // files.
 func TestDescribeExample(t *testing.T) {
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go toolchain not in PATH")
 	}
 	testhome.Set(t)
-	for _, app := range []string{"room-maintenance", "people"} {
+	for _, app := range []string{"room-maintenance", "people", "event-signup"} {
 		s, err := Describe(t.Context(), filepath.Join("..", "..", "..", "..", "examples"), app)
 		require.NoError(t, err)
 		require.Len(t, s.Apps, 1)
@@ -365,6 +365,11 @@ func TestDescribeText(t *testing.T) {
 		},
 		{Name: "tiny", Dir: "/w/tiny", Email: &Email{From: "tiny@acme.example"}},
 		{
+			Name: "site", Dir: "/w/site",
+			Audience: &Audience{Internal: []string{"group:organisers"}, Public: true},
+			Pages:    []Page{{Path: "/", Public: true}, {Path: "/admin", Require: []string{"organisers"}}},
+		},
+		{
 			Name: "ops", Dir: "/w/ops", Class: "internal-tool", Owner: "group:ops-leads",
 			Audience:   &Audience{Internal: []string{"group:ops", "everyone"}, External: []string{"idp:partners", "magic-link"}},
 			Pages:      []Page{{Path: "/", Require: []string{"*"}}},
@@ -409,6 +414,12 @@ app shop (/w/shop)
     docs: https://aicoded.dev/docs/errors/E-CHK-001
 app tiny (/w/tiny)
   email from tiny@acme.example
+  surface 0 (0 entry points, 0 effects)
+app site (/w/site)
+  audience group:organisers
+  public audience: anyone on the internet
+  page /  public
+  page /admin  require organisers
   surface 0 (0 entry points, 0 effects)
 app ops (/w/ops)
   class internal-tool

@@ -21,9 +21,16 @@ func (s Summary) WriteText(w io.Writer) error {
 		if a.Audience != nil {
 			line(&b, "audience", a.Audience.Internal)
 			line(&b, "external audience", a.Audience.External)
+			if a.Audience.Public {
+				b.WriteString("  public audience: anyone on the internet\n")
+			}
 		}
 		for _, p := range a.Pages {
-			fmt.Fprintf(&b, "  page %s  require %s", p.Path, join(p.Require))
+			if p.Public {
+				fmt.Fprintf(&b, "  page %s  public", p.Path)
+			} else {
+				fmt.Fprintf(&b, "  page %s  require %s", p.Path, join(p.Require))
+			}
 			if p.Guard {
 				b.WriteString("  guard")
 			}

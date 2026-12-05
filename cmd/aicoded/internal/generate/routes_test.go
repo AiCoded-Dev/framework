@@ -199,6 +199,20 @@ func TestGuardDeclared(t *testing.T) {
 	}))
 }
 
+func TestGuardOnPublicPage(t *testing.T) {
+	_, err := discover(newApp(t, map[string]string{
+		"pages/index.html": `<ssr:access role="public"/>`,
+		"pages/dp.go":      "package n\n\nfunc (p *DP) Guard() error { return nil }\n",
+	}), noImages)
+	var d Diagnostics
+	require.ErrorAs(t, err, &d)
+	require.Len(t, d, 1)
+	assert.Equal(t, []string{"pages/dp.go:3", "E-GEN-032",
+		"Guard is never called: / is a public page, which anyone on the internet opens with no identity to check",
+		`remove the Guard method, or move the record check to a page behind sign-in, with guard="true" in its <ssr:access>: a public page cannot have a Guard`,
+	}, []string{d[0].Pos, d[0].Code, d[0].Msg, d[0].Fix})
+}
+
 // ruleChain returns templates from pages/ down, pages/index.html, pages/a/index.html and so on,
 // each with an <ssr:access> on line 2 that has the attributes of one of rules.
 func ruleChain(rules ...string) map[string]string {

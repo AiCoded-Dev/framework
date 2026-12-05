@@ -75,3 +75,19 @@ func TestInventoryLiveAndForms(t *testing.T) {
 		{Path: "/frame", Template: "pages/frame/index.html", Params: noParams, Require: all, Calls: noCalls, Forms: noForms},
 	}, inventory(rs), "a page under a live layout opens a live connection too; a layout with no pages below is a page")
 }
+
+func TestInventoryPublic(t *testing.T) {
+	rs, err := discover(newApp(t, map[string]string{
+		"pages/index.html":        `<ssr:access role="public"/><ssr:content default="events"/>`,
+		"pages/events/index.html": `<ssr:access role="public"/><p>events</p>`,
+		"pages/admin/index.html":  `<ssr:access role="organisers"/><p>admin</p>`,
+		"pages/staff/index.html":  `<p>any signed-in viewer</p>`,
+	}), noImages)
+	require.NoError(t, err)
+	assert.Equal(t, []RouteInfo{
+		{Path: "/", Template: "pages/index.html", Layout: true, Params: noParams, Require: []string{}, Public: true, Calls: noCalls, Forms: noForms},
+		{Path: "/admin", Template: "pages/admin/index.html", Params: noParams, Require: []string{"organisers"}, Calls: noCalls, Forms: noForms},
+		{Path: "/events", Template: "pages/events/index.html", Params: noParams, Require: []string{}, Public: true, Calls: noCalls, Forms: noForms},
+		{Path: "/staff", Template: "pages/staff/index.html", Params: noParams, Require: []string{"*"}, Calls: noCalls, Forms: noForms},
+	}, inventory(rs), "a public page and layout say so and require nothing; a page below a public layout without a rule of its own is for any signed-in viewer")
+}

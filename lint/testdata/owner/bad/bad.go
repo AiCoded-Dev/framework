@@ -118,6 +118,7 @@ func Inverted(ctx context.Context, row Row) error {
 		return errForbidden
 	}
 	_ = !v.Authenticated() || strings.Compare(row.Owner, v.Subject) == 0
+	_ = v.Authenticated() && (strings.Compare(row.Owner, v.Subject)) != 0
 	_ = v.Authenticated() && not(row.Owner == v.Subject)
 	return nil
 }

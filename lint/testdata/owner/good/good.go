@@ -102,6 +102,7 @@ func Polarity(ctx context.Context, row Row) bool {
 	_ = !(v.Authenticated() && v.Subject == row.Owner)
 	_ = v.Authenticated() && strings.Compare(row.Owner, v.Subject) == 0
 	_ = !v.Authenticated() || 0 != strings.Compare(v.Subject, row.Owner)
+	_ = v.Authenticated() && ((strings.Compare(row.Owner, v.Subject))) == 0
 	return v.Authenticated() && UserID(v.Subject) == UserID(row.Owner)
 }
 
