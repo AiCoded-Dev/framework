@@ -189,8 +189,17 @@ Releasing uses these codes, each a release that the platform refuses before anyt
 - E-REL-023: a release or a rollback that *Needs approval*, asked for by the platform's operator.
 - E-REL-040: a permission list that names a connector, which no target provides yet; a publish
   with one fails when the platform decides on its release, and a preview is refused the same way.
-- E-REL-041: a permission list with a data source without `classes`, on a server whose runner is
-  older than v0.16.0 or has not said its version; a preview is refused the same way.
+- E-REL-041: a permission list with public pages, on a server whose runner is older than v0.18.0,
+  or with a data source without `classes`, on one whose runner is older than v0.16.0; or a runner
+  that has not said its version. A preview is refused the same way.
+- E-REL-042 and E-REL-043: public pages that the organisation does not allow, while its *Public
+  pages allowed* is off, or that the app type does not allow. Each also fails a publish when the
+  platform decides on its release, and refuses a preview the same way.
+- E-REL-044: public pages of an app built with a framework older than v0.16.0; a preview is
+  refused the same way.
+- E-REL-045: public pages together with people outside the company, outside data, calls between
+  apps or mail to a domain outside the organisation's own: *Not allowed*. It also fails a publish
+  when the platform decides on its release.
 
 Approving an approval card in the console uses these codes, each an approval that the platform
 refuses, so that nothing is released. The card still waits, unless E-REL-026 refuses it because
