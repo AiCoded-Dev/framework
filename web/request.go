@@ -7,6 +7,7 @@ import (
 
 	"aicoded.dev/framework/internal/identity"
 	"aicoded.dev/framework/internal/runner"
+	"aicoded.dev/framework/runnerproto"
 )
 
 // Request is a request as the hooks of a page see it.
@@ -18,6 +19,12 @@ type Request struct {
 	token   string
 	// public is whether the request is on a public path, served without a viewer.
 	public bool
+}
+
+// unmarked reports whether the request is on a public path and the runner did not mark it
+// same-origin.
+func (r *Request) unmarked() bool {
+	return r.public && r.Header.Get(runnerproto.SameOriginHeader) != runnerproto.SameOriginValue
 }
 
 // URLParam returns the part of the URL that the folder s_name or n_name matched, or "".

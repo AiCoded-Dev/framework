@@ -19,7 +19,6 @@ import (
 	"aicoded.dev/framework/internal/errs"
 	"aicoded.dev/framework/internal/identity"
 	"aicoded.dev/framework/internal/runner"
-	"aicoded.dev/framework/runnerproto"
 	"aicoded.dev/framework/web/form"
 )
 
@@ -232,6 +231,11 @@ func (m *mux) servePage(w http.ResponseWriter, r *Request, routes []Route, paren
 		fail(w, r.Request, Forbidden())
 		return
 	}
+	if post && r.unmarked() {
+		slog.WarnContext(ctx, "public form refused: not marked same-origin by the runner")
+		fail(w, r.Request, Forbidden())
+		return
+	}
 	states, err := admit(ctx, r, routes)
 	if err != nil {
 		fail(w, r.Request, err)
@@ -335,8 +339,8 @@ func page(routes []Route, states []RouteState) []RouteState {
 	return out
 }
 
-// readForm limits and parses the body, checks the form token, or on a public path the runner's
-// same-origin mark, and returns the posted form's id.
+// readForm limits and parses the body, checks the form token unless the path is public, whose
+// forms carry none, and returns the posted form's id.
 func readForm(w http.ResponseWriter, r *Request) (string, error) {
 	if r.ContentLength > maxBodyBytes {
 		return "", Error(http.StatusRequestEntityTooLarge, "The form is too large.")
@@ -354,12 +358,7 @@ func readForm(w http.ResponseWriter, r *Request) (string, error) {
 		}
 		return "", Error(http.StatusBadRequest, "The form could not be read.")
 	}
-	if r.public {
-		if r.Header.Get(runnerproto.SameOriginHeader) != "1" {
-			slog.WarnContext(r.Context(), "form refused: public post not marked same-origin by the runner")
-			return "", Forbidden()
-		}
-	} else if !verifyCSRF(r.session.CSRFKey, r.session.App, r.viewer.Subject, r.PostForm.Get(CSRFField), time.Now()) {
+	if !r.public && !verifyCSRF(r.session.CSRFKey, r.session.App, r.viewer.Subject, r.PostForm.Get(CSRFField), time.Now()) {
 		slog.WarnContext(r.Context(), "form refused: missing or invalid form token")
 		return "", Forbidden()
 	}

@@ -71,6 +71,11 @@ func (m *mux) serveLive(w http.ResponseWriter, r *Request, routes []Route, paren
 		fail(w, r.Request, Forbidden())
 		return
 	}
+	if r.unmarked() {
+		slog.WarnContext(ctx, "public live connection refused: not marked same-origin by the runner")
+		fail(w, r.Request, Forbidden())
+		return
+	}
 	states, err := admit(ctx, r, routes)
 	if err != nil {
 		fail(w, r.Request, err)

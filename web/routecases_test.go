@@ -11,6 +11,7 @@ import (
 
 	"aicoded.dev/framework/internal/routecases"
 	"aicoded.dev/framework/manifest"
+	"aicoded.dev/framework/runnerproto"
 )
 
 func TestRouterServesCases(t *testing.T) {
@@ -54,6 +55,7 @@ func TestMuxPublicCases(t *testing.T) {
 		if live {
 			r.Header.Set("Connection", "Upgrade")
 			r.Header.Set("Upgrade", "websocket")
+			r.Header.Set(runnerproto.SameOriginHeader, runnerproto.SameOriginValue)
 		}
 		w := httptest.NewRecorder()
 		New(routes, Options{}).ServeHTTP(w, r)

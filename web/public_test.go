@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/url"
 	"slices"
@@ -102,27 +103,51 @@ func TestPublicLayoutOnAdminPath(t *testing.T) {
 }
 
 func TestPublicPostNeedsMark(t *testing.T) {
+	sameOrigin := map[string]string{runnerproto.SameOriginHeader: runnerproto.SameOriginValue, "Origin": "http://site.test", "Sec-Fetch-Site": "same-origin"}
 	for _, tc := range []struct {
 		name    string
 		subject string
 		header  map[string]string
+		noToken bool
 		want    int
 	}{
-		{"marked", "", map[string]string{runnerproto.SameOriginHeader: "1", "Origin": "http://site.test", "Sec-Fetch-Site": "same-origin"}, http.StatusOK},
-		{"no mark", "", map[string]string{"Origin": "http://site.test", "Sec-Fetch-Site": "same-origin"}, http.StatusForbidden},
-		{"other mark", "", map[string]string{runnerproto.SameOriginHeader: "true", "Origin": "http://site.test"}, http.StatusForbidden},
-		{"cross-site", "", map[string]string{runnerproto.SameOriginHeader: "1", "Sec-Fetch-Site": "cross-site"}, http.StatusForbidden},
-		{"opaque origin", "", map[string]string{runnerproto.SameOriginHeader: "1", "Origin": "null"}, http.StatusForbidden},
-		{"signed in, no mark", "alice", map[string]string{"Origin": "http://site.test"}, http.StatusForbidden},
+		{"marked", "", sameOrigin, false, http.StatusOK},
+		{"marked, no form token", "", sameOrigin, true, http.StatusOK},
+		{"no mark", "", map[string]string{"Origin": "http://site.test", "Sec-Fetch-Site": "same-origin"}, false, http.StatusForbidden},
+		{"other mark", "", map[string]string{runnerproto.SameOriginHeader: "true", "Origin": "http://site.test"}, false, http.StatusForbidden},
+		{"cross-site", "", map[string]string{runnerproto.SameOriginHeader: runnerproto.SameOriginValue, "Sec-Fetch-Site": "cross-site"}, false, http.StatusForbidden},
+		{"opaque origin", "", map[string]string{runnerproto.SameOriginHeader: runnerproto.SameOriginValue, "Origin": "null"}, false, http.StatusForbidden},
+		{"signed in, no mark", "alice", map[string]string{"Origin": "http://site.test"}, false, http.StatusForbidden},
 	} {
 		s, _ := publicSite()
-		r := request(http.MethodPost, "/book", tc.subject, url.Values{FormField: {"book.form"}, CSRFField: {token(tc.subject)}})
+		form := url.Values{FormField: {"book.form"}}
+		if !tc.noToken {
+			form.Set(CSRFField, token(tc.subject))
+		}
+		r := request(http.MethodPost, "/book", tc.subject, form)
 		for k, v := range tc.header {
 			r.Header.Set(k, v)
 		}
 		assert.Equal(t, tc.want, s.serve(r).Code, tc.name)
 		assert.Equal(t, tc.want == http.StatusOK, slices.Contains(s.log.all(), "book.process"), tc.name)
 	}
+}
+
+// watchedBody records whether anything read it.
+type watchedBody struct{ read bool }
+
+func (b *watchedBody) Read([]byte) (int, error) { b.read = true; return 0, io.EOF }
+func (b *watchedBody) Close() error             { return nil }
+
+func TestUnmarkedPublicPostIsNotRead(t *testing.T) {
+	s, _ := publicSite()
+	body := &watchedBody{}
+	r := request(http.MethodPost, "/book", "", nil)
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Body, r.ContentLength = body, maxBodyBytes*2
+	assert.Equal(t, http.StatusForbidden, s.serve(r).Code)
+	assert.False(t, body.read)
+	assert.Empty(t, s.log.all(), "refused before any hook")
 }
 
 func TestNonPublicPostStillNeedsCSRF(t *testing.T) {
@@ -150,22 +175,35 @@ func TestPublicLiveAnonymous(t *testing.T) {
 		"/admin/live": &liveRoute{fakeRoute: fakeRoute{name: "admin", access: Access{Roles: []string{"admin"}}, log: log}, key: "rk000003"},
 	})
 
+	marked := func() http.Header {
+		return http.Header{runnerproto.SameOriginHeader: {runnerproto.SameOriginValue}, "Origin": {srv.URL}, "Sec-Fetch-Site": {"same-origin"}}
+	}
 	for range maxConnsPerViewer + 1 {
-		c, _, err := dialLive(t, srv, "/live/__ws", "", nil)
+		c, _, err := dialLive(t, srv, "/live/__ws", "", marked())
 		require.NoError(t, err, "anonymous connections are not capped per viewer")
 		assert.Equal(t, "init", readFrame(t, c)["t"])
 	}
 
-	c, _, err := dialLive(t, srv, "/tool/__ws", "alice:admin", nil)
+	c, _, err := dialLive(t, srv, "/tool/__ws", "alice:admin", marked())
 	require.NoError(t, err)
 	readFrame(t, c)
 	call(t, c, 1, "rk000002", "who", `null`)
 	assert.Equal(t, "|", readFrame(t, c)["value"], "a call on a public page runs anonymous")
 
-	_, status, err := dialLive(t, srv, "/admin/live/__ws", "", nil)
-	require.Error(t, err)
-	assert.Equal(t, http.StatusUnauthorized, status)
-	_, status, err = dialLive(t, srv, "/live/__ws", "", http.Header{"Origin": {"https://evil.example"}})
-	require.Error(t, err)
-	assert.Equal(t, http.StatusForbidden, status)
+	opened := len(log.all())
+	for _, tc := range []struct {
+		path   string
+		header http.Header
+		want   int
+	}{
+		{"/live/__ws", http.Header{"Origin": {srv.URL}, "Sec-Fetch-Site": {"same-origin"}}, http.StatusForbidden},
+		{"/live/__ws", http.Header{runnerproto.SameOriginHeader: {"true"}, "Origin": {srv.URL}}, http.StatusForbidden},
+		{"/live/__ws", http.Header{runnerproto.SameOriginHeader: {runnerproto.SameOriginValue}, "Origin": {"https://evil.example"}}, http.StatusForbidden},
+		{"/admin/live/__ws", marked(), http.StatusUnauthorized},
+	} {
+		_, status, err := dialLive(t, srv, tc.path, "", tc.header)
+		require.Error(t, err, "%s %v", tc.path, tc.header)
+		assert.Equal(t, tc.want, status, "%s %v", tc.path, tc.header)
+	}
+	assert.Len(t, log.all(), opened, "refused before any hook")
 }
