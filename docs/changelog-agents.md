@@ -31,7 +31,8 @@ Changes to the API that AI assistants build apps with. Newest first.
 - `aicoded dev` has the persona `anonymous`, after the others, always: someone who has not signed
   in, who gets 401 on every page that is not public. Public pages are always served as anyone,
   whichever persona is chosen, and take a form post or a live connection only from the app's own
-  address. E-DEV-021 also refuses a persona in `dev.yaml` named `anonymous`. `aicoded dev` checks
+  address, or answer 403 with E-RUN-020, as the runner does. On the platform a public page answers
+  403 with E-RUN-019 while the app's public pages are closed. E-DEV-021 also refuses a persona in `dev.yaml` named `anonymous`. `aicoded dev` checks
   a new app's permission list as `aicoded generate` will write it, so an app whose public pages
   are not in its `access` section yet starts.
 - `aicoded describe` prints `public audience: anyone on the internet` for an app with public

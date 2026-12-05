@@ -18,6 +18,7 @@ import (
 
 	"aicoded.dev/framework/cmd/aicoded/internal/devconfig"
 	"aicoded.dev/framework/cmd/aicoded/internal/problem"
+	"aicoded.dev/framework/internal/errs"
 	"aicoded.dev/framework/internal/tracectx"
 	"aicoded.dev/framework/manifest"
 	"aicoded.dev/framework/runnerproto"
@@ -46,7 +47,24 @@ var pages = template.Must(template.New("").Parse(`
 {{define "failed"}}<!doctype html><title>{{.App}} is not running</title><h1>{{.App}} is not running</h1>
 <p>aicoded dev could not build or start the app:</p>
 <ul>{{range .Problems}}<li><p>{{with .Code}}<b>{{.}}</b> {{end}}{{with .Pos}}at <code>{{.}}</code>{{end}}</p><pre>{{.Message}}</pre>
-{{with .Fix}}<p>Fix: {{.}}</p>{{end}}{{with .Docs}}<p><a href="{{.}}">{{.}}</a></p>{{end}}</li>{{end}}</ul>{{end}}`))
+{{with .Fix}}<p>Fix: {{.}}</p>{{end}}{{with .Docs}}<p><a href="{{.}}">{{.}}</a></p>{{end}}</li>{{end}}</ul>{{end}}
+{{define "refused"}}<!doctype html><title>{{.Title}}</title><h1>{{.Title}}</h1>
+<p>{{.Text}}</p><p><b>{{.Code}}</b>. Fix: {{.Fix}}</p>
+<p><a href="{{.URL}}">More about {{.Code}}</a></p>{{end}}`))
+
+// refusal is a page of the gateway's that refuses a request with a code, as the runner's pages do.
+type refusal struct{ Title, Text, Code, Fix string }
+
+// URL is where the refusal's code is explained.
+func (r refusal) URL() string { return errs.DocsBase + r.Code }
+
+// crossSite refuses a form post or live connection to a public page that does not come from the
+// app's own site.
+var crossSite = refusal{Title: "Request refused",
+	Text: "This page takes forms and live updates only from the app's own site, and this request came from another site " +
+		"or did not say where it came from.",
+	Code: "E-RUN-020", Fix: "send the form or open the live connection from a page of the app itself; " +
+		"a tool must send Sec-Fetch-Site: same-origin, or an Origin of the app's own address"}
 
 // Gateway fronts apps at http://<app>.localhost:<port>, and serves the dev UI at
 // http://localhost:<port>. It stands in for the company login and the runner: a request to a
@@ -215,7 +233,7 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, name string, a
 	if a.publicPath(r.RequestURI) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead || live(r) {
 			if !sameOrigin(r) {
-				http.Error(w, "cross-site request to a public page refused", http.StatusForbidden)
+				page(w, http.StatusForbidden, "refused", crossSite)
 				return
 			}
 			f.sameOrigin = true

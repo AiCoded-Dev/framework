@@ -91,7 +91,8 @@ list is the one a new browser gets.
 After them comes `anonymous`, always: it opens the app with no viewer, as someone who has not
 signed in, so every page that is not public answers 401. A public page (`role="public"`) gets no
 viewer whichever persona you chose, as on the platform; a form post or a live connection to it
-must come from the app's own address, `http://<app>.localhost:8080`, or `aicoded dev` answers 403.
+must come from the app's own address, `http://<app>.localhost:8080`, or `aicoded dev` answers 403
+with E-RUN-020, as the runner does.
 No persona in `dev.yaml` may be named `anonymous` (E-DEV-021).
 
 ## Building blocks

@@ -360,6 +360,7 @@ func TestDevCrossSitePost(t *testing.T) {
 		}
 		w := serve(g, method, "events.localhost:8080", path, h, "")
 		assert.Equal(t, http.StatusForbidden, w.Code, name)
+		assert.Contains(t, w.Body.String(), "<b>E-RUN-020</b>. Fix: send the form", name)
 	}
 	for name, h := range map[string]http.Header{
 		"same-origin":                as("alice", "Sec-Fetch-Site", "same-origin"),

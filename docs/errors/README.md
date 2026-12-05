@@ -312,6 +312,11 @@ expired, revoked or of another server, and a runner of another protocol version.
 E-RUN-018 is what it answers the runner of a server In your own cloud that enrols with its EC2
 instance's role, and is refused.
 
+E-RUN-019, E-RUN-020 and E-RUN-021 are the pages a runner shows, with status 403, on a public page:
+while the app's public pages are closed, for a form post or live connection that does not come from
+the app's own site, and for a request that reached the runner without the visitor's address.
+`aicoded dev` answers E-RUN-020 too.
+
 E-LOGIN-001 refuses to sign a person in to an app when the sign-in provider gives them an issuer or
 a subject of more than 255 characters, or an identity of more than 512 bytes joined.
 
