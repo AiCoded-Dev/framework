@@ -200,10 +200,12 @@ func TestAccess(t *testing.T) {
 }
 
 func TestPublic(t *testing.T) {
-	m := load(t, a1("audience: {public: true}\naccess: {/: {public: true, calls: [Book]}, /admin: {require: [staff]}}\ndata: [{source: sqldb}]"))
-	assert.Equal(t, manifest.Audience{Public: true}, m.Audience, "public pages need no internal audience")
+	m := load(t, a1("audience: {public: true}\naccess: {/: {public: true, calls: [Book]}}\ndata: [{source: sqldb}]"))
+	assert.Equal(t, manifest.Audience{Public: true}, m.Audience, "public pages alone need no internal audience")
 	assert.Equal(t, manifest.Access{Public: true, Calls: []string{"Book"}}, m.Access["/"])
 	assert.True(t, m.HasPublic())
+	m = load(t, a1("audience: {public: true, internal: [group:staff]}\naccess: {/: {public: true}, /admin: {require: [staff]}}"))
+	assert.Equal(t, manifest.Access{Require: []string{"staff"}}, m.Access["/admin"], "other pages need an internal audience")
 	assert.False(t, load(t, a1("")).HasPublic())
 }
 
@@ -361,7 +363,8 @@ func TestFieldErrors(t *testing.T) {
 		"audience: {public: true}\naccess: {/: {public: true, shared: true}}":                                             "3 E-MAN-027",
 		"access:\n  /a: {public: true}":                                                                                   "3 E-MAN-028",
 		"audience:\n  public: true":                                                                                       "3 E-MAN-029",
-		"audience: {public: true}\naccess: {/: {require: [a]}}":                                                           "2 E-MAN-029",
+		"audience: {public: true}\naccess:\n  /: {public: true}\n  /admin: {require: [staff]}":                            "5 E-MAN-033",
+		"audience: {public: true, internal: [everyone]}\naccess: {/: {require: [a]}}":                                     "2 E-MAN-029",
 		"audience:\n  public: true\n  external: [magic-link]\naccess: {/: {public: true}}":                                "4 E-MAN-030",
 		"audience: {public: true}\naccess: {/: {public: true}}\ndata:\n  - source: sqldb\n  - source: connector:crm":      "6 E-MAN-031",
 		"audience: {public: true}\naccess: {/: {public: true}}\nservices:\n  calls: {billing: [Pay]}":                     "4 E-MAN-032",

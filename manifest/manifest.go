@@ -517,11 +517,21 @@ func (c *checker) checkAccess(access map[string]Access, public bool, n *yaml.Nod
 	}
 }
 
-// checkPublic refuses audience.public without a public page, or with an outside audience, a
-// connector or calls between apps.
+// checkPublic refuses audience.public without a public page, with a page that is not public
+// while audience.internal lists no one, or with an outside audience, a connector or calls
+// between apps.
 func (c *checker) checkPublic(m Manifest) {
 	if !m.Audience.Public {
 		return
+	}
+	if len(m.Audience.Internal) == 0 {
+		access := c.section("access")
+		for i := 0; access != nil && i+1 < len(access.Content); i += 2 {
+			if path := access.Content[i]; !m.Access[path.Value].Public {
+				c.add(path.Line, "E-MAN-033", fmt.Sprintf("access %q is not public, but audience.internal lists no one", path.Value),
+					`list who signs in under audience, such as internal: [everyone] or [group:<name>], or make the page public with <ssr:access role="public"> and run aicoded generate`)
+			}
+		}
 	}
 	audience := c.section("audience")
 	if !slices.ContainsFunc(slices.Collect(maps.Values(m.Access)), func(a Access) bool { return a.Public }) {

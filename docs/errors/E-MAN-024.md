@@ -14,4 +14,4 @@ data:
 
 See [the permission list](../guides/permission-list.md).
 
-**Fix:** list who uses the app under `audience`, such as `internal: [everyone]`; remove the class `health`, `hr` or `card`, and the data it names, from the app.
+**Fix:** list who uses the app under `audience`, such as `internal: [everyone]`, or add `public: true` with a public page; remove the class `health`, `hr` or `card`, and the data it names, from the app.

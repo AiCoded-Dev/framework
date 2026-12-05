@@ -57,6 +57,8 @@ The permission list uses these codes for what its fields may hold:
 - E-MAN-027 to E-MAN-032: public pages: a public access entry with other rules, a public page
   without `public: true` under `audience`, that audience with no public page, with `external`,
   with a `connector:` source, or with calls between apps.
+- E-MAN-033: an app with public pages and a page that is not public, with no one under
+  `internal` in `audience`.
 
 Signing in to the platform uses these codes:
 

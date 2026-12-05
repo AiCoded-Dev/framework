@@ -48,8 +48,8 @@ func TestNotAllowed(t *testing.T) {
 		assert.Equal(t, want+" E-MAN-024", e.Pos+" "+e.Code, src)
 	}
 	e := problem(t, "app: a1\n")
-	assert.Equal(t, "the audience lists no one, and an app that no one signs in to is not allowed", e.Msg)
-	assert.Equal(t, "list who uses the app under audience, such as audience: {internal: [everyone]} or {internal: [group:<name>]}", e.Fix)
+	assert.Equal(t, "the audience lists no one and no page is public, so no one may open the app", e.Msg)
+	assert.Equal(t, "list who uses the app under audience, such as audience: {internal: [everyone]} or {internal: [group:<name>]}, or add public: true to open its public pages to anyone", e.Fix)
 
 	for _, src := range []string{"audience: {internal: [group:ops]}\n", "audience: {external: [magic-link]}\n"} {
 		_, err := manifest.Parse(manifest.FileName, []byte("app: a1\n"+src))
