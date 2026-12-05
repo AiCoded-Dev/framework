@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"io"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -18,13 +19,17 @@ import (
 	"aicoded.dev/framework/cmd/aicoded/internal/devconfig"
 	"aicoded.dev/framework/cmd/aicoded/internal/problem"
 	"aicoded.dev/framework/internal/tracectx"
+	"aicoded.dev/framework/manifest"
+	"aicoded.dev/framework/runnerproto"
 	"aicoded.dev/framework/runnerproto/viewer"
 )
 
 const (
 	personaCookie = "aicoded_dev_persona"
 	personaPath   = "/_aicoded/persona"
-	pageCSP       = "default-src 'none'; form-action 'self'; frame-ancestors 'none'"
+	// anonymousPersona is the persona with no viewer token, as a visitor with no session.
+	anonymousPersona = "anonymous"
+	pageCSP          = "default-src 'none'; form-action 'self'; frame-ancestors 'none'"
 )
 
 var pages = template.Must(template.New("").Parse(`
@@ -44,10 +49,11 @@ var pages = template.Must(template.New("").Parse(`
 {{with .Fix}}<p>Fix: {{.}}</p>{{end}}{{with .Docs}}<p><a href="{{.}}">{{.}}</a></p>{{end}}</li>{{end}}</ul>{{end}}`))
 
 // Gateway fronts apps at http://<app>.localhost:<port>, and serves the dev UI at
-// http://localhost:<port>. It stands in for the company login: every request reaches the app
-// with a fresh viewer token for the persona chosen on /_aicoded/persona, and any token the
-// client sent is replaced. An app that is starting, failed or stopped gets a page that says so
-// instead.
+// http://localhost:<port>. It stands in for the company login and the runner: a request to a
+// public page reaches the app with a fresh anonymous viewer token, whatever the persona, and
+// every other request with a fresh viewer token for the persona chosen on /_aicoded/persona, or
+// none for the persona anonymous. Client headers that start with Aicoded- or Aicoded_ never reach
+// the app. An app that is starting, failed or stopped gets a page that says so instead.
 type Gateway struct {
 	port     string
 	signer   *Signer
@@ -57,31 +63,43 @@ type Gateway struct {
 	apps     map[string]*gatewayApp
 }
 
-// gatewayApp is what the gateway serves at an app's host: the app through proxy, the starting
-// or stopped page, or, with none of them, the failed page with problems.
+// gatewayApp is what the gateway serves at an app's host: the app through proxy, with the
+// routes of its access section and whether it has public pages, the starting or stopped page,
+// or, with none of them, the failed page with problems.
 type gatewayApp struct {
 	proxy     *httputil.ReverseProxy
 	transport *http.Transport
+	routes    *manifest.Routes
+	public    bool
 	starting  bool
 	stopped   bool
 	problems  []problem.Problem
 }
 
-type tokenKey struct{}
+// forward is what the gateway adds to a request to an app: the viewer token, if any, and
+// whether to mark the request same-origin.
+type forward struct {
+	token      string
+	sameOrigin bool
+}
+
+type forwardKey struct{}
 
 // NewGateway returns a gateway for apps served on port, which serves ui at the bare host. With
-// no personas, a viewer is the one persona no-roles.
+// no personas, a viewer is the persona no-roles; the persona anonymous always comes last.
 func NewGateway(port int, personas []devconfig.Persona, signer *Signer, ui http.Handler) *Gateway {
 	g := &Gateway{port: strconv.Itoa(port), signer: signer, ui: ui, apps: map[string]*gatewayApp{}}
 	g.setPersonas(personas)
 	return g
 }
 
-// setPersonas sets the personas a viewer can choose from; with none, the one persona no-roles.
+// setPersonas sets the personas a viewer can choose from, followed by the persona anonymous;
+// with none, the persona no-roles and then anonymous.
 func (g *Gateway) setPersonas(personas []devconfig.Persona) {
 	if len(personas) == 0 {
 		personas = []devconfig.Persona{{Name: "no-roles"}}
 	}
+	personas = append(slices.Clone(personas), devconfig.Persona{Name: anonymousPersona})
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.personas = personas
@@ -94,12 +112,12 @@ func (g *Gateway) Personas() []devconfig.Persona {
 	return slices.Clone(g.personas)
 }
 
-// Add routes <name>.localhost to the app listening on socketPath. When the app does not answer,
-// the host answers 502 with a page, and st keeps and prints a runner ERROR entry that says why.
-// The proxy's other errors, such as an answer cut off on the way, st keeps as runner WARN
-// entries without printing them.
-func (g *Gateway) Add(name, socketPath string, st *store) {
-	g.put(name, newProxy(socketPath, log.New(entryLog{st}, "gateway: ", 0), func(w http.ResponseWriter, r *http.Request, err error) {
+// Add routes <name>.localhost to the app listening on socketPath, whose permission list has the
+// access section access. When the app does not answer, the host answers 502 with a page, and st
+// keeps and prints a runner ERROR entry that says why. The proxy's other errors, such as an
+// answer cut off on the way, st keeps as runner WARN entries without printing them.
+func (g *Gateway) Add(name, socketPath string, access map[string]manifest.Access, st *store) {
+	g.put(name, newProxy(socketPath, access, log.New(entryLog{st}, "gateway: ", 0), func(w http.ResponseWriter, r *http.Request, err error) {
 		if r.Context().Err() == nil {
 			st.add(sourceRunner, "ERROR", "gateway: the app did not answer: "+err.Error(), true)
 		}
@@ -107,10 +125,11 @@ func (g *Gateway) Add(name, socketPath string, st *store) {
 	}))
 }
 
-// AddManual routes <name>.localhost to the app the developer runs by hand, on socketPath. While
-// the app does not answer, the host answers 503 with a page that shows command.
-func (g *Gateway) AddManual(name, socketPath, command string) {
-	g.put(name, newProxy(socketPath, log.New(io.Discard, "", 0), func(w http.ResponseWriter, _ *http.Request, _ error) {
+// AddManual routes <name>.localhost to the app the developer runs by hand, on socketPath, whose
+// permission list has the access section access. While the app does not answer, the host
+// answers 503 with a page that shows command.
+func (g *Gateway) AddManual(name, socketPath, command string, access map[string]manifest.Access) {
+	g.put(name, newProxy(socketPath, access, log.New(io.Discard, "", 0), func(w http.ResponseWriter, _ *http.Request, _ error) {
 		page(w, http.StatusServiceUnavailable, "manual", struct{ App, Command string }{name, command})
 	}))
 }
@@ -179,13 +198,58 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Problems []problem.Problem
 		}{name, a.problems})
 	default:
-		token, err := g.signer.Mint(g.personaFor(r), name, time.Now())
-		if err != nil {
-			http.Error(w, "cannot mint a viewer token", http.StatusInternalServerError)
-			return
-		}
-		a.proxy.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), tokenKey{}, token)))
+		g.forward(w, r, name, a)
 	}
+}
+
+// forward sends r to the app name through a. A request to a public page, or to the framework's
+// assets of an app with public pages, goes with an anonymous token; when it is not a GET or HEAD,
+// or opens a live connection, it must come from the page's own site, and goes marked so.
+// Any other request goes with the chosen persona's token, or none for the persona anonymous.
+func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, name string, a *gatewayApp) {
+	var (
+		f   forward
+		err error
+		now = time.Now()
+	)
+	if a.publicPath(r.RequestURI) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead || live(r) {
+			if !sameOrigin(r) {
+				http.Error(w, "cross-site request to a public page refused", http.StatusForbidden)
+				return
+			}
+			f.sameOrigin = true
+		}
+		f.token, err = g.signer.MintAnonymous(name, now)
+	} else if p := g.personaFor(r); p.Name != anonymousPersona {
+		f.token, err = g.signer.Mint(p, name, now)
+	}
+	if err != nil {
+		http.Error(w, "cannot mint a viewer token", http.StatusInternalServerError)
+		return
+	}
+	a.proxy.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), forwardKey{}, f)))
+}
+
+// publicPath reports whether the request target uri is a public page of a, or the framework's
+// assets when a has public pages.
+func (a *gatewayApp) publicPath(uri string) bool {
+	return a.routes.Public(uri) || a.public && a.routes.Match(uri) == manifest.TargetAssets
+}
+
+// live reports whether r opens a live connection.
+func live(r *http.Request) bool {
+	return r.Header.Get("Upgrade") != "" || strings.HasSuffix(r.URL.Path, "/__ws")
+}
+
+// sameOrigin reports whether r comes from the site the browser opened at r.Host: one
+// Sec-Fetch-Site of same-origin, or, without Sec-Fetch-Site, one Origin of http://<r.Host>.
+func sameOrigin(r *http.Request) bool {
+	if site := r.Header.Values("Sec-Fetch-Site"); len(site) > 0 {
+		return len(site) == 1 && site[0] == "same-origin"
+	}
+	origin := r.Header.Values("Origin")
+	return len(origin) == 1 && origin[0] == "http://"+r.Host
 }
 
 // route maps a Host header to an app name; "" is the dev UI. Only localhost
@@ -256,16 +320,18 @@ func page(w http.ResponseWriter, status int, name string, data any) {
 	_ = pages.ExecuteTemplate(w, name, data)
 }
 
-// newProxy returns the entry of the app on socketPath. When the app does not answer, unanswered
-// writes the answer; the proxy's other errors go to errLog.
-func newProxy(socketPath string, errLog *log.Logger, unanswered func(http.ResponseWriter, *http.Request, error)) *gatewayApp {
+// newProxy returns the entry of the app on socketPath, whose permission list has the access
+// section access. When the app does not answer, unanswered writes the answer; the proxy's other
+// errors go to errLog.
+func newProxy(socketPath string, access map[string]manifest.Access, errLog *log.Logger, unanswered func(http.ResponseWriter, *http.Request, error)) *gatewayApp {
 	t := &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			var d net.Dialer
 			return d.DialContext(ctx, "unix", socketPath)
 		},
 	}
-	return &gatewayApp{transport: t, proxy: &httputil.ReverseProxy{
+	public := slices.ContainsFunc(slices.Collect(maps.Values(access)), func(a manifest.Access) bool { return a.Public })
+	return &gatewayApp{transport: t, routes: manifest.NewRoutes(access), public: public, proxy: &httputil.ReverseProxy{
 		Transport:    t,
 		ErrorLog:     errLog,
 		ErrorHandler: unanswered,
@@ -273,8 +339,19 @@ func newProxy(socketPath string, errLog *log.Logger, unanswered func(http.Respon
 			pr.SetURL(&url.URL{Scheme: "http", Host: "app"})
 			pr.Out.Host = pr.In.Host
 			pr.SetXForwarded()
-			token, _ := pr.In.Context().Value(tokenKey{}).(string)
-			pr.Out.Header.Set(viewer.Header, token)
+			h := pr.Out.Header
+			for k := range h {
+				if lower := strings.ToLower(k); strings.HasPrefix(lower, "aicoded-") || strings.HasPrefix(lower, "aicoded_") {
+					delete(h, k)
+				}
+			}
+			f, _ := pr.In.Context().Value(forwardKey{}).(forward)
+			if f.token != "" {
+				h.Set(viewer.Header, f.token)
+			}
+			if f.sameOrigin {
+				h.Set(runnerproto.SameOriginHeader, runnerproto.SameOriginValue)
+			}
 			sc := tracectx.SpanContext{TraceID: tracectx.NewTraceID(), SpanID: tracectx.NewSpanID(), Sampled: true}
 			pr.Out.Header.Set("traceparent", sc.Traceparent())
 		},

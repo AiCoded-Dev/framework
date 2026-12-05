@@ -16,6 +16,7 @@ import (
 
 	"aicoded.dev/framework/cmd/aicoded/internal/check"
 	"aicoded.dev/framework/cmd/aicoded/internal/devapi"
+	"aicoded.dev/framework/cmd/aicoded/internal/devconfig"
 	"aicoded.dev/framework/cmd/aicoded/internal/generate"
 )
 
@@ -90,28 +91,67 @@ access:
 `, string(data))
 }
 
+// writeEvents writes, in a new folder, the app events: a public page with a form under a public
+// layout, and a page for organisers. It returns the app's folder.
+func writeEvents(t *testing.T, checkout string) string {
+	gomod := regexp.MustCompile(`(?m)^replace aicoded.dev/framework => .*$`).ReplaceAllLiteralString(
+		strings.Replace(readFile(t, filepath.Join("testdata", "site", "go.mod")), "module site", "module events", 1),
+		"replace aicoded.dev/framework => "+checkout)
+	dir := filepath.Join(t.TempDir(), "events")
+	for name, text := range map[string]string{
+		"go.mod":       gomod,
+		"go.sum":       readFile(t, filepath.Join("testdata", "site", "go.sum")),
+		"main.go":      "package main\n\nimport (\n\t\"aicoded.dev/framework/app\"\n\n\t\"events/pages\"\n)\n\nfunc main() {\n\tapp.Main(app.Options{Handler: pages.NewHandler()})\n}\n",
+		"aicoded.yaml": "app: events\naudience: {public: true, internal: [everyone]}\n",
+		"pages/index.html": `<!doctype html><html lang="en"><head><meta charset="utf-8"><ssr:access role="public"/><title>Events</title></head>` +
+			`<body><ssr:content default="events"/></body></html>`,
+		"pages/events/index.html": `<ssr:access role="public"/><ssr:var name="viewer" type="string"/><h1>Events</h1><p id="viewer">{{ viewer }}</p>` +
+			`<ssr:form name="join"><ssr:input name="name" type="text" required/><button type="submit">Join</button></ssr:form>`,
+		"pages/events/dataprovider.go": `package events
+
+import (
+	"context"
+
+	"aicoded.dev/framework/auth"
+	"aicoded.dev/framework/web"
+)
+
+// DP shows who views the page and takes sign-ups.
+type DP struct{}
+
+// NewDP returns the page's data provider.
+func NewDP() *DP { return &DP{} }
+
+// Data shows the viewer's name.
+func (p *DP) Data(ctx context.Context, _ *web.Request, _ web.ResponseWriter, data *RouteData) error {
+	data.Viewer = auth.Viewer(ctx).Name
+	return nil
+}
+
+// InitJoin leaves the form empty.
+func (p *DP) InitJoin(context.Context, *web.Request, web.ResponseWriter, *FormJoinValues) error {
+	return nil
+}
+
+// ProcessJoin takes a sign-up.
+func (p *DP) ProcessJoin(context.Context, *web.Request, web.ResponseWriter, *FormJoinValues) error {
+	return web.Redirect("/events")
+}
+`,
+		"pages/admin/index.html": `<ssr:access role="organisers"/><h1>Admin</h1>`,
+	} {
+		require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o750))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600))
+	}
+	return dir
+}
+
 // An app with a public page and a page for organisers generates, builds and passes aicoded check.
 func TestPublicPageGenerates(t *testing.T) {
 	requireGo(t)
 	checkout, err := filepath.Abs(filepath.Join("..", "..", "..", ".."))
 	require.NoError(t, err)
-	gomod := regexp.MustCompile(`(?m)^replace aicoded.dev/framework => .*$`).ReplaceAllLiteralString(
-		strings.Replace(readFile(t, filepath.Join("testdata", "site", "go.mod")), "module site", "module events", 1),
-		"replace aicoded.dev/framework => "+checkout)
-	root := t.TempDir()
-	dir := filepath.Join(root, "events")
-	for name, text := range map[string]string{
-		"go.mod":                  gomod,
-		"go.sum":                  readFile(t, filepath.Join("testdata", "site", "go.sum")),
-		"main.go":                 "package main\n\nimport (\n\t\"aicoded.dev/framework/app\"\n\n\t\"events/pages\"\n)\n\nfunc main() {\n\tapp.Main(app.Options{Handler: pages.NewHandler()})\n}\n",
-		"aicoded.yaml":            "app: events\naudience: {public: true, internal: [everyone]}\n",
-		"pages/index.html":        `<!doctype html><html lang="en"><head><meta charset="utf-8"><ssr:access role="public"/><title>Events</title></head><body><ssr:content default="events"/></body></html>`,
-		"pages/events/index.html": `<ssr:access role="public"/><h1>Events</h1>`,
-		"pages/admin/index.html":  `<ssr:access role="organisers"/><h1>Admin</h1>`,
-	} {
-		require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o750))
-		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600))
-	}
+	dir := writeEvents(t, checkout)
 
 	_, err = generate.Run(dir, generate.Options{})
 	require.NoError(t, err)
@@ -126,11 +166,45 @@ access:
   "/events":
     public: true
 `, readFile(t, filepath.Join(dir, "aicoded.yaml")))
-	r, err := check.Run(t.Context(), root, check.Options{Frozen: true, FrameworkDir: checkout})
+	r, err := check.Run(t.Context(), filepath.Dir(dir), check.Options{Frozen: true, FrameworkDir: checkout})
 	require.NoError(t, err)
 	var out strings.Builder
 	require.NoError(t, r.WriteText(&out))
 	assert.True(t, r.OK(), out.String())
+}
+
+// Under aicoded dev, a public page sees no viewer whichever persona is chosen, takes a post from
+// its own site only, and the persona anonymous opens no other page.
+func TestDevPublicPages(t *testing.T) {
+	requireGo(t)
+	dir := writeEvents(t, "")
+	_, err := generate.Run(dir, generate.Options{})
+	require.NoError(t, err)
+	s, err := launch(dir, devconfig.Workspace{Personas: []devconfig.Persona{{Name: "organiser", Roles: []string{"organisers"}}}})
+	require.NoError(t, err)
+	t.Cleanup(s.stop)
+
+	resp, page := s.get(t, "organiser", "/events")
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Contains(t, page, `<p id="viewer"></p>`)
+	resp, _ = s.get(t, "organiser", "/admin")
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	resp, _ = s.get(t, "anonymous", "/admin")
+	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+
+	join := url.Values{"_aicoded_form": {field(t, page, "_aicoded_form")}, "name": {"Ann"}}
+	resp, _ = s.post(t, "anonymous", "/events", join)
+	assert.Equal(t, http.StatusSeeOther, resp.StatusCode)
+	for _, origin := range []string{"http://other.localhost:1", ""} {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, s.url("/events"), strings.NewReader(join.Encode()))
+		require.NoError(t, err)
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		resp, _ = s.do(t, "organiser", req)
+		assert.Equal(t, http.StatusForbidden, resp.StatusCode, "origin %q", origin)
+	}
 }
 
 func readFile(t *testing.T, path string) string {

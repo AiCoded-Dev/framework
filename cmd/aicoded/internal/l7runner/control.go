@@ -112,9 +112,16 @@ func (c *control) token(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, tokenResponse{token})
 }
 
-// mint returns a viewer token of req's kind for its subject with its roles, or why it cannot.
-// Its errors never quote a value of req.
+// mint returns a viewer token of req's kind for its subject with its roles, or, of kind
+// anonymous, for a visitor to a public page, who has neither; or why it cannot. Its errors never
+// quote a value of req.
 func (c *control) mint(req tokenRequest) (string, error) {
+	if req.Kind == "anonymous" {
+		if req.Subject != "" || len(req.Roles) > 0 {
+			return "", errors.New("an anonymous token has no subject and no roles")
+		}
+		return c.signer.MintAnonymous(c.app, time.Now())
+	}
 	switch {
 	case req.Subject == "" || len(req.Subject) > maxSubject:
 		return "", errors.New("the subject must be 1 to 64 bytes long")
@@ -135,7 +142,7 @@ func (c *control) mint(req tokenRequest) (string, error) {
 	case "audience":
 		return c.signer.Mint(p, c.other, now)
 	}
-	return "", errors.New("the kind must be valid, expired or audience")
+	return "", errors.New("the kind must be valid, expired, audience or anonymous")
 }
 
 type spansResponse struct {

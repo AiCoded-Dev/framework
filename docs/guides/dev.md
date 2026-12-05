@@ -88,6 +88,12 @@ Without `personas` in `dev.yaml`, there are two: `all-roles`, with every role th
 and `services` sections of the workspace's apps name, and `no-roles`. The first persona of the
 list is the one a new browser gets.
 
+After them comes `anonymous`, always: it opens the app with no viewer, as someone who has not
+signed in, so every page that is not public answers 401. A public page (`role="public"`) gets no
+viewer whichever persona you chose, as on the platform; a form post or a live connection to it
+must come from the app's own address, `http://<app>.localhost:8080`, or `aicoded dev` answers 403.
+No persona in `dev.yaml` may be named `anonymous` (E-DEV-021).
+
 ## Building blocks
 
 - An app that declares `sqldb` needs `mysql:` in its workspace: the admin DSN of a MySQL 8 server

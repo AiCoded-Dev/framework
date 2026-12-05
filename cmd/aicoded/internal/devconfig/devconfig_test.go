@@ -154,10 +154,11 @@ func TestLoadRefusesPersonaNames(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "dev.yaml")
 	long := strings.Repeat("a", 513)
 	for name, persona := range map[string]string{
-		"empty":   `{name: "", roles: [staff]}`,
-		"null":    `{name: , roles: [staff]}`,
-		"missing": `{roles: [staff]}`,
-		"long":    `{name: ` + long + `}`,
+		"empty":     `{name: "", roles: [staff]}`,
+		"null":      `{name: , roles: [staff]}`,
+		"missing":   `{roles: [staff]}`,
+		"long":      `{name: ` + long + `}`,
+		"anonymous": `{name: anonymous, roles: [staff]}`,
 	} {
 		yml := "workspaces:\n  /src/apps:\n    port: 9000\n  /src/other:\n    personas:\n      - {name: alice}\n      - " + persona + "\n"
 		require.NoError(t, os.WriteFile(path, []byte(yml), 0o600))

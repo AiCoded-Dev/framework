@@ -33,6 +33,12 @@ func (s *Signer) Mint(p devconfig.Persona, app string, now time.Time) (string, e
 		Audience: app, IssuedAt: now.Unix(), Expires: now.Add(viewer.MaxLifetime).Unix()})
 }
 
+// MintAnonymous returns a viewer token for a visitor to a public page of app, which names
+// nobody.
+func (s *Signer) MintAnonymous(app string, now time.Time) (string, error) {
+	return viewer.Sign(s.priv, viewer.Claims{Anonymous: true, Audience: app, IssuedAt: now.Unix(), Expires: now.Add(viewer.MaxLifetime).Unix()})
+}
+
 // MintCall returns the token of a call from the app caller to the app callee: on behalf of the
 // viewer v, or of the calling app itself when v is nil.
 func (s *Signer) MintCall(v *viewer.Claims, caller, callee string, now time.Time) (string, error) {

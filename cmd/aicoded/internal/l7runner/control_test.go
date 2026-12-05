@@ -66,6 +66,22 @@ func TestMintForAnAppNamedLikeTheOtherOne(t *testing.T) {
 	require.ErrorIs(t, err, viewer.ErrAudience, "an audience token is never for the app itself")
 }
 
+func TestL7AnonymousKind(t *testing.T) {
+	c, keys := testControl(t, rooms)
+	token, err := c.mint(tokenRequest{Kind: "anonymous"})
+	require.NoError(t, err)
+	claims, err := viewer.Verify(keys, token, "rooms", time.Now())
+	require.NoError(t, err)
+	assert.True(t, claims.Anonymous)
+	assert.Empty(t, claims.Subject)
+	assert.Empty(t, claims.Roles)
+
+	for _, req := range []tokenRequest{{Kind: "anonymous", Subject: "l7-a"}, {Kind: "anonymous", Roles: []string{"staff"}}} {
+		_, err := c.mint(req)
+		assert.EqualError(t, err, "an anonymous token has no subject and no roles", "%+v", req)
+	}
+}
+
 func TestTokenRefusals(t *testing.T) {
 	c, _ := testControl(t, rooms)
 	h := newControlServer(c).Handler

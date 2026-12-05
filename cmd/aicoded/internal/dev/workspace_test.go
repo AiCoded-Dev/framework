@@ -553,7 +553,7 @@ func TestCloseEndsRequests(t *testing.T) {
 	w.gateway.Add("shop", serveAt(t, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		close(held)
 		<-r.Context().Done()
-	})), s.store)
+	})), nil, s.store)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)

@@ -67,7 +67,8 @@ type envError struct{ line int }
 func (e envError) Error() string { return fmt.Sprintf("line %d: env is not dev or preview", e.line) }
 
 // Persona is a test viewer the dev gateway can sign in as. Its name is the viewer's Subject, so it
-// is 1 to viewer.MaxSubject bytes.
+// is 1 to viewer.MaxSubject bytes, and is not anonymous, which names the gateway's own persona
+// with no viewer.
 type Persona struct {
 	Name   string   `yaml:"name"`
 	Groups []string `yaml:"groups"`
@@ -173,14 +174,15 @@ func read(path string) (config, error) {
 		return config{}, invalid(path, err)
 	}
 	if line := badPersona(&doc); line > 0 {
-		return config{}, errs.At(fmt.Sprintf("%s:%d", path, line), "E-DEV-021", "a persona's name in dev.yaml must be 1 to 512 bytes",
-			"give the persona a name of 1 to 512 bytes")
+		return config{}, errs.At(fmt.Sprintf("%s:%d", path, line), "E-DEV-021", "a persona's name in dev.yaml must be 1 to 512 bytes and not anonymous",
+			"give the persona a name of 1 to 512 bytes other than anonymous")
 	}
 	return c, nil
 }
 
-// badPersona returns the line of the first persona in doc, in any workspace, whose name is empty
-// or longer than viewer.MaxSubject bytes, or 0 when there is none. It reads aliases and merge keys
+// badPersona returns the line of the first persona in doc, in any workspace, whose name is empty,
+// longer than viewer.MaxSubject bytes or anonymous, the name of aicoded dev's persona with no
+// viewer, or 0 when there is none. It reads aliases and merge keys
 // as the decoder does.
 func badPersona(doc *yaml.Node) int {
 	for _, ws := range values(value(root(doc), "workspaces")) {
@@ -194,7 +196,7 @@ func badPersona(doc *yaml.Node) int {
 			switch {
 			case name == nil:
 				return p.Line
-			case name.Value == "" || len(name.Value) > viewer.MaxSubject:
+			case name.Value == "" || len(name.Value) > viewer.MaxSubject || name.Value == "anonymous":
 				return name.Line
 			}
 		}

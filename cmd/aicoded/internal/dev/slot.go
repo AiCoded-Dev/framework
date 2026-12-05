@@ -130,7 +130,7 @@ func (w *Workspace) runCycle(ctx context.Context, s *slot, renew bool) {
 		if callsOnly(m) {
 			w.gateway.Remove(s.name)
 		} else {
-			w.gateway.Add(s.name, inst.AppSocket(), s.store)
+			w.gateway.Add(s.name, inst.AppSocket(), m.Access, s.store)
 		}
 	}, devapi.Running, nil)
 	if s.announced {
@@ -279,7 +279,7 @@ func (w *Workspace) runByHand(ctx context.Context, s *slot, m manifest.Manifest,
 		if callsOnly(m) {
 			w.gateway.Remove(s.name)
 		} else {
-			w.gateway.AddManual(s.name, inst.AppSocket(), command)
+			w.gateway.AddManual(s.name, inst.AppSocket(), command, m.Access)
 		}
 	}, devapi.Manual, nil)
 	if !s.announced {

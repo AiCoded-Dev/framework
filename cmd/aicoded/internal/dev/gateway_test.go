@@ -21,6 +21,7 @@ import (
 	"aicoded.dev/framework/cmd/aicoded/internal/problem"
 	"aicoded.dev/framework/internal/errs"
 	"aicoded.dev/framework/internal/tracectx"
+	"aicoded.dev/framework/manifest"
 	"aicoded.dev/framework/runnerproto"
 	"aicoded.dev/framework/runnerproto/socket"
 	"aicoded.dev/framework/runnerproto/viewer"
@@ -57,7 +58,7 @@ func newTestGateway(t *testing.T, port int) *Gateway {
 	signer, err := NewSigner()
 	require.NoError(t, err)
 	g := NewGateway(port, []devconfig.Persona{{Name: "viewer"}, {Name: "alice", Roles: []string{"hotel-ops"}}}, signer, ui)
-	g.Add("rooms", stubApp(t, signer.Public(), "rooms"), newStore("rooms", io.Discard))
+	g.Add("rooms", stubApp(t, signer.Public(), "rooms"), nil, newStore("rooms", io.Discard))
 	return g
 }
 
@@ -171,7 +172,7 @@ func TestGatewayNoPersonas(t *testing.T) {
 	signer, err := NewSigner()
 	require.NoError(t, err)
 	g := NewGateway(8080, nil, signer, nil)
-	g.Add("rooms", stubApp(t, signer.Public(), "rooms"), newStore("rooms", io.Discard))
+	g.Add("rooms", stubApp(t, signer.Public(), "rooms"), nil, newStore("rooms", io.Discard))
 	assert.Equal(t, "no-roles rooms.localhost:8080 true", serve(g, http.MethodGet, "rooms.localhost:8080", "/", nil, "").Body.String())
 	assert.Contains(t, serve(g, http.MethodGet, "rooms.localhost:8080", personaPath, nil, "").Body.String(), `value="no-roles"`)
 }
@@ -181,9 +182,9 @@ func TestGatewayAddClosesOld(t *testing.T) {
 	require.NoError(t, err)
 	g := NewGateway(8080, nil, signer, nil)
 	path, closed := closedConns(t, stubHandler(signer.Public(), "rooms"))
-	g.Add("rooms", path, newStore("rooms", io.Discard))
+	g.Add("rooms", path, nil, newStore("rooms", io.Discard))
 	require.Equal(t, http.StatusOK, serve(g, http.MethodGet, "rooms.localhost:8080", "/", nil, "").Code)
-	g.Add("rooms", stubApp(t, signer.Public(), "rooms"), newStore("rooms", io.Discard))
+	g.Add("rooms", stubApp(t, signer.Public(), "rooms"), nil, newStore("rooms", io.Discard))
 	requireClosed(t, closed, "the replaced proxy kept its idle connection")
 	assert.Equal(t, http.StatusOK, serve(g, http.MethodGet, "rooms.localhost:8080", "/", nil, "").Code)
 }
@@ -211,7 +212,7 @@ func TestGatewayAppDidNotAnswer(t *testing.T) {
 	g := NewGateway(8080, nil, signer, nil)
 	var out bytes.Buffer
 	st := newStore("rooms", &out)
-	g.Add("rooms", filepath.Join(t.TempDir(), runnerproto.AppSocket), st)
+	g.Add("rooms", filepath.Join(t.TempDir(), runnerproto.AppSocket), nil, st)
 
 	w := serve(g, http.MethodGet, "rooms.localhost:8080", "/", nil, "")
 	assert.Equal(t, http.StatusBadGateway, w.Code)
@@ -235,7 +236,7 @@ func TestGatewayAnswerCutOff(t *testing.T) {
 	g.Add("rooms", serveAt(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Length", "100")
 		_, _ = io.WriteString(w, "short")
-	})), st)
+	})), nil, st)
 
 	serve(g, http.MethodGet, "rooms.localhost:8080", "/", nil, "")
 	entries := st.logs.All()
@@ -248,19 +249,106 @@ func TestGatewayAnswerCutOff(t *testing.T) {
 }
 
 func TestGatewayPersonas(t *testing.T) {
-	assert.Equal(t, []devconfig.Persona{{Name: "viewer"}, {Name: "alice", Roles: []string{"hotel-ops"}}}, newTestGateway(t, 8080).Personas())
-	assert.Equal(t, []devconfig.Persona{{Name: "no-roles"}}, NewGateway(8080, nil, nil, nil).Personas())
+	assert.Equal(t, []devconfig.Persona{{Name: "viewer"}, {Name: "alice", Roles: []string{"hotel-ops"}}, {Name: "anonymous"}},
+		newTestGateway(t, 8080).Personas())
+	assert.Equal(t, []devconfig.Persona{{Name: "no-roles"}, {Name: "anonymous"}}, NewGateway(8080, nil, nil, nil).Personas())
 }
 
 func TestGatewayManual(t *testing.T) {
 	g := newTestGateway(t, 8080)
-	g.AddManual("rooms", filepath.Join(t.TempDir(), runnerproto.AppSocket), "cd '/src/<rooms>' && go run .")
+	g.AddManual("rooms", filepath.Join(t.TempDir(), runnerproto.AppSocket), "cd '/src/<rooms>' && go run .", nil)
 	w := serve(g, http.MethodGet, "rooms.localhost:8080", "/", nil, "")
 	assert.Equal(t, http.StatusServiceUnavailable, w.Code)
 	assert.Equal(t, pageCSP, w.Header().Get("Content-Security-Policy"))
 	assert.Contains(t, w.Body.String(), "rooms runs by hand and is not running now. Start it with:")
 	assert.Contains(t, w.Body.String(), "<pre>cd &#39;/src/&lt;rooms&gt;&#39; &amp;&amp; go run .</pre>")
 
-	g.AddManual("rooms", stubApp(t, g.signer.Public(), "rooms"), "go run .")
+	g.AddManual("rooms", stubApp(t, g.signer.Public(), "rooms"), "go run .", nil)
 	assert.Equal(t, "viewer rooms.localhost:8080 true", serve(g, http.MethodGet, "rooms.localhost:8080", "/", nil, "").Body.String())
+}
+
+// newPublicGateway serves events, with the public page /signup and the page /admin, through an
+// app that answers with the viewer token's subject, whether it is anonymous and the same-origin
+// mark, or 401 without a valid token.
+func newPublicGateway(t *testing.T) *Gateway {
+	signer, err := NewSigner()
+	require.NoError(t, err)
+	g := NewGateway(8080, []devconfig.Persona{{Name: "alice", Roles: []string{"organisers"}}}, signer, ui)
+	g.Add("events", serveAt(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := viewer.Verify([]ed25519.PublicKey{signer.Public()}, r.Header.Get(viewer.Header), "events", time.Now())
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusUnauthorized)
+			return
+		}
+		fmt.Fprintf(w, "subject=%s anonymous=%t mark=%s", c.Subject, c.Anonymous, r.Header.Get(runnerproto.SameOriginHeader))
+	})), map[string]manifest.Access{"/signup": {Public: true}, "/admin": {Require: []string{"organisers"}}}, newStore("events", io.Discard))
+	return g
+}
+
+func as(persona string, kv ...string) http.Header {
+	h := http.Header{"Cookie": {personaCookie + "=" + persona}}
+	for i := 0; i < len(kv); i += 2 {
+		h.Add(kv[i], kv[i+1])
+	}
+	return h
+}
+
+func TestDevPublicAnonymous(t *testing.T) {
+	g := newPublicGateway(t)
+	forged := []string{viewer.Header, "forged", runnerproto.SameOriginHeader, runnerproto.SameOriginValue}
+	for _, path := range []string{"/signup", "/signup/", "/signup?x=1", "/_aicoded/assets/pages/index.css"} {
+		w := serve(g, http.MethodGet, "events.localhost:8080", path, as("alice", forged...), "")
+		assert.Equal(t, "subject= anonymous=true mark=", w.Body.String(), path)
+	}
+	w := serve(g, http.MethodGet, "events.localhost:8080", "/admin", as("alice", forged...), "")
+	assert.Equal(t, "subject=alice anonymous=false mark=", w.Body.String(), "a client's mark never reaches the app")
+	w = serve(g, http.MethodPost, "events.localhost:8080", "/admin", as("alice", "Sec-Fetch-Site", "cross-site"), "")
+	assert.Equal(t, "subject=alice anonymous=false mark=", w.Body.String(), "pages that are not public are the app's to check")
+}
+
+func TestDevCrossSitePost(t *testing.T) {
+	g := newPublicGateway(t)
+	for name, h := range map[string]http.Header{
+		"cross-site":                    as("alice", "Sec-Fetch-Site", "cross-site"),
+		"same-site":                     as("alice", "Sec-Fetch-Site", "same-site"),
+		"typed in":                      as("alice", "Sec-Fetch-Site", "none"),
+		"cross-site with our origin":    as("alice", "Sec-Fetch-Site", "cross-site", "Origin", "http://events.localhost:8080"),
+		"another origin":                as("alice", "Origin", "http://other.localhost:8080"),
+		"another scheme":                as("alice", "Origin", "https://events.localhost:8080"),
+		"origin null":                   as("alice", "Origin", "null"),
+		"neither header":                as("alice"),
+		"two Sec-Fetch-Site values":     as("alice", "Sec-Fetch-Site", "same-origin", "Sec-Fetch-Site", "cross-site"),
+		"cross-site live connection":    as("alice", "Upgrade", "websocket", "Origin", "http://other.localhost:8080"),
+		"live connection with no proof": as("alice", "Upgrade", "websocket"),
+	} {
+		method, path := http.MethodPost, "/signup"
+		if h.Get("Upgrade") != "" {
+			method, path = http.MethodGet, "/signup/__ws"
+		}
+		w := serve(g, method, "events.localhost:8080", path, h, "")
+		assert.Equal(t, http.StatusForbidden, w.Code, name)
+	}
+	for name, h := range map[string]http.Header{
+		"same-origin":                as("alice", "Sec-Fetch-Site", "same-origin"),
+		"our origin":                 as("alice", "Origin", "http://events.localhost:8080"),
+		"same-origin live":           as("alice", "Upgrade", "websocket", "Sec-Fetch-Site", "same-origin"),
+		"live with our origin":       as("alice", "Upgrade", "websocket", "Origin", "http://events.localhost:8080"),
+		"same-origin, forged mark 0": as("alice", "Sec-Fetch-Site", "same-origin", runnerproto.SameOriginHeader, "0"),
+	} {
+		method, path := http.MethodPost, "/signup"
+		if h.Get("Upgrade") != "" {
+			method, path = http.MethodGet, "/signup/__ws"
+		}
+		w := serve(g, method, "events.localhost:8080", path, h, "")
+		assert.Equal(t, "subject= anonymous=true mark=1", w.Body.String(), name)
+	}
+}
+
+func TestDevAnonymousPersonaAdmin(t *testing.T) {
+	g := newPublicGateway(t)
+	assert.Contains(t, serve(g, http.MethodGet, "events.localhost:8080", personaPath, nil, "").Body.String(), `value="anonymous"`)
+	w := serve(g, http.MethodGet, "events.localhost:8080", "/admin", as("anonymous", viewer.Header, "forged"), "")
+	assert.Equal(t, http.StatusUnauthorized, w.Code, "no token reaches the app")
+	w = serve(g, http.MethodGet, "events.localhost:8080", "/signup", as("anonymous"), "")
+	assert.Equal(t, "subject= anonymous=true mark=", w.Body.String())
 }
