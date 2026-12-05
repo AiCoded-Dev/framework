@@ -20,7 +20,7 @@ func NewDP(d *deps.Deps) *DP { return &DP{d: d} }
 
 func (p *DP) note(ctx context.Context, r *web.Request) (deps.Note, bool) {
 	n, ok := p.d.Get(r.URLParamInt("id"))
-	return n, ok && n.Owner == auth.Viewer(ctx).Subject
+	return n, ok && auth.Viewer(ctx).Authenticated() && n.Owner == auth.Viewer(ctx).Subject
 }
 
 // Guard hides notes the viewer does not own.

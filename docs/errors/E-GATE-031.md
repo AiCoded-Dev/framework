@@ -13,7 +13,7 @@ func (p *DP) Guard(ctx context.Context, r *web.Request) error { // right
 	if err != nil {
 		return err
 	}
-	if trip.Owner != viewer.Subject && !viewer.HasRole("travel-desk") {
+	if !viewer.Authenticated() || (trip.Owner != viewer.Subject && !viewer.HasRole("travel-desk")) {
 		return web.Forbidden()
 	}
 	return nil

@@ -8,7 +8,7 @@ func (p *DP) Data(ctx context.Context, r *web.Request, _ web.ResponseWriter, dat
 	if err != nil {
 		return err
 	}
-	if trip.Owner != auth.Viewer(ctx).Subject {
+	if viewer := auth.Viewer(ctx); !viewer.Authenticated() || trip.Owner != viewer.Subject {
 		return web.Forbidden() // wrong: on a post, the form withdrew the trip before this runs
 	}
 	data.Trip = trip
@@ -20,7 +20,7 @@ func (p *DP) Guard(ctx context.Context, r *web.Request) error { // right: runs b
 	if err != nil {
 		return err
 	}
-	if trip.Owner != auth.Viewer(ctx).Subject {
+	if viewer := auth.Viewer(ctx); !viewer.Authenticated() || trip.Owner != viewer.Subject {
 		return web.Forbidden()
 	}
 	return nil

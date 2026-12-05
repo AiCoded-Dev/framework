@@ -33,11 +33,12 @@ import (
 type Config struct {
 	// Generated lists the files aicoded generate owns in the app, relative to its folder and
 	// slash-separated. Every other file is checked as hand-written, whatever its name or header.
-	// E-LINT-001, E-LINT-006, E-LINT-007, E-LINT-009 and E-LINT-012 read generated files too, and
-	// a generated file may also import the packages only generated files may import; E-LINT-004
-	// and E-LINT-005 read hand-written files only. A problem in a generated file is reported where
-	// its //line comment points, such as the line of the template that the code was written from,
-	// when that comment names a file in the app folder, and at the generated file otherwise.
+	// E-LINT-001, E-LINT-006, E-LINT-007, E-LINT-009, E-LINT-012 and E-LINT-014 read generated
+	// files too, and a generated file may also import the packages only generated files may
+	// import; E-LINT-004 and E-LINT-005 read hand-written files only. A problem in a generated
+	// file is reported where its //line comment points, such as the line of the template that
+	// the code was written from, when that comment names a file in the app folder, and at the
+	// generated file otherwise.
 	Generated []string
 	// Modules lists the module paths of the modules: section of the app's permission list.
 	Modules []string
@@ -253,6 +254,7 @@ func (a *app) analyzers() []*analysis.Analyzer {
 		a.analyzer("names", a.names),
 		a.analyzer("sql", a.constantSQL),
 		a.analyzer("cookies", a.cookies),
+		a.analyzer("owner", a.ownerChecks),
 	}
 }
 

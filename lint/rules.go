@@ -107,6 +107,13 @@ var rules = []Rule{
 		Fix:   "write it in .aicoded/migration.sql; the platform applies it when the release rolls out",
 		Also:  []string{journalFix},
 	},
+	{
+		Code:  "E-LINT-014",
+		Title: "owner check without Authenticated()",
+		Dont:  "Compare the viewer's Subject with a record's owner, with == or !=, in a switch or with strings.EqualFold or strings.Compare, where the code has not checked Authenticated() first: on a public page the viewer is not signed in and has an empty Subject, which matches every record that has no owner.",
+		Do:    "Check viewer.Authenticated() first: in the same && chain, as in viewer.Authenticated() && viewer.Subject == owner, or with an if that returns when it is false.",
+		Fix:   "check viewer.Authenticated() first: write viewer.Authenticated() && viewer.Subject == owner, or return before the comparison when !viewer.Authenticated()",
+	},
 }
 
 // outboundFix is the fix of E-LINT-009 for an HTTP client of the app's own.

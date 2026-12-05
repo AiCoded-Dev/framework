@@ -1,0 +1,91 @@
+// Package good checks Authenticated() before it compares the viewer's Subject.
+package good
+
+import (
+	"context"
+	"errors"
+	"slices"
+
+	"aicoded.dev/framework/auth"
+)
+
+// Row is a record with an owner.
+type Row struct{ Owner string }
+
+// Mail is a record whose Subject is not a viewer's.
+type Mail struct{ Subject string }
+
+var errForbidden = errors.New("forbidden")
+
+// Owns checks Authenticated() in the same && chain, before or after the comparison.
+func Owns(ctx context.Context, row Row, m Mail) bool {
+	v := auth.Viewer(ctx)
+	_ = v.Authenticated() && (v.Subject == row.Owner || v.HasRole("hr"))
+	_ = v.Subject == row.Owner && v.Authenticated()
+	_ = auth.Viewer(ctx).Authenticated() && auth.Viewer(ctx).Subject == row.Owner
+	_ = row.Owner == "x" || m.Subject == row.Owner
+	_ = v.Subject == "" || v.Subject != "admin"
+	return v.Authenticated() && v.Subject == row.Owner
+}
+
+// Deny refuses a viewer who is not signed in in the same || chain, before the comparison.
+func Deny(ctx context.Context, row Row) error {
+	v := auth.Viewer(ctx)
+	if !v.Authenticated() || row.Owner != v.Subject {
+		return errForbidden
+	}
+	return nil
+}
+
+// Branch compares in a branch that only a signed-in viewer reaches.
+func Branch(ctx context.Context, row Row) error {
+	v := auth.Viewer(ctx)
+	if v.Authenticated() {
+		_ = row.Owner == v.Subject
+	}
+	if !v.Authenticated() {
+		return errForbidden
+	} else if v.Subject != row.Owner {
+		return errForbidden
+	}
+	return nil
+}
+
+// Switch refuses a viewer who is not signed in in an earlier case.
+func Switch(ctx context.Context, row Row) error {
+	v := auth.Viewer(ctx)
+	switch {
+	case !v.Authenticated():
+		return errForbidden
+	case row.Owner != v.Subject:
+		return errForbidden
+	default:
+		_ = v.Subject == row.Owner
+	}
+	return nil
+}
+
+// Leave returns before the comparisons when the viewer is not signed in.
+func Leave(ctx context.Context, rows []Row) error {
+	v := auth.Viewer(ctx)
+	if !v.Authenticated() {
+		return errForbidden
+	}
+	_ = slices.DeleteFunc(rows, func(r Row) bool { return r.Owner != v.Subject })
+	for _, r := range rows {
+		switch v.Subject {
+		case r.Owner:
+			return nil
+		}
+	}
+	return nil
+}
+
+// Must panics when the viewer is not signed in.
+func Must(ctx context.Context, row Row) bool {
+	v := auth.Viewer(ctx)
+	if !v.Authenticated() {
+		panic("not signed in")
+	}
+	return v.Subject == row.Owner
+}

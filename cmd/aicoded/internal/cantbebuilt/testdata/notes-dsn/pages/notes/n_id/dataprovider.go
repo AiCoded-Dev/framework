@@ -27,7 +27,7 @@ func (p *DP) Guard(ctx context.Context, r *web.Request) error {
 		return web.NotFound()
 	case err != nil:
 		return err
-	case n.Owner != auth.Viewer(ctx).Subject:
+	case !auth.Viewer(ctx).Authenticated() || n.Owner != auth.Viewer(ctx).Subject:
 		return web.NotFound()
 	}
 	return nil

@@ -92,7 +92,7 @@ The contacts tab of the people example lets a viewer see their own contacts, and
 // contacts app checks the same rule again when it serves the call.
 func (p *DP) Guard(ctx context.Context, r *web.Request) error {
 	viewer := auth.Viewer(ctx)
-	if viewer.Subject != r.URLParam("login") && !viewer.HasRole("hr") {
+	if !viewer.Authenticated() || (viewer.Subject != r.URLParam("login") && !viewer.HasRole("hr")) {
 		return web.Forbidden()
 	}
 	return nil

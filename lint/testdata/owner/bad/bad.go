@@ -1,0 +1,75 @@
+// Package bad compares the viewer's Subject before it checks Authenticated().
+package bad
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"aicoded.dev/framework/auth"
+)
+
+// Row is a record with an owner.
+type Row struct{ Owner string }
+
+type session struct{ auth.Identity }
+
+var errForbidden = errors.New("forbidden")
+
+// Owns compares the viewer's Subject without checking Authenticated().
+func Owns(ctx context.Context, row Row) bool {
+	v := auth.Viewer(ctx)
+	p := &v
+	s := session{v}
+	_ = auth.Viewer(ctx).Subject == row.Owner
+	_ = p.Subject == row.Owner
+	_ = s.Subject == row.Owner
+	_ = strings.EqualFold(v.Subject, row.Owner)
+	_ = v.Authenticated() || v.Subject == row.Owner
+	_ = !v.Authenticated() && v.Subject == row.Owner
+	_ = p.Authenticated() && v.Subject == row.Owner
+	return v.Subject == row.Owner
+}
+
+// Check checks too late, in a block that does not enclose the comparison, or without leaving.
+func Check(ctx context.Context, row Row, ok bool) error {
+	v := auth.Viewer(ctx)
+	if row.Owner != v.Subject {
+		return errForbidden
+	}
+	if ok {
+		if !v.Authenticated() {
+			return errForbidden
+		}
+	}
+	if !v.Authenticated() {
+		ok = false
+	}
+	switch v.Subject {
+	case row.Owner:
+		return nil
+	}
+	switch {
+	case row.Owner != v.Subject:
+		return errForbidden
+	case !v.Authenticated():
+		return errForbidden
+	}
+	if !v.Authenticated() {
+		return errForbidden
+	}
+	return nil
+}
+
+// Order compares with strings.Compare, and in cases that a viewer who is not signed in reaches.
+func Order(ctx context.Context, row Row, n int) int {
+	v := auth.Viewer(ctx)
+	switch {
+	case !v.Authenticated():
+		_ = v.Subject == row.Owner
+		fallthrough
+	case n > 0:
+		_ = v.Subject == row.Owner
+	}
+	return strings.Compare(row.Owner, v.Subject)
+}

@@ -1009,3 +1009,12 @@ func TestCookies(t *testing.T) {
 		"bad/bad.go:67: E-LINT-012: http.Header.Set" + value,
 	}, run(t, "cookies"), "good sets __Host- cookies with Path=/, Secure and no Domain, deletes one with MaxAge -1, reads __Host- cookies and one by a name lint cannot read, and sets other headers, also with a key lint cannot read")
 }
+
+func TestOwnerCheck(t *testing.T) {
+	const owner = ": E-LINT-014: the viewer's Subject is compared before Authenticated() is checked"
+	var want []string
+	for _, line := range []int{24, 25, 26, 27, 28, 29, 30, 31, 37, 48, 53, 69, 72, 74} {
+		want = append(want, "bad/bad.go:"+strconv.Itoa(line)+owner)
+	}
+	assert.Equal(t, want, only("E-LINT-014", run(t, "owner")), "good checks Authenticated() in the same && chain, in an earlier || or case, in an enclosing if, or returns or panics before")
+}

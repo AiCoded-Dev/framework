@@ -12,8 +12,9 @@ nothing in the code turns a finding off.
   may also import and call what only generated code uses, such as `web/render` and `web.New`;
   every other file is hand-written, whatever its name or its first line.
 - Templates are app code too. Their expressions become Go code in the generated files, which
-  E-LINT-006, E-LINT-007, E-LINT-008, E-LINT-009 and E-LINT-012 check as they check hand-written
-  files, and a problem there points to the template's line, such as `pages/index.html:12`.
+  E-LINT-006, E-LINT-007, E-LINT-008, E-LINT-009, E-LINT-012 and E-LINT-014 check as they check
+  hand-written files, and a problem there points to the template's line, such as
+  `pages/index.html:12`.
 - No comment turns a finding off: `//nolint`, `#nosec` and the like change nothing.
 - It also reads the code of the third-party modules that `modules:` in the permission list
   declares, as far as the app's build uses it (E-LINT-003).
@@ -40,4 +41,5 @@ nothing in the code turns a finding off.
 | [E-LINT-011](../errors/E-LINT-011.md) | replace, go.work or vendor not allowed | Replace a module in go.mod with a folder or another module, build the app with a go.work file or a vendor folder, edit a module in the module cache, or set any GOFLAGS entry outside the short list lint allows, such as -overlay, -modfile, -mod=vendor or -toolexec. | Require released versions of the framework and of the modules that modules: declares; only an aicoded installed from a framework checkout accepts the replace line its aicoded init writes. |
 | [E-LINT-012](../errors/E-LINT-012.md) | cookie not __Host- | Set a cookie whose name does not start with __Host-, that lacks Path: "/" or Secure: true or that has a Domain, write a Set-Cookie header that is not the String() of an http.Cookie, or read a cookie whose name does not start with __Host-. | Make each cookie with an http.Cookie literal whose constant Name starts with __Host-, with Path: "/", Secure: true and no Domain, set it with w.Header().Add("Set-Cookie", c.String()), and read only __Host- cookies. |
 | [E-LINT-013](../errors/E-LINT-013.md) | schema change in app code | Run CREATE, ALTER, DROP, RENAME or TRUNCATE from app code, or read or write aicoded_migrations, the platform's journal of migrations. | Write each schema change in .aicoded/migration.sql, which aicoded publish sends with the commit, and only read and write the rows of the app's own tables from app code. |
+| [E-LINT-014](../errors/E-LINT-014.md) | owner check without Authenticated() | Compare the viewer's Subject with a record's owner, with == or !=, in a switch or with strings.EqualFold or strings.Compare, where the code has not checked Authenticated() first: on a public page the viewer is not signed in and has an empty Subject, which matches every record that has no owner. | Check viewer.Authenticated() first: in the same && chain, as in viewer.Authenticated() && viewer.Subject == owner, or with an if that returns when it is false. |
 <!-- end rules -->
