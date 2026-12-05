@@ -1,8 +1,10 @@
 # Examples
 
-Three reference apps built with the framework: people, a staff directory with pages; contacts,
-which serves people's phone numbers and email addresses to it; and room-maintenance, where hotel
-staff report problems in rooms, each of them sees only their own tickets, and hotel-ops see all.
+Four reference apps built with the framework: people, a staff directory with pages; contacts,
+which serves people's phone numbers and email addresses to it; room-maintenance, where hotel
+staff report problems in rooms, each of them sees only their own tickets, and hotel-ops see all;
+and event-signup, where anyone on the internet signs up for an open day and organisers list the
+sign-ups.
 
 Copy what they do: every page has an access rule, ownership is checked by the page and again where
 the data is, no form value reaches a log, mail carries an idempotency key, and SQL passes values
@@ -32,23 +34,31 @@ You need a MySQL 8 server on this machine, `aicoded` installed from this checkou
          - {name: bob, roles: [staff, hr]}
          - {name: carol}
          - {name: dana, roles: [staff, hotel-ops]}
+         - {name: erin, roles: [organisers]}
        apps:
+         event-signup:
+           settings: {team_address: team@acme.example}
          people:
            settings: {team_address: team@acme.example}
    ```
 
 2. Run `aicoded dev examples` in the checkout. It starts contacts first, since people calls it.
-3. Open `http://people.localhost:8080/` or `http://room-maintenance.localhost:8080/`, and switch
-   personas at `/_aicoded/persona` on either, such as
-   `http://people.localhost:8080/_aicoded/persona`.
-4. Read the mail people sends on the Mail page of the dev UI; `aicoded dev` prints its login link.
+3. Open `http://people.localhost:8080/`, `http://room-maintenance.localhost:8080/` or
+   `http://event-signup.localhost:8080/`, and switch personas at `/_aicoded/persona` on any of
+   them, such as `http://people.localhost:8080/_aicoded/persona`.
+4. Read the mail people and event-signup send on the Mail page of the dev UI; `aicoded dev`
+   prints its login link.
 
-| Persona | Roles | In people | In room-maintenance |
-|---|---|---|---|
-| alice | staff | everything carol can, list the users, and read her own contacts | report problems, and open and edit her own tickets |
-| bob | staff, hr | everything alice can, add users, and read anyone's contacts | the same as alice, with tickets of his own |
-| carol | none | open the home page and send the contact form | nothing: every page answers 403 |
-| dana | staff, hotel-ops | everything carol can, and list the users | everything alice can, open every ticket and change its status |
+| Persona | Roles | In people | In room-maintenance | In event-signup |
+|---|---|---|---|---|
+| alice | staff | everything carol can, list the users, and read her own contacts | report problems, and open and edit her own tickets | sign up, as anyone can |
+| bob | staff, hr | everything alice can, add users, and read anyone's contacts | the same as alice, with tickets of his own | sign up |
+| carol | none | open the home page and send the contact form | nothing: every page answers 403 | sign up |
+| dana | staff, hotel-ops | everything carol can, and list the users | everything alice can, open every ticket and change its status | sign up |
+| erin | organisers | the same as carol | nothing: every page answers 403 | sign up, and list the sign-ups |
+| anonymous | none, not signed in | nothing: every page answers 401 | nothing: every page answers 401 | sign up |
+
+`anonymous` is the persona of `aicoded dev` for someone who has not signed in; it is always there.
 
 people and contacts start with the same twelve people, `alice` and `bob` among them.
 
@@ -126,6 +136,33 @@ ticket and change its status, which shows live in every open list that holds the
 [README](room-maintenance/README.md) shows where each rule is checked: the access rules, a `Guard`
 on each ticket, the SQL that reads and changes tickets, and the hubs that wake the lists.
 
+## event-signup
+
+event-signup has public pages, which anyone on the internet opens without signing in, and one
+page for the organisers. Its permission list says `public: true` under `audience`, names
+`group:organisers` under `internal` for the organisers' page, and the app type `public-site`.
+
+| Page | Access rule | What it shows |
+|---|---|---|
+| `/` | anyone | the layout of every page: the event's name, and nothing from the database or the viewer; it opens `/signup` |
+| `/signup` | anyone | a form that stores a sign-up and mails the organisers at the setting `team_address` |
+| `/admin` | `organisers` | every sign-up, newest first |
+
+- The layout, `pages/index.html`, is public, so it runs above `/admin` too, there with the
+  organiser who opened it. It shows nothing it would not show to anyone, so no staff data reaches
+  a public page.
+- The sign-up form never reads the viewer: on a public page there is none, even for an employee
+  who is signed in. A sign-up has no owner, and only `/admin` lists them.
+- The form has no form token. `aicoded dev`, as the runner on the platform, lets its post through
+  only from the app's own address, and the app refuses one that does not come that way.
+- A sign-up is stored first and mailed after, with the idempotency key `signup-<id>`, so a retry
+  sends no second mail. Mail goes only to `acme.example`, the organisation's own domain.
+- The app has no `rpc/`, reads no outside source and lets in no outside people, as an app with
+  public pages must not.
+
+Its tests check the form's checks of the name and the address without a runner, and the database
+code on the test database that `aicoded check` makes, as the other examples' tests do.
+
 ## Schema changes
 
 Each example keeps its tables in its draft of schema changes, `.aicoded/migration.sql`, which
@@ -143,7 +180,8 @@ database of its own when `dev.yaml` names `mysql:`. Under `make check`, the end-
 it on the MySQL server that `AICODED_TEST_MYSQL_DSN` names, and run the examples' database tests
 there with nothing skipped.
 
-The end-to-end tests in `cmd/aicoded/internal/e2e` run the three examples under `aicoded dev` and
-drive people and room-maintenance in Chrome. They drop the `ac-dev-contacts`, `ac-dev-people` and
-`ac-dev-room-maintenance` databases and MySQL users, so `AICODED_TEST_MYSQL_DSN` must point at a
-throwaway server, not the one your own `dev.yaml` uses.
+The end-to-end tests in `cmd/aicoded/internal/e2e` run the four examples under `aicoded dev`,
+drive people and room-maintenance in Chrome, and send event-signup's form as `anonymous`. They
+drop the `ac-dev-contacts`, `ac-dev-event-signup`, `ac-dev-people` and `ac-dev-room-maintenance`
+databases and MySQL users, so `AICODED_TEST_MYSQL_DSN` must point at a throwaway server, not the
+one your own `dev.yaml` uses.

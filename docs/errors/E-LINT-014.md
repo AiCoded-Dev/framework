@@ -16,8 +16,10 @@ only where `Authenticated()` of the same viewer is true, and with the result tha
 who is not signed in out:
 
 - To allow the owner, write `viewer.Authenticated() && viewer.Subject == owner`, in either order
-  of the `&&` chain, or compare with `==` in the body of `if viewer.Authenticated() { … }`. The
-  chain is false for a visitor who is not signed in.
+  of the `&&` chain, or compare with `==` in the body of `if viewer.Authenticated() { … }`, where
+  the `==` does not sit inside a call, a closure or a composite literal, such as
+  `allow(viewer.Subject == owner)`, `func() bool { return viewer.Subject == owner }` or
+  `Check{OK: viewer.Subject == owner}`. The chain is false for a visitor who is not signed in.
 - To refuse anyone else, write `!viewer.Authenticated() || viewer.Subject != owner`. The chain is
   true for a visitor who is not signed in.
 - After `if !viewer.Authenticated() { … }` whose body ends in `return` or `panic`, in the same

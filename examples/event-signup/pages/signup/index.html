@@ -1,0 +1,27 @@
+<ssr:access role="public"/>
+<ssr:var name="sent" type="bool"/>
+<h1>Sign up for the open day</h1>
+<p>Come and see how we work. We mail the organisers your name and address, and nothing else.</p>
+<p id="sent" class="alert success" ssr:if="sent">Thank you, you are signed up.</p>
+
+<ssr:form name="signup">
+  <div class="field">
+    <label for="signup-name">Your name</label>
+    <ssr:input name="name" type="text" required maxlength="100" id="signup-name"
+               class="{{ form.IsValidated() ? input.HasError() ? 'invalid' : 'valid' : '' }}"/>
+    <p id="signup-name-error" class="error" ssr:if="form.Name.HasError()">{{ form.Name.GetError() }}</p>
+  </div>
+  <div class="field">
+    <label for="signup-email">Your email address</label>
+    <ssr:input name="email" type="email" required maxlength="254" id="signup-email"
+               class="{{ form.IsValidated() ? input.HasError() ? 'invalid' : 'valid' : '' }}"/>
+    <p id="signup-email-error" class="error" ssr:if="form.Email.HasError()">{{ form.Email.GetError() }}</p>
+  </div>
+  <div class="field">
+    <label for="signup-session">Session</label>
+    <ssr:select name="session" required id="signup-session"
+                class="{{ form.IsValidated() ? input.HasError() ? 'invalid' : 'valid' : '' }}"/>
+    <p id="signup-session-error" class="error" ssr:if="form.Session.HasError()">{{ form.Session.GetError() }}</p>
+  </div>
+  <button type="submit">Sign up</button>
+</ssr:form>

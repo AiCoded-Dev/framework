@@ -24,9 +24,10 @@ not for changing the framework itself. Follow them in every change.
 ## Always
 
 - Put `<ssr:access role="..."/>` on the path of every page. Roles are lower-case names joined by
-  commas, and a list admits anyone with one of its roles; `role="*"` admits every viewer. Every
-  rule on the path applies, so require two roles by putting them on templates at different
-  levels of the path, such as `staff` on a layout and `hr` on the page below it.
+  commas, and a list admits anyone with one of its roles; `role="*"` admits every viewer, and
+  `role="public"` anyone on the internet (`tasks/public-form`). Every rule on the path applies,
+  so require two roles by putting them on templates at different levels of the path, such as
+  `staff` on a layout and `hr` on the page below it.
 - A page with an id in its URL declares `guard="true"` in its `<ssr:access>` and checks the viewer
   in its `Guard`, or `shared="true"` when everyone its rule admits may see every record. A `Guard`
   checks ownership: it compares the record's owner with `auth.Viewer(ctx).Subject` and returns
@@ -37,6 +38,9 @@ not for changing the framework itself. Follow them in every change.
 - Check ownership again in every function of `rpc/` that returns a viewer's records, and refuse
   anyone else with the code `PermissionDenied`.
 - Store `auth.Viewer(ctx).Subject` as a record's owner, never the viewer's name.
+- Always check `viewer.Authenticated()` before comparing `Subject`: allow the owner with
+  `viewer.Authenticated() && viewer.Subject == owner`, refuse anyone else with
+  `!viewer.Authenticated() || viewer.Subject != owner` (E-LINT-014).
 - Give every mail an `IdempotencyKey` that names what it is about, such as `invoice-42-reminder`:
   a retry within 24 hours sends nothing again. Send it after the data it reports is committed.
 - Declare in `aicoded.yaml` who uses the app (`audience`) and every data source, mail address,
@@ -46,8 +50,7 @@ not for changing the framework itself. Follow them in every change.
 - To end a request from a hook, return `web.NotFound()`, `web.Forbidden()`,
   `web.Error(status, message)` or `web.Redirect("/path")`; otherwise return nil, or the error.
   The viewer sees only these messages; any other error shows "Something went wrong.", logged.
-- Put page scripts in `index.ts` and styles in `index.css` next to the template, and pass data to
-  scripts with `<ssr:json>`.
+- Put scripts in `index.ts` and styles in `index.css` by the template; pass data with `<ssr:json>`.
 - Run `aicoded check` after every change, fix every problem it lists, and commit generated files.
 
 ## Never
@@ -88,8 +91,9 @@ not for changing the framework itself. Follow them in every change.
   checkout, and the delivery pipeline refuses every one (E-GATE-001). Require released versions.
 - Never set or read a cookie whose name does not start with `__Host-`. Set each with `Path: "/"`,
   `Secure: true` and no `Domain`, as `w.Header().Add("Set-Cookie", c.String())` (E-LINT-012).
-- Never add `//nolint` or `#nosec`, skip a test or weaken a check to make it pass. Stop and
-  explain the problem to the developer.
+- Never put staff data on a `role="public"` page or its layouts: anyone may open them, and a
+  public layout also runs above the staff pages. A public page has no viewer and no `Guard`.
+- Never add `//nolint` or `#nosec`, skip a test or weaken a check: stop and tell the developer why.
 
 ## The loop
 
@@ -102,7 +106,7 @@ not for changing the framework itself. Follow them in every change.
 4. `aicoded check` generates, builds, vets, lints and tests every app, and lists each problem with
    its code, `file:line` and fix. `aicoded check --frozen` writes nothing and reports every
    generated file that is out of date: run it before you commit.
-5. `aicoded explain <topic>` prints a page of the docs, such as `guides/forms` or an error code.
+5. `aicoded explain [topic]` prints a page of the docs, such as `guides/forms` or `E-DEV-003`.
 
 Local values live outside the repository, in the developer's `dev.yaml`. Never open, print or
 copy it, `credentials.json` or any file of `aicoded`'s config folder: they hold passwords and keys.
@@ -135,15 +139,11 @@ address. It is not live. Only when the developer asks: release it (`aicoded rele
 
 ## Where to read
 
-The docs are built into `aicoded`. `aicoded explain <topic>` prints a page, and the MCP tool
-`howto` returns the same page; without a topic, both list every page.
-
 - `guides/overview` is the place to start: how an app works, with a link to every guide.
 - `guides/rules` lists each rule lint applies to app code, what to do instead, and its code.
-- The task recipes take their code from the framework's example apps: `tasks/new-app`,
-  `tasks/add-page`, `tasks/add-form`, `tasks/add-live-value`, `tasks/list-from-database`,
-  `tasks/list-by-role`, `tasks/ownership-check`, `tasks/email-after-a-write`,
-  `tasks/upload-a-file`, `tasks/call-another-app` and `tasks/call-an-outside-service`.
+- The recipes `tasks/<name>` use the example apps' code: `new-app`, `add-page`, `add-form`,
+  `add-live-value`, `list-from-database`, `list-by-role`, `ownership-check`, `email-after-a-write`,
+  `upload-a-file`, `public-form`, `call-another-app` and `call-an-outside-service`.
 - `changelog` lists what changed in the framework; an error code, such as `E-DEV-003`, its error.
 - `aicoded describe` summarises what each app serves, calls and reaches, and its generated files.
 - `go doc aicoded.dev/framework/<package>` prints a package's overview and rules; its examples

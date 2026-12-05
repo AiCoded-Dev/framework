@@ -10,6 +10,12 @@
 // the path and of the page itself. A live connection and a page call pass the same access rules
 // and Guards first.
 //
+// A page whose <ssr:access> says role="public", with every rule above it public too, is open to
+// anyone on the internet. It is served with no viewer, even to an employee who is signed in, and
+// takes a form post or a live connection only when the runner marked it as coming from the
+// app's own site; there is no form token. Every other page answers 401 to a request with no
+// viewer.
+//
 // A hook ends a request with [NotFound], [Forbidden], [Error] or [Redirect]. Only the message of
 // an [Error] reaches the viewer. Any other error answers 500 "Something went wrong." and is
 // logged, with its text under aicoded dev in environment `dev` and only its kinds and codes

@@ -59,11 +59,14 @@ or left empty, is not stated.
   - `internal` lists people of the company: `group:<name>` for a group, or `everyone`;
   - `external` lists outside people: `idp:<name>` for the users of a partner's identity
     provider, with a lower-case name, or `magic-link` for known outside users who sign in with
-    a link sent to their email.
+    a link sent to their email;
+  - `public: true` says that the app has public pages, which anyone on the internet may open
+    without signing in; see [public pages](#public-pages).
 
-  An audience that lists no one is *Not allowed* (E-MAN-024): every app is used by people who
-  sign in. `aicoded init` starts with `internal: [everyone]`. On the platform, each group is a
-  name of the organisation's group map (E-REL-020).
+  An audience that lists no one and has no `public: true` is *Not allowed* (E-MAN-024): every app
+  is used by people who sign in, or has public pages. `aicoded init` starts with
+  `internal: [everyone]`. On the platform, each group is a name of the organisation's group map
+  (E-REL-020).
 - `data` names the sources of data the app reaches, and nothing more:
   - `sqldb` is the app's own SQL database; see [the SQL database](sql-database.md).
   - `filestore:<name>` is one of its file stores; see [file stores](file-stores.md).
@@ -145,7 +148,7 @@ line order.
 
 `aicoded generate`, which `aicoded dev` and `aicoded check` run first, writes the `access`
 section from the pages' `<ssr:access>`: one entry per page a viewer can open, keyed by its URL
-pattern. A layout with pages below it has no entry of its own.
+pattern. A layout with pages below it has no entry of its own, unless it is public.
 
 ```yaml
 # access is written by aicoded generate from <ssr:access>; do not edit it
@@ -162,6 +165,8 @@ access:
     require: ["*"]
     guard: true
     calls: ["star"]
+  "/signup":
+    public: true
 ```
 
 - `require` lists the access rules on the page's path that do not admit every viewer, root
@@ -173,6 +178,9 @@ access:
   whose records the page shows declares `shared="true"`. A page with an id in its URL has
   `guard: true` or `shared: true`, never both (E-MAN-023); see [access](access.md).
 - `calls` names the page calls of the page and of the layouts it is shown in.
+- `public: true` says that anyone on the internet may open the page: its own `<ssr:access>` and
+  every one above it say `role="public"`. A public entry has no `require`, `guard` or `shared`
+  (E-MAN-027). A public layout's own URL, which opens its default page, has an entry too.
 
 It writes the `services` section from `rpc/` and the clients in `services/`: the functions the
 app calls and the ones it serves; see [calls between apps](calls-between-apps.md). An app with
@@ -182,6 +190,48 @@ Never edit either section: `aicoded generate` rewrites them from the code and le
 the file as it was. It refuses a file whose sections it cannot replace without touching the rest:
 keep `aicoded.yaml` one YAML document in block style, with every top-level key at the start of a
 line and one `access` and one `services` section (E-MAN-003).
+
+## Public pages
+
+An app with public pages says so in `audience`, and lists under `internal` the company's people
+who use its other pages, such as an admin area:
+
+```yaml
+app: event-signup
+class: public-site
+audience:
+  public: true                     # anyone on the internet opens the public pages
+  internal: [group:organisers]     # who signs in for the other pages
+email:
+  from: events@acme.example
+  to_domains: [acme.example]       # the organisation's own domains only
+# access is written by aicoded generate from <ssr:access>; do not edit it
+access:
+  "/":
+    public: true
+  "/admin":
+    require: ["organisers"]
+  "/signup":
+    public: true
+```
+
+`aicoded check` refuses a permission list where:
+
+- an `access` entry has `public: true` and also `require`, `guard` or `shared` (E-MAN-027);
+- an `access` entry has `public: true` but `audience` has no `public: true` (E-MAN-028);
+- `audience` has `public: true` but no `access` entry is public (E-MAN-029);
+- `audience` has `public: true` and an `external` list (E-MAN-030), or `data` names a
+  `connector:` source (E-MAN-031), or `services` lists calls to or from other apps (E-MAN-032):
+  an app with public pages lets in no outside people, reads no outside source and neither calls
+  other apps nor is called by them;
+- `audience` has `public: true`, no `internal` entry, and a page that is not public (E-MAN-033):
+  no one could sign in to open that page.
+
+Mail from an app with public pages goes only to the organisation's own domains. `aicoded check`
+does not know them, so the security checks make a release with any other domain in
+`email.to_domains` *Not allowed*. On the platform, the app's `class` names an app type that
+allows public pages, such as `public-site`, and the organisation has turned on *Public pages
+allowed*; see [app types](app-types.md) and [access](access.md).
 
 ## How the app is held to it
 
@@ -212,7 +262,9 @@ without reading its code.
   is *Pre-approved* or *Needs approval*; see [app types](app-types.md). A key that is new, or
   that goes to a host in another way than in the app's live release, always *Needs approval*:
   the approver sees which key goes to which outside service. The runner lets in only the people
-  `audience` names, through the organisation's group map.
+  `audience` names, through the organisation's group map, and lets anyone open only the pages
+  that `access` marks `public: true`, in an app whose `audience` says `public: true`: every page
+  that becomes public needs an approval card.
 - The platform records the other fields, `owner`, `schedule`, `size`, `resources` and `ttl`,
   and shows each change to the permission list in the app's change record. Holding the app to
   them comes later, with limits. Until the platform runs schedules, a release to production
@@ -227,6 +279,7 @@ without reading its code.
 - [App types](app-types.md): what the app type allows, and what needs approval.
 - [Publishing](publishing.md): the change record of each publish.
 - [people/aicoded.yaml](../../examples/people/aicoded.yaml),
-  [contacts/aicoded.yaml](../../examples/contacts/aicoded.yaml) and
-  [room-maintenance/aicoded.yaml](../../examples/room-maintenance/aicoded.yaml): the permission
-  lists of the examples.
+  [contacts/aicoded.yaml](../../examples/contacts/aicoded.yaml),
+  [room-maintenance/aicoded.yaml](../../examples/room-maintenance/aicoded.yaml) and
+  [event-signup/aicoded.yaml](../../examples/event-signup/aicoded.yaml): the permission lists of
+  the examples.

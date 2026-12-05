@@ -298,6 +298,24 @@ passed
 Tell people the address that `Live at` or `url` gives: never work it out from the app's name.
 Only a live release has one, and a platform older than this `aicoded` gives none.
 
+### An app with public pages
+
+An app whose permission list says `public: true` under `audience` has pages that anyone on the
+internet may open; see [access](access.md). Its publish passes the same checks, and then:
+
+- every page that becomes public, a new one included, *Needs approval*: the approval card lists
+  them as open to anyone on the internet;
+- its release, release request and preview are refused, and no approval overrides it, while the
+  organisation's switch *Public pages allowed* is off, when its app type does not allow public
+  pages, such as the *Internal tool*, when its `go.mod` requires a framework older than v0.16.0,
+  or on a server whose runner is too old for public pages;
+- once live, its public pages close when a security admin turns the switch off, and when the
+  runner has lost contact with the platform for more than 5 minutes.
+
+In its preview every page needs a sign-in, as for any app; its public pages then reach the app
+with no viewer, as they do in production, and the limits on anonymous visitors do not apply. See
+[app types](app-types.md).
+
 `aicoded status --json` and the `release_status` tool give the same in `release`: its `tier`
 (`R1` for *Pre-approved*, `R2` for *Needs approval*), its `app_type`, its `reasons`, its `state`
 (`held`, `due`, `waiting`, `released`, `failed`, `replaced`, `refused` or `superseded`), the `reason` of

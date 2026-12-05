@@ -1,0 +1,17 @@
+<ssr:access role="organisers"/>
+<ssr:var name="signups" type="[]Signup"/>
+<h1>Sign-ups</h1>
+<p id="no-signups" ssr:if="len(signups) == 0">No sign-ups yet.</p>
+<table id="signups" ssr:else>
+  <thead>
+    <tr><th>Name</th><th>Email address</th><th>Session</th><th>Signed up</th></tr>
+  </thead>
+  <tbody>
+    <tr ssr:for="entry in signups" id="signup-{{ entry.ID }}">
+      <td>{{ entry.Name }}</td>
+      <td>{{ entry.Email }}</td>
+      <td>{{ entry.Session.Label() }}</td>
+      <td>{{ entry.Created.Format('2006-01-02 15:04 UTC') }}</td>
+    </tr>
+  </tbody>
+</table>

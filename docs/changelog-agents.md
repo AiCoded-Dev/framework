@@ -4,6 +4,48 @@ Changes to the API that AI assistants build apps with. Newest first.
 
 ## Unreleased
 
+- Public pages: `<ssr:access role="public"/>` opens a page to anyone on the internet, without
+  signing in. It stands alone (E-GEN-056), every rule above the page must be `role="public"` too
+  (E-GEN-057), and a public page has no `Guard` (E-GEN-032 now says so on a public page). The
+  permission list says `public: true` under `audience`, and `aicoded generate` writes
+  `public: true` in the `access` entry of each public page, a public layout's own URL included.
+  New codes: E-MAN-027 (a public entry with other rules), E-MAN-028 (a public entry without
+  `audience.public`), E-MAN-029 (`audience.public` without a public page), E-MAN-030 to E-MAN-032
+  (public pages with `external`, a `connector:` source, or calls between apps), E-MAN-033 (a page
+  that is not public with no `internal` entry), E-RPC-015 (the runner refuses calls to and from an
+  app with public pages) and E-LINT-014 (below). E-MAN-024 now means an `audience` that lists no
+  one and has no `public: true`. On a public page `auth.Viewer(ctx)` is the zero viewer, even for
+  an employee who is signed in; a public layout must show nothing it would not show to anyone. On
+  the platform the app's type must allow public pages, such as *Public site*, the organisation must
+  turn on *Public pages allowed*, every new public page needs an approval card, and the runner
+  limits what anonymous visitors do. `guides/access`, `tasks/public-form` and the example
+  event-signup show how.
+- E-LINT-014 is a new rule that existing apps may now fail on their next publish: check
+  `viewer.Authenticated()` before comparing `Subject`, with `==` or `!=`, in a `switch`, or with
+  `strings.EqualFold` or `strings.Compare`. Allow with
+  `viewer.Authenticated() && viewer.Subject == owner`; refuse with
+  `!viewer.Authenticated() || viewer.Subject != owner`; or return before the comparison when
+  `!viewer.Authenticated()`. The other way round,
+  `viewer.Authenticated() && viewer.Subject != owner`, is refused, since it lets a visitor who is
+  not signed in through.
+- `aicoded dev` has the persona `anonymous`, after the others, always: someone who has not signed
+  in, who gets 401 on every page that is not public. Public pages are always served as anyone,
+  whichever persona is chosen, and take a form post or a live connection only from the app's own
+  address. E-DEV-021 also refuses a persona in `dev.yaml` named `anonymous`. `aicoded dev` checks
+  a new app's permission list as `aicoded generate` will write it, so an app whose public pages
+  are not in its `access` section yet starts.
+- `aicoded describe` prints `public audience: anyone on the internet` for an app with public
+  pages and `page <path>  public` for each public page; in JSON, `audience.public` and
+  `pages[].public` are `true`, and each entry of `routes` has `public`, with an empty `require`
+  on a public page.
+- For runners: `runnerproto.SameOriginHeader`, `Aicoded-Same-Origin`, set to
+  `runnerproto.SameOriginValue`, `1`, marks a request to a public page that came from the app's own
+  site; the pages handler takes a public form post or live connection only with it.
+  `viewer.Claims.Anonymous` marks the token of a visitor to a public page, with no subject, groups,
+  roles or caller. `web.Access.Public` is a route's `role="public"`. `manifest.Routes.Public`
+  reports whether a request path is a public page, and `manifest.Manifest.HasPublic` whether an app
+  has public pages. Nothing changes for apps without public pages.
+
 - `aicoded health [--env preview|production] [--since <time>] [--until <time>] [--app <name>]
   [--json] [dir]` and the MCP tool `health` (`app`, `env`, `since`, `until`) read an app's health
   on the platform, Hosted by us, with the sign-in and rights of `aicoded logs`: for each minute,

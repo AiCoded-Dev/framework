@@ -3,7 +3,7 @@
 Every page is closed until an access rule on its path opens it. Access rules check the viewer's
 roles; a Guard checks what only the data can tell, such as who owns a record. Both run, root
 first, before anything else a page does. A page with an id in its URL also says whose records it
-shows.
+shows, and a public page is open to anyone on the internet.
 
 ## Access rules
 
@@ -13,11 +13,14 @@ shows.
 <ssr:access role="*"/>
 <ssr:access role="staff" guard="true"/>
 <ssr:access role="staff" shared="true"/>
+<ssr:access role="public"/>
 ```
 
 - `role` lists roles separated by commas, and a list admits anyone with one of its roles. A
   role is lower-case letters, digits and `-`, starting with a letter, at most 63 characters.
 - `role="*"` admits every viewer the company login lets into the app. It stands alone.
+- `role="public"` opens the page to anyone on the internet, without signing in. It stands alone
+  too; see [public pages](#public-pages).
 - A template has at most one `<ssr:access>`, and it cannot be inside `ssr:if`, `ssr:for` or
   `<ssr:form>`: the rule always applies (E-GEN-031).
 - The rule can sit in the page's own template or in any template above it, and every rule on
@@ -49,7 +52,7 @@ or, on your computer, the persona you chose.
 | `Name` | the name to show |
 | `Roles`, `HasRole("hr")` | the roles that access rules check |
 | `Groups`, `InGroup("lisbon")` | the groups the person is in |
-| `Authenticated()` | false for the zero viewer, which a context outside a request has |
+| `Authenticated()` | false for the zero viewer, which a context outside a request and a visitor to a public page have |
 
 Decide ownership by `Subject`, never by `Name`, which two people can share. `Subject` is at most
 512 bytes: the app refuses a viewer token with an empty or a longer one. Store it in a column that
@@ -141,6 +144,82 @@ sees which is which. The simulated attacks of the delivery pipeline test each gu
 another viewer, who did not enter the record and holds only the roles that the access rules ask
 for up to the page that declares the `Guard`: see [simulated attacks](simulated-attacks.md).
 
+## Public pages
+
+A public page is open to anyone on the internet, who need not sign in: a sign-up or booking form,
+a price list, an event page. The rest of the app stays behind the company login, so an app may
+have public pages and an admin area for its staff.
+
+```html
+<!-- pages/index.html: the layout of every page -->
+<ssr:access role="public"/>
+<!-- pages/signup/index.html: the sign-up form -->
+<ssr:access role="public"/>
+<!-- pages/admin/index.html: the list of sign-ups, for organisers only -->
+<ssr:access role="organisers"/>
+```
+
+- The page's own template says `role="public"`, alone: no other role, no `*`, no `guard="true"`
+  or `shared="true"` (E-GEN-056), and no `Guard` method (E-GEN-032). A visitor has no identity a
+  `Guard` could check, and sees every record of the page: a public page with an id in its URL,
+  such as `/events/{id}`, shows every event to anyone, with no `shared="true"`.
+- Every rule above it on the path is `role="public"` too, or the page is not public and
+  `aicoded generate` refuses it (E-GEN-057). Templates above it with no `<ssr:access>` are
+  allowed. A public layout may sit above pages that are not public, as the root layout above the
+  admin area does, but not the other way round.
+- Each public page says `role="public"` itself. A page with no rule of its own below a public
+  layout is not public: it is open to every viewer the company login lets in, as with
+  `role="*"`.
+- The permission list says `public: true` under `audience` (E-MAN-028), and `internal` names the
+  company's people who use the other pages (E-MAN-033); see
+  [the permission list](permission-list.md). On the platform the app's type is one that allows
+  public pages, such as *Public site*, and every page that becomes public needs an approval card;
+  see [app types](app-types.md).
+
+On a public page the app never learns who the visitor is, even an employee who is signed in:
+`auth.Viewer(ctx)` returns the zero viewer, with `Authenticated()` false, an empty `Subject` and
+no roles or groups. A record a visitor writes has no owner. So:
+
+- Check `Authenticated()` before comparing `Subject` anywhere, since an empty `Subject` matches
+  every record that has no owner: allow with `viewer.Authenticated() && viewer.Subject == owner`,
+  refuse with `!viewer.Authenticated() || viewer.Subject != owner`. `aicoded check` refuses an
+  owner check without it (E-LINT-014).
+- A public layout runs on every page below it. On a public page it runs with no viewer; on the
+  admin page below it, with the signed-in employee. Its `Data` must show nothing it would not
+  show to anyone: no names, no records, no counts from the database and nothing of the viewer.
+  Put staff data only in pages and layouts that are not public.
+- Scripts, styles and images, at `/_aicoded/assets/`, are readable by anyone in an app with public
+  pages, those of the admin pages included. They hold no data; keep it so, and pass data to
+  scripts with `<ssr:json>` on a page that may show it.
+
+A form on a public page has no form token, since there is no viewer to bind one to. The runner
+lets a form post, or the live connection, of a public page through only when the browser says it
+comes from the app's own site, and marks it so for the app; the app refuses a post or live
+connection on a public page without that mark (403). A form on another site that posts to a
+public page is refused. See [the request pipeline](request-pipeline.md).
+
+The runner, not the app, bounds what anyone on the internet can do, with numbers its app type
+sets. The *Public site* type allows, for each client address, 120 requests and 10 form posts a
+minute, 4 live connections and 60 live messages a minute, and a body of at most 1 MiB; and for
+the app, 1000 public form posts an hour. A client over a limit gets 429. Once the app's hourly
+posts are used up, its public forms refuse everyone for the rest of the hour, so one visitor can
+close a form for everyone. For the whole app, whoever starts the work, it allows 500 mails,
+1000 calls to outside services, 200 file writes and 500 MiB written an hour, and files of at
+most 10 MiB; when the mail runs out, the app's mail stops until its owner resumes it in the
+console. The runner counts on its own: In your own cloud, with several servers, the limits are up
+to that many times higher.
+
+An app with public pages also may not:
+
+- call other apps, or be called by them (E-MAN-032, E-RPC-015);
+- read an outside source, a `connector:` in `data` (E-MAN-031);
+- let outside people sign in, an `external` audience (E-MAN-030);
+- mail domains outside the organisation's own: the security checks make such a release
+  *Not allowed*.
+
+On your computer, `aicoded dev` serves a public page to anyone whichever persona you chose, and
+its persona `anonymous` has not signed in; see [aicoded dev](dev.md).
+
 ## The order of checks
 
 For a page load or a form post, in this order:
@@ -155,6 +234,9 @@ For a page load or a form post, in this order:
    the posted form when every field is valid.
 7. `Data` of each layout on the path and of the page, root first.
 8. The page is rendered into a buffer and sent only when it rendered whole.
+
+On a public page, step 2 also refuses a `POST` the runner did not mark as coming from the app's own
+site, step 3 admits anyone, and step 5 has no form token to check.
 
 So a check in a layout or a gate always runs before anything a page below it does. The live
 connection of a page matches the path (step 1), then refuses any request from another site or
@@ -185,3 +267,8 @@ The access rule of `/users` is what keeps them out. Check roles in access rules,
 - [E-GEN-054](../errors/E-GEN-054.md) and [E-GEN-055](../errors/E-GEN-055.md): a page with an id
   in its URL that does not say whose records it shows, and `shared="true"` where it means
   nothing.
+- [Take a form from anyone](../tasks/public-form.md): a public form that stores a request and
+  mails the team, and an admin page that lists the requests.
+- [E-GEN-056](../errors/E-GEN-056.md), [E-GEN-057](../errors/E-GEN-057.md) and
+  [E-LINT-014](../errors/E-LINT-014.md): `role="public"` with other rules, below a rule that is
+  not public, and an owner check without `Authenticated()`.

@@ -31,7 +31,7 @@ import (
 	"aicoded.dev/framework/internal/testmysql"
 )
 
-// teamAddress is people's setting team_address, where it mails the team.
+// teamAddress is the setting team_address of people and event-signup, where they mail the team.
 const teamAddress = "team@acme.example"
 
 // examplePersonas are the personas of examples/README.md.
@@ -40,10 +40,11 @@ var examplePersonas = []devconfig.Persona{
 	{Name: "bob", Roles: []string{"staff", "hr"}},
 	{Name: "carol"},
 	{Name: "dana", Roles: []string{"staff", "hotel-ops"}},
+	{Name: "erin", Roles: []string{"organisers"}},
 }
 
 // exampleApps are the apps in examples/.
-var exampleApps = []string{"contacts", "people", "room-maintenance"}
+var exampleApps = []string{"contacts", "event-signup", "people", "room-maintenance"}
 
 var (
 	examplesOnce sync.Once
@@ -65,12 +66,16 @@ func startExamples(t *testing.T) *site {
 		examples, examplesErr = launch(filepath.Join("..", "..", "..", "..", "examples"), devconfig.Workspace{
 			MySQL:    dsn,
 			Personas: examplePersonas,
-			Apps:     map[string]devconfig.AppValues{"people": {Settings: map[string]string{"team_address": teamAddress}}},
+			Apps: map[string]devconfig.AppValues{
+				"event-signup": {Settings: map[string]string{"team_address": teamAddress}},
+				"people":       {Settings: map[string]string{"team_address": teamAddress}},
+			},
 		})
 		if examplesErr != nil {
 			dropDatabases(dsn, exampleApps...)
 			return
 		}
+		examples.app = "people"
 		examples.onStop = func() { dropDatabases(dsn, exampleApps...) }
 	})
 	require.NoError(t, examplesErr)

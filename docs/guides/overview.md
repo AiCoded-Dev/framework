@@ -48,7 +48,9 @@ pages/
   The data provider reads them with `r.URLParamInt("id")` and `r.URLParam("name")`.
 - Every page needs an access rule on its path: `<ssr:access role="…"/>` in its own template or a
   parent's (E-GEN-030). The viewer needs one of the roles of every rule on the path, and
-  `role="*"` admits every viewer the company login lets in.
+  `role="*"` admits every viewer the company login lets in. `role="public"`, on the page and
+  every rule above it, opens it to anyone on the internet without signing in; see
+  [access](access.md).
 - A template declares every value it shows with a Go type, such as
   `<ssr:var name="notes" type="[]Note"/>`. The page's data provider, `DP` in its
   `dataprovider.go`, fills it in `Data`, and the Go compiler checks the names and the types.
@@ -132,7 +134,7 @@ live values or page calls also opens one live connection. It runs the same acces
   refuses.
 - [Expressions](expressions.md): the `{{ }}` language and how each value is escaped.
 - [Routing](routing.md): folders, parameters, layouts, gates, errors and redirects.
-- [Access](access.md): access rules, Guards, the viewer and the order of checks.
+- [Access](access.md): access rules, Guards, public pages, the viewer and the order of checks.
 - [Forms](forms.md): fields, the `Init` and `Process` hooks, files and the form token.
 - [Live values](live-values.md): values the server updates and the page writes.
 - [Page calls](page-calls.md): functions a page's script calls on its server.
@@ -189,6 +191,8 @@ Recipes for common changes, with the code of the example apps:
   check in the app that holds the data.
 - [Send mail after a write](../tasks/email-after-a-write.md): commit, then mail with an
   idempotency key.
+- [Take a form from anyone](../tasks/public-form.md): a public page that stores what anyone
+  sends and mails the team, and a page for staff that lists it.
 - [Take a file upload](../tasks/upload-a-file.md): file fields, their checks and a file store.
 - [Call another app](../tasks/call-another-app.md): a function in `rpc/`, `aicoded rpc add` and
   the call.

@@ -14,6 +14,21 @@ browser ──► company login ──► runner ──► the app's pages
 - The runner forwards each request with a viewer token it signs for this app, valid for at most
   60 seconds. The app answers a request without a valid token with 401 and never runs a hook for
   it. A token sent by the browser never reaches the app as its own.
+- In an app with public pages, the runner forwards a request for a public page, and for the
+  assets, with an anonymous token: it names no one, has no groups or roles and is marked
+  `Anonymous` (`viewer.Claims.Anonymous` in `aicoded.dev/framework/runnerproto/viewer`), whether
+  or not the browser has a session, and starts no login. The app serves an anonymous token only on
+  a public page, where `auth.Viewer(ctx).Authenticated()` is false, and answers 401 on every other
+  page. On a public page the app drops any identity it was given, so even an employee who is
+  signed in reaches it as no one. An anonymous token never calls another app.
+- A form post or a live connection to a public page needs the browser to say it comes from the
+  app's own site: `Sec-Fetch-Site: same-origin`, or, without that header, an `Origin` equal to
+  the app's address. The runner refuses any other with 403, and marks the one it lets through
+  with the header `runnerproto.SameOriginHeader`, `Aicoded-Same-Origin`, set to
+  `runnerproto.SameOriginValue`, `1`. It removes that header, and every other header whose name
+  starts with `Aicoded-`, from what the browser sent. The app refuses a public post or live
+  connection without the mark (403), before it reads the body. `aicoded dev` marks them the same
+  way.
 - Each request is one span, `HTTP <method>` with the attribute `http.path`, and a panic in a
   hook answers 500 and is logged while the app keeps serving.
 - Every answer of the pages carries the security headers: the Content-Security-Policy,
@@ -57,6 +72,11 @@ POST /contact
 
 A `POST` to a layout itself answers 405. See [forms](forms.md).
 
+On a public page a `POST` is refused unless it comes from the app's own site and carries the
+runner's same-origin mark (403), before the body is read. The access rules admit anyone, and
+there is no form token to check: the mark stands in for it. The runner also limits the body of a
+public request, and the posts of each client and of the app; see [access](access.md).
+
 ## The live connection
 
 A page with live values or page calls opens one WebSocket at its address plus `/__ws`, with the
@@ -68,11 +88,15 @@ GET /home/__ws   (Upgrade: websocket)
   from another site, or from an opaque origin?                           403
   access rules, then Guards                                              403 or their error
   Data of each layout and of the page                                    its error
-  more than 8 open for this viewer?                                      429
+  more than 8 open for this signed-in viewer?                            429
   upgrade; send every live value
   Subscribe of each page with live values, each on its own goroutine
   until the page closes, a hook fails, or 10 minutes pass
 ```
+
+On a public page the connection also needs the runner's same-origin mark (403). It has no viewer,
+so the app does not count it against the 8 a viewer may have open; the runner bounds the live
+connections and messages of each client.
 
 Over it:
 
@@ -104,8 +128,9 @@ call "star" over the live connection
 ## Assets
 
 Scripts, styles and images are served at `/_aicoded/assets/` to every viewer the runner lets in,
-with no access rule of a page: they are the same for everyone and hold no data. See
-[assets](assets.md).
+with no access rule of a page: they are the same for everyone and hold no data. In an app with
+public pages the runner lets anyone fetch them, those of the pages for signed-in people
+included. See [assets](assets.md).
 
 ## What runs where
 

@@ -1,0 +1,23 @@
+app: event-signup
+class: public-site
+owner: group:organisers
+audience:
+  public: true
+  internal: [group:organisers]
+size: S
+resources: small
+ttl: 180d
+data:
+  - source: sqldb
+email:
+  from: events@acme.example
+  to_domains: [acme.example]
+settings: [team_address]
+# access is written by aicoded generate from <ssr:access>; do not edit it
+access:
+  "/":
+    public: true
+  "/admin":
+    require: ["organisers"]
+  "/signup":
+    public: true

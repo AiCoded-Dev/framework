@@ -1,5 +1,5 @@
 GO ?= go
-MODULES := . cmd/aicoded examples/contacts examples/people examples/room-maintenance
+MODULES := . cmd/aicoded examples/contacts examples/event-signup examples/people examples/room-maintenance
 TIDY := $(MODULES) $(patsubst %/go.mod,%,$(wildcard cmd/aicoded/internal/*/testdata/*/go.mod cmd/aicoded/internal/*/testdata/*/*/go.mod lint/testdata/*/go.mod))
 
 .PHONY: check test lint vuln secrets tidy tools proto proto-check install devui docs

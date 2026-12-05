@@ -50,6 +50,7 @@ func TestExamplesAreGenerated(t *testing.T) {
 	require.NoError(t, err)
 	ws := map[string]string{
 		"contacts":         filepath.Join(root, "contacts"),
+		"event-signup":     filepath.Join(root, "event-signup"),
 		"people":           filepath.Join(root, "people"),
 		"room-maintenance": filepath.Join(root, "room-maintenance"),
 	}

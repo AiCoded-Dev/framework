@@ -95,7 +95,8 @@ aicoded dev: hello at http://hello.localhost:8080/ (switch persona at http://hel
 
 - Open `http://hello.localhost:8080/` to see the app. On your computer, test personas stand in
   for the company login. Until `dev.yaml` names personas, there are two: `all-roles`, the
-  default, has every role the app's pages ask for, and `no-roles` has none. Switch at
+  default, has every role the app's pages ask for, and `no-roles` has none. After them, always,
+  comes `anonymous`: someone who has not signed in, who opens only public pages. Switch at
   `/_aicoded/persona`.
 - The first link logs your browser in to the dev UI, where you start and stop apps and read
   their logs, traces and caught mail.

@@ -143,16 +143,22 @@ An app with more in its permission list gets more lines, such as `connectors crm
 `files`, `egress api.partner.example` and `schedule daily-summary  cron 0 6 * * *` after the
 mail, and `external audience magic-link` after `audience`. A page with an id in its URL shows
 `guard` or `shared`, as [access](access.md) explains: the people example prints
-`page /users/{login}/info  require staff  shared`.
+`page /users/{login}/info  require staff  shared`. An app with public pages, which anyone on the
+internet may open, prints `public audience: anyone on the internet` after `audience`, and
+`public` in place of `require` on each public page: the event-signup example prints
+`page /signup  public`.
 
 `--json` prints the same summary as JSON, and the delivery pipeline builds its simulated attacks
 from it. Each app's `pages` hold what the lines above show, and its `routes` list every page and
 layout, sorted by path:
 
-- `path` and `require`, as the `access` section of the permission list writes them;
+- `path` and `require`, as the `access` section of the permission list writes them, with an
+  empty `require` on a public page;
+- `public`: `true` for a public page or layout, whose own rule and every rule above it are
+  `role="public"`;
 - `template`, the route's `index.html` in the app folder;
 - `layout`: `true` for a layout with pages below it, which only redirects to one of them and has
-  no entry in the `access` section;
+  no entry in the `access` section unless it is public;
 - `params`, the parameters of the URL in path order, each with its `name` and a `kind` of
   `number` (an `n_` folder) or `string` (an `s_` folder);
 - `guard`: `true` when a `Guard` runs on the path; `guard_at` is the path of the route whose

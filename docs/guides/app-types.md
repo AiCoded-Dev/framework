@@ -5,7 +5,7 @@ an app type says who its apps may serve, the outside data they may read, where t
 go and which outside services they may call. When a publish passes the security checks, the
 platform compares the app's permission list with its app type and decides whether the release is
 *Pre-approved*, *Needs approval* or *Not allowed*. This guide covers app types, that decision,
-the group map, the source registry, and what `aicoded publish` shows.
+public pages, the group map, the source registry, and what `aicoded publish` shows.
 
 Your organisation's security admin defines its app types and its source registry, and its admin
 its group map, in the console; every change has a change record.
@@ -13,14 +13,18 @@ its group map, in the console; every change has a change record.
 ## App types
 
 `class` in `aicoded.yaml` names the app's type. An app without `class` is an *Internal tool*,
-`internal-tool`, which every organisation has:
+`internal-tool`, which every organisation has. Every organisation also has *Public site*,
+`public-site`, for apps with public pages:
 
-| The app type allows | Internal tool |
-|---|---|
-| Who uses it, `audience.internal` | anyone in the company: `everyone` and every group |
-| Data, the highest class of an outside source in `data` | `internal` |
-| Mail, `email.to_domains` | the company's own domains: those its people sign in with, and its verified mail domains |
-| Outside services, `egress` | none |
+| The app type allows | Internal tool | Public site |
+|---|---|---|
+| Who uses it, `audience.internal` | anyone in the company: `everyone` and every group | the same, for the pages that are not public |
+| Public pages, `audience.public` | no | yes, once the organisation allows them |
+| Data, the highest class of an outside source in `data` | `internal` | none: no outside source |
+| Mail, `email.to_domains` | the company's own domains: those its people sign in with, and its verified mail domains | the company's own domains |
+| Outside services, `egress` | none | none |
+
+The approval cards of a *Public site* go to the organisation's security admins.
 
 Your security admin may define other types, such as `finance`, with other limits, and may change
 the Internal tool for your organisation. A `class` that your organisation has no type of fails the
@@ -60,7 +64,9 @@ line:
 
 - **Not allowed.** Some things no app may do, whatever its type: an audience that lists no one,
   and health, HR or payment card data. `aicoded check` refuses them in the permission list
-  (E-MAN-024), and the source registry can mark a source so (E-REL-021).
+  (E-MAN-024), and the source registry can mark a source so (E-REL-021). An app with public pages
+  that lets outside people sign in, reads an outside source, calls or serves other apps, or mails
+  a domain outside the organisation's own is *Not allowed* too.
 
 A publish that passes but is not released says `Not released:` and why, such as a newer publish
 of the app that came after it, or what the platform does not run yet, such as scheduled jobs
@@ -76,7 +82,11 @@ Whatever the app type allows, a release needs approval when:
 - data from the app's database, files, inbox or secrets reaches mail in a way the live version
   did not have (E-GATE-045, E-DATA-001);
 - a page is open to more people than in the live version (E-GATE-046): its roles are not among
-  those it had, it loses its `Guard`, or it becomes `shared`. A new page is not;
+  those it had, it loses its `Guard`, or it becomes `shared` or public. A new page is not;
+- a page becomes open to anyone on the internet: every public page that is not public in the live
+  version, a new one included, has its own reason, and the approval card lists them, such as
+  "Open to anyone on the internet: /signup, /prices". A page that stops being public, or is
+  removed, is not;
 - a key that `egress` binds to an outside service is new, or goes to its host in another way than
   in the live version (E-GATE-048): the approval card shows which key goes to which service;
 - a function of `rpc/` is open to more callers than in the live version (E-GATE-047): a new app
@@ -105,6 +115,32 @@ an older one that has not gone live yet.
 
 A rollback releases an earlier publish again, decided against the app type as it is now. One past
 a destructive schema change that ran is refused (E-MIG-007).
+
+## Public pages
+
+A public page is open to anyone on the internet; see [access](access.md). Security keeps control
+of them in three ways:
+
+- **Public pages allowed.** Each organisation has this switch, off until a security admin turns
+  it on in the console; each change has a change record. While it is off, a release, a release
+  request or a preview of an app with public pages is refused, and no approval overrides it.
+  Turning it off closes every public page of the organisation at once: they answer 403, and their
+  live connections close. Turning it back on opens those of the live releases again.
+- **The app type.** Only an app type that allows public pages, such as *Public site*, lets an app
+  have them; a release of an app with public pages whose type does not is refused, whatever an
+  approver says. Such a type also sets the limits the runner holds every app of the type to. The
+  *Public site* limits are, per client address, 120 requests and 10 form posts a minute, 4 live
+  connections and 60 live messages a minute and 1 MiB per request; per app, 1000 public form
+  posts, 500 mails, 1000 calls to outside services, 200 file writes and 500 MiB written an hour,
+  and 10 MiB per file. Your security admin may change them. A limit reached puts a notice on the
+  app's page in the console, at most once an hour for each limit; the app's mail stops when it
+  reaches its mail limit, until its owner resumes it in the console.
+- **An approval card for every new public page**, as above.
+
+The platform also refuses a release with public pages built with a framework older than v0.16.0,
+or on a server whose runner is too old for them. A runner that has lost contact with the platform
+for more than 5 minutes closes the public pages it serves until it is back, so a longer outage of
+the platform takes public pages offline, In your own cloud too.
 
 ## The group map
 
