@@ -7,7 +7,8 @@ allows public pages, the app's type allows them, and the app's permission list h
 them when a security admin turns public pages off for the organisation or takes them out of the app
 type, and when the server has not reached the platform for 5 minutes; a live connection that a
 visitor holds on a public page closes then too. Pages that are not public are not affected: people
-of the company still sign in and use them.
+of the company still sign in and use them, with the app's scripts and styles. A visitor sees only
+that the page is not available right now, with this code.
 
 See [the request pipeline](../guides/request-pipeline.md) and [publishing](../guides/publishing.md).
 
