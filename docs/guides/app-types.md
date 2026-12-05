@@ -66,7 +66,8 @@ line:
   and health, HR or payment card data. `aicoded check` refuses them in the permission list
   (E-MAN-024), and the source registry can mark a source so (E-REL-021). An app with public pages
   that lets outside people sign in, reads an outside source, calls or serves other apps, or mails
-  a domain outside the organisation's own is *Not allowed* too.
+  a domain outside the organisation's own is *Not allowed* too
+  ([E-REL-045](../errors/E-REL-045.md)).
 
 A publish that passes but is not released says `Not released:` and why, such as a newer publish
 of the app that came after it, or what the platform does not run yet, such as scheduled jobs
@@ -83,8 +84,9 @@ Whatever the app type allows, a release needs approval when:
   did not have (E-GATE-045, E-DATA-001);
 - a page is open to more people than in the live version (E-GATE-046): its roles are not among
   those it had, it loses its `Guard`, or it becomes `shared` or public. A new page is not;
-- a page becomes open to anyone on the internet: every public page that is not public in the live
-  version, a new one included, has its own reason, and the approval card lists them, such as
+- a page becomes open to anyone on the internet ([E-GATE-051](../errors/E-GATE-051.md)): every
+  public page that is not public in the live version, a new one included, has its own reason, and
+  the approval card lists them, such as
   "Open to anyone on the internet: /signup, /prices". A page that stops being public, or is
   removed, is not;
 - a key that `egress` binds to an outside service is new, or goes to its host in another way than
@@ -123,24 +125,28 @@ of them in three ways:
 
 - **Public pages allowed.** Each organisation has this switch, off until a security admin turns
   it on in the console; each change has a change record. While it is off, a release, a release
-  request or a preview of an app with public pages is refused, and no approval overrides it.
-  Turning it off closes every public page of the organisation at once: they answer 403, and their
-  live connections close. Turning it back on opens those of the live releases again.
+  request or a preview of an app with public pages is refused, and no approval overrides it
+  ([E-REL-042](../errors/E-REL-042.md)). Turning it off closes every public page of the
+  organisation at once: they answer 403 ([E-RUN-019](../errors/E-RUN-019.md)), and their live
+  connections close. Turning it back on opens those of the live releases again.
 - **The app type.** Only an app type that allows public pages, such as *Public site*, lets an app
   have them; a release of an app with public pages whose type does not is refused, whatever an
-  approver says. Such a type also sets the limits the runner holds every app of the type to. The
+  approver says ([E-REL-043](../errors/E-REL-043.md)). Such a type also sets the limits the runner
+  holds every app of the type to. The
   *Public site* limits are, per client address, 120 requests and 10 form posts a minute, 4 live
   connections and 60 live messages a minute and 1 MiB per request; per app, 1000 public form
   posts, 500 mails, 1000 calls to outside services, 200 file writes and 500 MiB written an hour,
-  and 10 MiB per file. Your security admin may change them. A limit reached puts a notice on the
-  app's page in the console, at most once an hour for each limit; the app's mail stops when it
-  reaches its mail limit, until its owner resumes it in the console.
+  and 10 MiB per file. Your security admin may change them. What goes over a limit is refused
+  ([E-RUN-022](../errors/E-RUN-022.md)), and puts a notice on the app's page in the console, at
+  most once an hour for each limit; the app's mail stops when it reaches its mail limit, until its
+  owner resumes it in the console ([E-MAIL-015](../errors/E-MAIL-015.md)).
 - **An approval card for every new public page**, as above.
 
-The platform also refuses a release with public pages built with a framework older than v0.16.0,
-or on a server whose runner is too old for them. A runner that has lost contact with the platform
-for more than 5 minutes closes the public pages it serves until it is back, so a longer outage of
-the platform takes public pages offline, In your own cloud too.
+The platform also refuses a release with public pages built with a framework older than v0.16.0
+([E-REL-044](../errors/E-REL-044.md)), or on a server whose runner is too old for them
+([E-REL-041](../errors/E-REL-041.md)). A runner that has lost contact with the platform for more
+than 5 minutes closes the public pages it serves until it is back (E-RUN-019), so a longer outage
+of the platform takes public pages offline, In your own cloud too.
 
 ## The group map
 
@@ -181,8 +187,13 @@ any source, the app's own included, `health`, `hr` or `card` in the registry is 
 - E-REL-019, E-REL-020 and E-REL-021: a publish that fails when it is decided, and a release
   that is refused for the same reason.
 - E-REL-040: a publish whose permission list names a connector, which no target provides yet.
-- E-GATE-039 to E-GATE-049: the reasons a release needs approval, as notes, which do not stop a
-  publish.
+- E-GATE-039 to E-GATE-049 and E-GATE-051: the reasons a release needs approval, as notes, which
+  do not stop a publish.
+- E-REL-041 to E-REL-045: a release of an app with public pages that the platform refuses, and
+  no approval overrides.
+- E-RUN-019 to E-RUN-022 and E-MAIL-015: a public page that is closed, a request from another
+  site or with no visitor's address, a limit of the app type, and the app's mail stopped at its
+  limit.
 - E-MAN-024: what is *Not allowed* in any permission list.
 - E-RUN-006: the page of a viewer outside the app's audience.
 

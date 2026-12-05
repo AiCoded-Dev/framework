@@ -175,7 +175,7 @@ security checks, which the change record names too.
 | `tests` | L1 Approved parts only | runs the tests with `-race` | a failing test (E-CHK-004) |
 | `attacks` | L7 Simulated attacks | starts the app it built and attacks it: requests without a session or a role, another viewer on each guarded page, and markup in every field | E-GATE-029 to E-GATE-034 and E-GATE-036 |
 | `personal-data` | L7 Simulated attacks | searches what the app wrote during the attacks, its output and its spans, for what was entered in its forms | E-GATE-035 and E-GATE-037 |
-| `decision` | L10 Approval if needed | decides on the release against the app type: *Pre-approved* or *Needs approval*, with each reason a note (E-GATE-039 to E-GATE-049); see [app types](app-types.md) | an app type, a group or a role that the organisation does not have, or data its source registry does not allow (E-REL-019 to E-REL-021), and a permission list that the platform's rules refuse whatever the app's framework version, such as a data class outside the four (E-MAN-008) or E-MAN-024 |
+| `decision` | L10 Approval if needed | decides on the release against the app type: *Pre-approved* or *Needs approval*, with each reason a note (E-GATE-039 to E-GATE-049 and E-GATE-051); see [app types](app-types.md) | an app type, a group or a role that the organisation does not have, or data its source registry does not allow (E-REL-019 to E-REL-021), public pages that the organisation or the app type does not allow (E-REL-042, E-REL-043) or that are *Not allowed* (E-REL-045), and a permission list that the platform's rules refuse whatever the app's framework version, such as a data class outside the four (E-MAN-008) or E-MAN-024 |
 
 `checkout` and `modules` come first, and a problem in either skips the rest. The steps from
 `check` to `data` run no code of the app, and they run whatever one of them finds, so one
@@ -213,8 +213,8 @@ change record counts the notes, and security sees them, so fix them when you can
   block;
 - E-GATE-025: a directive silences a check;
 - E-GATE-038: a page the simulated attacks did not reach, which the change record lists too;
-- E-GATE-039 to E-GATE-049: why the release *Needs approval*, as [app types](app-types.md)
-  explains;
+- E-GATE-039 to E-GATE-049 and E-GATE-051: why the release *Needs approval*, as
+  [app types](app-types.md) explains;
 - E-MIG-003: a destructive schema change, which makes the release *Needs approval* and stops the
   app briefly while it is applied;
 - E-DATA-001: data from the app's database, its files, its inbox or a secret that the app's mail
@@ -304,16 +304,21 @@ An app whose permission list says `public: true` under `audience` has pages that
 internet may open; see [access](access.md). Its publish passes the same checks, and then:
 
 - every page that becomes public, a new one included, *Needs approval*: the approval card lists
-  them as open to anyone on the internet;
+  them as open to anyone on the internet ([E-GATE-051](../errors/E-GATE-051.md));
 - its release, release request and preview are refused, and no approval overrides it, while the
-  organisation's switch *Public pages allowed* is off, when its app type does not allow public
-  pages, such as the *Internal tool*, when its `go.mod` requires a framework older than v0.16.0,
-  or on a server whose runner is too old for public pages;
+  organisation's switch *Public pages allowed* is off ([E-REL-042](../errors/E-REL-042.md)), when
+  its app type does not allow public pages, such as the *Internal tool*
+  ([E-REL-043](../errors/E-REL-043.md)), when its `go.mod` requires a framework older than v0.16.0
+  ([E-REL-044](../errors/E-REL-044.md)), or on a server whose runner is too old for public pages
+  ([E-REL-041](../errors/E-REL-041.md)); with an outside audience, an outside source, calls between
+  apps or mail outside the organisation's domains it is *Not allowed*
+  ([E-REL-045](../errors/E-REL-045.md));
 - once live, its public pages close when a security admin turns the switch off, and when the
-  runner has lost contact with the platform for more than 5 minutes.
+  runner has lost contact with the platform for more than 5 minutes
+  ([E-RUN-019](../errors/E-RUN-019.md)).
 
 In its preview every page needs a sign-in, as for any app; its public pages then reach the app
-with no viewer, as they do in production, and the limits on anonymous visitors do not apply. See
+with no viewer, as they do in production, and the limits on visitors do not apply. See
 [app types](app-types.md).
 
 `aicoded status --json` and the `release_status` tool give the same in `release`: its `tier`

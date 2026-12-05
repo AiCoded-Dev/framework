@@ -15,20 +15,22 @@ browser ──► company login ──► runner ──► the app's pages
   60 seconds. The app answers a request without a valid token with 401 and never runs a hook for
   it. A token sent by the browser never reaches the app as its own.
 - In an app with public pages, the runner forwards a request for a public page, and for the
-  assets, with an anonymous token: it names no one, has no groups or roles and is marked
-  `Anonymous` (`viewer.Claims.Anonymous` in `aicoded.dev/framework/runnerproto/viewer`), whether
-  or not the browser has a session, and starts no login. The app serves an anonymous token only on
-  a public page, where `auth.Viewer(ctx).Authenticated()` is false, and answers 401 on every other
-  page. On a public page the app drops any identity it was given, so even an employee who is
-  signed in reaches it as no one. An anonymous token never calls another app.
+  assets while the public pages are open, with a viewer token that names no one: it has no
+  subject, groups or roles and is marked `Anonymous` (`viewer.Claims.Anonymous` in
+  `aicoded.dev/framework/runnerproto/viewer`), whether or not the browser has a session, and
+  starts no login. The app serves such a token only on a public page, where
+  `auth.Viewer(ctx).Authenticated()` is false, and answers 401 on every other page. On a public
+  page the app drops any identity it was given, so even an employee who is signed in reaches it
+  as no one. A token that names no one never calls another app
+  ([E-RPC-015](../errors/E-RPC-015.md)).
 - A form post or a live connection to a public page needs the browser to say it comes from the
   app's own site: `Sec-Fetch-Site: same-origin`, or, without that header, an `Origin` equal to
-  the app's address. The runner refuses any other with 403, and marks the one it lets through
-  with the header `runnerproto.SameOriginHeader`, `Aicoded-Same-Origin`, set to
-  `runnerproto.SameOriginValue`, `1`. It removes that header, and every other header whose name
-  starts with `Aicoded-`, from what the browser sent. The app refuses a public post or live
-  connection without the mark (403), before it reads the body. `aicoded dev` marks them the same
-  way.
+  the app's address. The runner refuses any other with 403 ([E-RUN-020](../errors/E-RUN-020.md)),
+  and marks the one it lets through with the header `runnerproto.SameOriginHeader`,
+  `Aicoded-Same-Origin`, set to `runnerproto.SameOriginValue`, `1`. It removes that header, and
+  every other header whose name starts with `Aicoded-`, from what the browser sent. The app
+  refuses a public post or live connection without the mark (403), before it reads the body.
+  `aicoded dev` marks them the same way.
 - Each request is one span, `HTTP <method>` with the attribute `http.path`, and a panic in a
   hook answers 500 and is logged while the app keeps serving.
 - Every answer of the pages carries the security headers: the Content-Security-Policy,
@@ -75,7 +77,8 @@ A `POST` to a layout itself answers 405. See [forms](forms.md).
 On a public page a `POST` is refused unless it comes from the app's own site and carries the
 runner's same-origin mark (403), before the body is read. The access rules admit anyone, and
 there is no form token to check: the mark stands in for it. The runner also limits the body of a
-public request, and the posts of each client and of the app; see [access](access.md).
+public request, and the posts of each client and of the app
+([E-RUN-022](../errors/E-RUN-022.md)); see [access](access.md).
 
 ## The live connection
 
@@ -129,8 +132,8 @@ call "star" over the live connection
 
 Scripts, styles and images are served at `/_aicoded/assets/` to every viewer the runner lets in,
 with no access rule of a page: they are the same for everyone and hold no data. In an app with
-public pages the runner lets anyone fetch them, those of the pages for signed-in people
-included. See [assets](assets.md).
+public pages the runner lets anyone fetch them while the public pages are open, those of the
+pages for signed-in people included. See [assets](assets.md).
 
 ## What runs where
 

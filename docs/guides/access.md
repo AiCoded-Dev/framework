@@ -173,8 +173,8 @@ have public pages and an admin area for its staff.
 - The permission list says `public: true` under `audience` (E-MAN-028), and `internal` names the
   company's people who use the other pages (E-MAN-033); see
   [the permission list](permission-list.md). On the platform the app's type is one that allows
-  public pages, such as *Public site*, and every page that becomes public needs an approval card;
-  see [app types](app-types.md).
+  public pages, such as *Public site*, and every page that becomes public needs an approval card
+  ([E-GATE-051](../errors/E-GATE-051.md)); see [app types](app-types.md).
 
 On a public page the app never learns who the visitor is, even an employee who is signed in:
 `auth.Viewer(ctx)` returns the zero viewer, with `Authenticated()` false, an empty `Subject` and
@@ -189,25 +189,33 @@ no roles or groups. A record a visitor writes has no owner. So:
   show to anyone: no names, no records, no counts from the database and nothing of the viewer.
   Put staff data only in pages and layouts that are not public.
 - Scripts, styles and images, at `/_aicoded/assets/`, are readable by anyone in an app with public
-  pages, those of the admin pages included. They hold no data; keep it so, and pass data to
+  pages while they are open, those of the admin pages included. They hold no data; keep it so, and pass data to
   scripts with `<ssr:json>` on a page that may show it.
 
 A form on a public page has no form token, since there is no viewer to bind one to. The runner
 lets a form post, or the live connection, of a public page through only when the browser says it
 comes from the app's own site, and marks it so for the app; the app refuses a post or live
 connection on a public page without that mark (403). A form on another site that posts to a
-public page is refused. See [the request pipeline](request-pipeline.md).
+public page is refused ([E-RUN-020](../errors/E-RUN-020.md)). See
+[the request pipeline](request-pipeline.md).
 
 The runner, not the app, bounds what anyone on the internet can do, with numbers its app type
 sets. The *Public site* type allows, for each client address, 120 requests and 10 form posts a
 minute, 4 live connections and 60 live messages a minute, and a body of at most 1 MiB; and for
-the app, 1000 public form posts an hour. A client over a limit gets 429. Once the app's hourly
+the app, 1000 public form posts an hour. A client over a limit gets 429, and a body over the
+limit 413 ([E-RUN-022](../errors/E-RUN-022.md)). Once the app's hourly
 posts are used up, its public forms refuse everyone for the rest of the hour, so one visitor can
 close a form for everyone. For the whole app, whoever starts the work, it allows 500 mails,
 1000 calls to outside services, 200 file writes and 500 MiB written an hour, and files of at
-most 10 MiB; when the mail runs out, the app's mail stops until its owner resumes it in the
-console. The runner counts on its own: In your own cloud, with several servers, the limits are up
-to that many times higher.
+most 10 MiB: a call or a write over them fails with E-RUN-022. When the mail runs out, the app's
+mail stops until its owner resumes it in the console ([E-MAIL-015](../errors/E-MAIL-015.md)).
+The runner counts each client by its address, a whole IPv6 /64 as one, and on its own: In your
+own cloud, with several servers, the limits are up to that many times higher.
+
+While the organisation's security admin has turned public pages off, and while the runner has
+lost contact with the platform for more than 5 minutes, a public page answers 403 to everyone
+([E-RUN-019](../errors/E-RUN-019.md)). A request that reaches the runner without the visitor's
+address is refused ([E-RUN-021](../errors/E-RUN-021.md)).
 
 An app with public pages also may not:
 
@@ -215,7 +223,7 @@ An app with public pages also may not:
 - read an outside source, a `connector:` in `data` (E-MAN-031);
 - let outside people sign in, an `external` audience (E-MAN-030);
 - mail domains outside the organisation's own: the security checks make such a release
-  *Not allowed*.
+  *Not allowed* ([E-REL-045](../errors/E-REL-045.md)).
 
 On your computer, `aicoded dev` serves a public page to anyone whichever persona you chose, and
 its persona `anonymous` has not signed in; see [aicoded dev](dev.md).
@@ -272,3 +280,6 @@ The access rule of `/users` is what keeps them out. Check roles in access rules,
 - [E-GEN-056](../errors/E-GEN-056.md), [E-GEN-057](../errors/E-GEN-057.md) and
   [E-LINT-014](../errors/E-LINT-014.md): `role="public"` with other rules, below a rule that is
   not public, and an owner check without `Authenticated()`.
+- [E-RUN-019](../errors/E-RUN-019.md) to [E-RUN-022](../errors/E-RUN-022.md) and
+  [E-MAIL-015](../errors/E-MAIL-015.md): what the runner answers on public pages, and the app's
+  mail stopped at its limit.

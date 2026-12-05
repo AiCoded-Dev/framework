@@ -16,10 +16,13 @@ Changes to the API that AI assistants build apps with. Newest first.
   app with public pages) and E-LINT-014 (below). E-MAN-024 now means an `audience` that lists no
   one and has no `public: true`. On a public page `auth.Viewer(ctx)` is the zero viewer, even for
   an employee who is signed in; a public layout must show nothing it would not show to anyone. On
-  the platform the app's type must allow public pages, such as *Public site*, the organisation must
-  turn on *Public pages allowed*, every new public page needs an approval card, and the runner
-  limits what anonymous visitors do. `guides/access`, `tasks/public-form` and the example
-  event-signup show how.
+  the platform the app's type must allow public pages, such as *Public site* (E-REL-043), the
+  organisation must turn on *Public pages allowed* (E-REL-042), the app needs this framework or a
+  newer one (E-REL-044) and a server whose runner serves public pages (E-REL-041), every new
+  public page needs an approval card (E-GATE-051), public pages with an outside audience, an
+  outside source, calls between apps or mail outside the organisation are *Not allowed*
+  (E-REL-045), and the runner limits what visitors do. `guides/access`, `tasks/public-form` and
+  the example event-signup show how.
 - E-LINT-014 is a new rule that existing apps may now fail on their next publish: check
   `viewer.Authenticated()` before comparing `Subject`, with `==` or `!=`, in a `switch`, or with
   `strings.EqualFold` or `strings.Compare`. Allow with

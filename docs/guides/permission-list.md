@@ -229,9 +229,10 @@ access:
 
 Mail from an app with public pages goes only to the organisation's own domains. `aicoded check`
 does not know them, so the security checks make a release with any other domain in
-`email.to_domains` *Not allowed*. On the platform, the app's `class` names an app type that
-allows public pages, such as `public-site`, and the organisation has turned on *Public pages
-allowed*; see [app types](app-types.md) and [access](access.md).
+`email.to_domains` *Not allowed* ([E-REL-045](../errors/E-REL-045.md)). On the platform, the
+app's `class` names an app type that allows public pages, such as `public-site`
+([E-REL-043](../errors/E-REL-043.md)), and the organisation has turned on *Public pages allowed*
+([E-REL-042](../errors/E-REL-042.md)); see [app types](app-types.md) and [access](access.md).
 
 ## How the app is held to it
 
@@ -264,7 +265,7 @@ without reading its code.
   the approver sees which key goes to which outside service. The runner lets in only the people
   `audience` names, through the organisation's group map, and lets anyone open only the pages
   that `access` marks `public: true`, in an app whose `audience` says `public: true`: every page
-  that becomes public needs an approval card.
+  that becomes public needs an approval card (E-GATE-051).
 - The platform records the other fields, `owner`, `schedule`, `size`, `resources` and `ttl`,
   and shows each change to the permission list in the app's change record. Holding the app to
   them comes later, with limits. Until the platform runs schedules, a release to production

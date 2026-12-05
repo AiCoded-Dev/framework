@@ -168,12 +168,12 @@ up for an open day at `/signup` and organisers list the sign-ups at `/admin`.
    - The hook never reads the viewer: on a public page `auth.Viewer(ctx)` is the zero viewer,
      even for an employee who is signed in. If you compare `Subject` anywhere, check
      `Authenticated()` first (E-LINT-014).
-   - The form has no form token. The runner lets the post through only from the app's own site,
-     and the app refuses one without its mark.
-   - The runner limits each client's requests and posts, and the app's posts an hour. Once the
-     app's posts for the hour are used up, the form refuses everyone for the rest of the hour.
-     Mail is limited per hour too, and stops when the limit is reached until the app's owner
-     resumes it in the console.
+   - The form has no form token. The runner lets the post through only from the app's own site
+     (E-RUN-020), and the app refuses one without its mark.
+   - The runner limits each client's requests and posts, and the app's posts an hour (E-RUN-022).
+     Once the app's posts for the hour are used up, the form refuses everyone for the rest of the
+     hour. Mail is limited per hour too, and stops when the limit is reached until the app's owner
+     resumes it in the console (E-MAIL-015).
 6. List the requests on a page that only staff open. Its own rule is not public, so the company
    login lets in only people with the role:
 
@@ -218,7 +218,7 @@ up for an open day at `/signup` and organisers list the sign-ups at `/admin`.
   the form. The dev UI's Mail page shows `New sign-up for the open day`. `/admin` answers 401.
 - Choose a persona with the role `organisers`: `/admin` lists the sign-up, and `/signup` still
   shows no one, since a public page sees no viewer whichever persona you chose.
-- A form sent from another site gets 403.
+- A form sent from another site gets 403, with E-RUN-020.
 
 ## See also
 
@@ -227,3 +227,6 @@ up for an open day at `/signup` and organisers list the sign-ups at `/admin`.
   card for each new public page.
 - [Send mail after a write](email-after-a-write.md): commit, then mail with an idempotency key.
 - [event-signup](../../examples/event-signup): the whole app.
+- [E-RUN-020](../errors/E-RUN-020.md), [E-RUN-022](../errors/E-RUN-022.md) and
+  [E-MAIL-015](../errors/E-MAIL-015.md): a form sent from another site, a limit reached, and the
+  app's mail stopped at its limit.
