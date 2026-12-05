@@ -89,3 +89,28 @@ func Must(ctx context.Context, row Row) bool {
 	}
 	return v.Subject == row.Owner
 }
+
+// UserID is a viewer's Subject kept as its own type.
+type UserID string
+
+// Polarity allows the owner under Authenticated() && and refuses anyone else under
+// !Authenticated() ||, also through ! and a conversion.
+func Polarity(ctx context.Context, row Row) bool {
+	v := auth.Viewer(ctx)
+	_ = !v.Authenticated() || !(v.Subject == row.Owner)
+	_ = !(v.Authenticated() && v.Subject == row.Owner)
+	return v.Authenticated() && UserID(v.Subject) == UserID(row.Owner)
+}
+
+// Cases compares in the cases of a switch after the viewer is known to be signed in.
+func Cases(ctx context.Context, row Row) error {
+	v := auth.Viewer(ctx)
+	if !v.Authenticated() {
+		return errForbidden
+	}
+	switch row.Owner {
+	case "x", v.Subject:
+		return nil
+	}
+	return nil
+}

@@ -111,8 +111,8 @@ var rules = []Rule{
 		Code:  "E-LINT-014",
 		Title: "owner check without Authenticated()",
 		Dont:  "Compare the viewer's Subject with a record's owner, with == or !=, in a switch or with strings.EqualFold or strings.Compare, where the code has not checked Authenticated() first: on a public page the viewer is not signed in and has an empty Subject, which matches every record that has no owner.",
-		Do:    "Check viewer.Authenticated() first: in the same && chain, as in viewer.Authenticated() && viewer.Subject == owner, or with an if that returns when it is false.",
-		Fix:   "check viewer.Authenticated() first: write viewer.Authenticated() && viewer.Subject == owner, or return before the comparison when !viewer.Authenticated()",
+		Do:    "Check viewer.Authenticated() first: allow the owner with viewer.Authenticated() && viewer.Subject == owner, refuse anyone else when !viewer.Authenticated() or viewer.Subject != owner, in that order in one condition, or return before the comparison when !viewer.Authenticated().",
+		Fix:   "check viewer.Authenticated() first: allow with viewer.Authenticated() && viewer.Subject == owner, refuse with !viewer.Authenticated() || viewer.Subject != owner, or return before the comparison when !viewer.Authenticated()",
 	},
 }
 

@@ -9,22 +9,34 @@ runs, since a function written for a staff page can later be called from a publi
 
 Lint reads, in hand-written and generated files, every comparison of the `Subject` of the
 viewer, a value of the type `auth.Viewer` returns, with a value that is not a constant: with `==`
-or `!=`, as the tag of a `switch`, and with `strings.EqualFold` or `strings.Compare`. It accepts
-the comparison only where `Authenticated()` of the same viewer is true:
+or `!=`, in a `switch`, as its tag or as one of its cases, and with `strings.EqualFold` or
+`strings.Compare`, also when `Subject` is converted, as in `UserID(viewer.Subject)`, or passed
+through `strings.ToLower`, `strings.ToUpper` or `strings.TrimSpace`. It accepts the comparison
+only where `Authenticated()` of the same viewer is true, and with the result that keeps a visitor
+who is not signed in out:
 
-- in an `&&` chain that also holds `viewer.Authenticated()`, before or after the comparison;
-- after `!viewer.Authenticated() ||` in the same `||` chain, or in a `switch` without a tag after
-  a `case !viewer.Authenticated():`;
-- in the body of `if viewer.Authenticated() { … }`, or in the `else` of
-  `if !viewer.Authenticated() { … }`;
-- after `if !viewer.Authenticated() { … }`, in the same block or one that encloses the
-  comparison, when the body of that `if` ends in `return` or `panic`.
+- To allow the owner, write `viewer.Authenticated() && viewer.Subject == owner`, in either order
+  of the `&&` chain, or compare with `==` in the body of `if viewer.Authenticated() { … }`. The
+  chain is false for a visitor who is not signed in.
+- To refuse anyone else, write `!viewer.Authenticated() || viewer.Subject != owner`. The chain is
+  true for a visitor who is not signed in.
+- After `if !viewer.Authenticated() { … }` whose body ends in `return` or `panic`, in the same
+  block or one that encloses the comparison, in its `else`, or in a `switch` without a tag after
+  a `case !viewer.Authenticated():`, any comparison is accepted.
+
+The other way round is refused: `viewer.Authenticated() && viewer.Subject != owner` is false for
+a visitor who is not signed in, so a check such as
+`if viewer.Authenticated() && note.Owner != viewer.Subject { return web.Forbidden() }` lets them
+through, and `!viewer.Authenticated() || viewer.Subject == owner` is true for them. A `!` between
+the comparison and the chain counts: `!(viewer.Subject == owner)` is a test for anyone else.
+`strings.EqualFold` counts as `==` and `strings.Compare` as `!=`.
 
 The same viewer means the same expression: a check on `v` does not cover a comparison on `p`,
 even when `p := &v`. Comparing `Subject` with a constant, such as `viewer.Subject == ""`, is not
 an owner check. Lint does not see a `Subject` copied into a variable or a field and compared
-there, passed to SQL, looked up in a map or searched for in a list, or a viewer variable
-reassigned between the check and the comparison.
+there, passed through a function other than a conversion and the three above, passed to SQL,
+looked up in a map or searched for in a list, or a viewer variable reassigned between the check
+and the comparison.
 
 ```go
 viewer := auth.Viewer(ctx)
@@ -40,4 +52,4 @@ if !viewer.Authenticated() || note.Owner != viewer.Subject {
 }
 ```
 
-**Fix:** check viewer.Authenticated() first: write viewer.Authenticated() && viewer.Subject == owner, or return before the comparison when !viewer.Authenticated()
+**Fix:** check viewer.Authenticated() first: allow with viewer.Authenticated() && viewer.Subject == owner, refuse with !viewer.Authenticated() || viewer.Subject != owner, or return before the comparison when !viewer.Authenticated()

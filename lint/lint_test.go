@@ -1013,8 +1013,8 @@ func TestCookies(t *testing.T) {
 func TestOwnerCheck(t *testing.T) {
 	const owner = ": E-LINT-014: the viewer's Subject is compared before Authenticated() is checked"
 	var want []string
-	for _, line := range []int{24, 25, 26, 27, 28, 29, 30, 31, 37, 48, 53, 69, 72, 74} {
+	for _, line := range []int{24, 25, 26, 27, 28, 29, 30, 31, 37, 48, 53, 69, 72, 74, 83, 87, 91, 92, 94, 97, 98, 99} {
 		want = append(want, "bad/bad.go:"+strconv.Itoa(line)+owner)
 	}
-	assert.Equal(t, want, only("E-LINT-014", run(t, "owner")), "good checks Authenticated() in the same && chain, in an earlier || or case, in an enclosing if, or returns or panics before")
+	assert.Equal(t, want, only("E-LINT-014", run(t, "owner")), "good allows the owner under Authenticated() && and refuses anyone else under !Authenticated() ||, checks in an earlier case or an enclosing if, or returns or panics before")
 }
