@@ -6,7 +6,8 @@ has more than one `<ssr:access>`. The syntax is `<ssr:access role="a,b" guard="t
 `<ssr:access role="a,b" shared="true"/>`. `role` lists the roles, separated by commas, and the
 viewer needs one of them. A role name is lower-case letters, digits and `-`, starting with a
 letter, at most 63 characters long. `*` stands alone and admits every viewer the company login
-lets into the app. `guard="true"` is optional and declares the route's `Guard` method, which runs
+lets into the app. `public` is not a role name: `role="public"` opens the page to anyone on the
+internet and stands alone too (E-GEN-056). `guard="true"` is optional and declares the route's `Guard` method, which runs
 after the role checks. `shared="true"` is optional and says that everyone the rules admit may see
 every record of a page with an id in its URL (E-GEN-054). Rules on a path are combined: the
 viewer needs a role from every rule on the path from `pages/` to the page. The rule always

@@ -79,13 +79,17 @@ func checkSnapshot(caller, callerDir, app, appDir string) error {
 // of them held by another app of the workspace: the apps of workspace, by name, or with nil the
 // apps in the folders next to the app's folder. It runs before anything is written, so the app's
 // .aicoded/rpc.json never records a change that breaks a caller. An app without a permission
-// list has no name, so no app holds a snapshot of it.
+// list has no name, so no app holds a snapshot of it. The permission list is checked as this run
+// writes it.
 func (g *gen) compatible(workspace map[string]string) error {
 	path := filepath.Join(g.app.Dir, manifest.FileName)
 	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	m, err := manifest.Load(path)
+	if g.manifest != nil {
+		m, err = manifest.Parse(path, g.manifest)
+	}
 	if err != nil {
 		return err
 	}

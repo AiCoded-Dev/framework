@@ -137,7 +137,10 @@ func (g *gen) route(r *Route) ([]byte, error) {
 	b.WriteStringLn("")
 
 	b.WriteString("func (rt *route) Access() web.Access { return web.Access{")
-	if access != nil {
+	switch {
+	case access != nil && access.Public:
+		b.WriteString("Public: true")
+	case access != nil:
 		b.WriteString("Roles: []string{" + quoteAll(access.Roles) + "}")
 	}
 	b.WriteStringLn("} }")

@@ -60,6 +60,11 @@ The permission list uses these codes for what its fields may hold:
 - E-MAN-033: an app with public pages and a page that is not public, with no one under
   `internal` in `audience`.
 
+Public pages use these generator codes:
+
+- E-GEN-056: `role="public"` with another role, `guard="true"` or `shared="true"`.
+- E-GEN-057: `role="public"` below a template whose rule is not public.
+
 Signing in to the platform uses these codes:
 
 - E-CLI-004: no sign-in to the platform, or one that has ended.

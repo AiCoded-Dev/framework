@@ -98,8 +98,8 @@ func TestOneWrapperPerElement(t *testing.T) {
 
 func TestFixes(t *testing.T) {
 	retired := map[int]bool{44: true}
-	assert.Len(t, fixes, 55-len(retired))
-	for n := 1; n <= 55; n++ {
+	assert.Len(t, fixes, 57-len(retired))
+	for n := 1; n <= 57; n++ {
 		code := fmt.Sprintf("E-GEN-%03d", n)
 		if retired[n] {
 			assert.Empty(t, Fix(code), code)
@@ -243,6 +243,10 @@ func TestAccessAttribute(t *testing.T) {
 		`<ssr:access role="a" shared/>`:                "E-GEN-031",
 		`<ssr:access role="a" roles="b"/>`:             "E-GEN-031",
 		`<ssr:access role="a" ssr:if="x"/>`:            "E-GEN-031",
+		`<ssr:access role="public, a"/>`:               "E-GEN-056",
+		`<ssr:access role="*,public"/>`:                "E-GEN-056",
+		`<ssr:access role="public" guard="true"/>`:     "E-GEN-056",
+		`<ssr:access role="public" shared="true"/>`:    "E-GEN-056",
 	} {
 		_, err := parse(t, src)
 		assert.Equal(t, want, errs.Code(err), src)
@@ -266,10 +270,18 @@ func TestAccess(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, &Access{Roles: []string{"staff"}, Shared: true, Line: 1}, tpl.Access())
 
+	var e *errs.Error
+	tpl, err = parse(t, `<ssr:access role=" public "/>`)
+	require.NoError(t, err)
+	assert.Equal(t, &Access{Public: true, Line: 1}, tpl.Access())
+
+	_, err = parse(t, `<ssr:access role="public,staff"/>`)
+	require.ErrorAs(t, err, &e)
+	assert.Equal(t, `role="public,staff": "public" opens the page to anyone on the internet, so it stands alone, without other roles, guard="true" or shared="true"`, e.Msg)
+
 	assert.NotContains(t, pageCode(t, `<p>a</p><ssr:access role="*"/>`), "access", "the tag renders nothing")
 
 	_, err = parse(t, "<p>a</p>\n<ssr:access role=\"a\"/>\n<ssr:access role=\"b\"/>")
-	var e *errs.Error
 	require.ErrorAs(t, err, &e)
 	assert.Equal(t, "pages/x/index.html:3", e.Pos)
 	assert.Equal(t, "a second <ssr:access>; the first is at line 2", e.Msg)

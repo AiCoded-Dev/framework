@@ -245,6 +245,10 @@ func TestRouteAccess(t *testing.T) {
 	assert.Contains(t, string(g.files["pages/b/route_gen.go"]), `return web.Access{Roles: []string{"x", "y"}} }`)
 }
 
+func TestRouteAccessPublic(t *testing.T) {
+	assert.Contains(t, routeCode(t, `<ssr:access role="public"/>`), "return web.Access{Public: true} }")
+}
+
 func TestRouteGuard(t *testing.T) {
 	code := routeCode(t, `<ssr:access role="*" guard="true"/>`)
 	assert.Contains(t, code, "\tGuard(ctx context.Context, r *web.Request) error\n")

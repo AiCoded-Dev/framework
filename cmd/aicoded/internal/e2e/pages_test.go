@@ -14,7 +14,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"aicoded.dev/framework/cmd/aicoded/internal/check"
 	"aicoded.dev/framework/cmd/aicoded/internal/devapi"
+	"aicoded.dev/framework/cmd/aicoded/internal/generate"
 )
 
 func TestPagesRender(t *testing.T) {
@@ -86,6 +88,56 @@ access:
     guard: true
     calls: ["star"]
 `, string(data))
+}
+
+// An app with a public page and a page for organisers generates, builds and passes aicoded check.
+func TestPublicPageGenerates(t *testing.T) {
+	requireGo(t)
+	checkout, err := filepath.Abs(filepath.Join("..", "..", "..", ".."))
+	require.NoError(t, err)
+	gomod := regexp.MustCompile(`(?m)^replace aicoded.dev/framework => .*$`).ReplaceAllLiteralString(
+		strings.Replace(readFile(t, filepath.Join("testdata", "site", "go.mod")), "module site", "module events", 1),
+		"replace aicoded.dev/framework => "+checkout)
+	root := t.TempDir()
+	dir := filepath.Join(root, "events")
+	for name, text := range map[string]string{
+		"go.mod":                  gomod,
+		"go.sum":                  readFile(t, filepath.Join("testdata", "site", "go.sum")),
+		"main.go":                 "package main\n\nimport (\n\t\"aicoded.dev/framework/app\"\n\n\t\"events/pages\"\n)\n\nfunc main() {\n\tapp.Main(app.Options{Handler: pages.NewHandler()})\n}\n",
+		"aicoded.yaml":            "app: events\naudience: {public: true, internal: [everyone]}\n",
+		"pages/index.html":        `<!doctype html><html lang="en"><head><meta charset="utf-8"><ssr:access role="public"/><title>Events</title></head><body><ssr:content default="events"/></body></html>`,
+		"pages/events/index.html": `<ssr:access role="public"/><h1>Events</h1>`,
+		"pages/admin/index.html":  `<ssr:access role="organisers"/><h1>Admin</h1>`,
+	} {
+		require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o750))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600))
+	}
+
+	_, err = generate.Run(dir, generate.Options{})
+	require.NoError(t, err)
+	assert.Equal(t, `app: events
+audience: {public: true, internal: [everyone]}
+# access is written by aicoded generate from <ssr:access>; do not edit it
+access:
+  "/":
+    public: true
+  "/admin":
+    require: ["organisers"]
+  "/events":
+    public: true
+`, readFile(t, filepath.Join(dir, "aicoded.yaml")))
+	r, err := check.Run(t.Context(), root, check.Options{Frozen: true, FrameworkDir: checkout})
+	require.NoError(t, err)
+	var out strings.Builder
+	require.NoError(t, r.WriteText(&out))
+	assert.True(t, r.OK(), out.String())
+}
+
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	return string(data)
 }
 
 // Defect 1: a valid token from a page the viewer may open does not reach the Process hook of

@@ -26,15 +26,16 @@ type accessEntry struct {
 	Guard   bool
 	Shared  bool
 	Calls   []string
+	Public  bool
 }
 
 // accessMap returns the access entry of every page a viewer can open, keyed by URL pattern. A
-// layout with pages below it only redirects and has no entry.
+// layout with pages below it only redirects and has no entry, unless its path is public.
 func accessMap(routes []*Route) map[string]accessEntry {
 	byPath := routeIndex(routes)
 	out := map[string]accessEntry{}
 	for _, r := range routes {
-		if !redirects(r, byPath) {
+		if !redirects(r, byPath) || onPublicPath(r.Path, byPath) {
 			out[pattern(r.Path)] = accessOf(r, byPath)
 		}
 	}
@@ -56,33 +57,36 @@ func redirects(r *Route, byPath map[string]*Route) bool {
 	return r.Template.GetContentNode() != nil && hasPagesBelow(r.Path, byPath)
 }
 
-// accessOf returns the access entry of the route r. require holds every rule on the path that
-// does not admit every viewer, root first, each as its roles joined by "|"; guard tells whether
-// a Guard runs on the path; shared tells whether the nearest template from the route's own up to
-// its deepest parameter folder that declares guard="true" or shared="true" declares
-// shared="true"; calls names the calls of the routes that render the page.
+// accessOf returns the access entry of the route r. On a public path it is public and has no
+// rules. Otherwise require holds every rule on the path but "*" and role="public", root first,
+// each as its roles joined by "|"; guard tells whether a Guard runs on the path; shared tells
+// whether the nearest template from the route's own up to its deepest parameter folder that
+// declares guard="true" or shared="true" declares shared="true". calls names the calls of the
+// routes that render the page.
 func accessOf(r *Route, byPath map[string]*Route) accessEntry {
 	var e accessEntry
 	segs := segments(r.Path)
-	for i := 0; i <= len(segs); i++ {
-		x := byPath["/"+strings.Join(segs[:i], "/")]
-		if x == nil || x.Template.Access() == nil {
-			continue
+	if e.Public = onPublicPath(r.Path, byPath); !e.Public {
+		for i := 0; i <= len(segs); i++ {
+			x := byPath["/"+strings.Join(segs[:i], "/")]
+			if x == nil || x.Template.Access() == nil {
+				continue
+			}
+			a := x.Template.Access()
+			e.Guard = e.Guard || a.Guard
+			if a.Public || slices.Contains(a.Roles, "*") {
+				continue
+			}
+			rule := strings.Join(slices.Compact(slices.Sorted(slices.Values(a.Roles))), "|")
+			if !slices.Contains(e.Require, rule) {
+				e.Require = append(e.Require, rule)
+			}
 		}
-		a := x.Template.Access()
-		e.Guard = e.Guard || a.Guard
-		if slices.Contains(a.Roles, "*") {
-			continue
+		if len(e.Require) == 0 {
+			e.Require = []string{"*"}
 		}
-		rule := strings.Join(slices.Compact(slices.Sorted(slices.Values(a.Roles))), "|")
-		if !slices.Contains(e.Require, rule) {
-			e.Require = append(e.Require, rule)
-		}
+		e.Shared = shared(segs, byPath)
 	}
-	if len(e.Require) == 0 {
-		e.Require = []string{"*"}
-	}
-	e.Shared = shared(segs, byPath)
 	calls := map[string]bool{}
 	for _, x := range chain(r.Path, byPath) {
 		for _, c := range x.Template.Calls() {
@@ -93,6 +97,21 @@ func accessOf(r *Route, byPath map[string]*Route) accessEntry {
 		e.Calls = slices.Sorted(maps.Keys(calls))
 	}
 	return e
+}
+
+// onPublicPath reports whether the path to the route at p is public: the route's own rule is
+// role="public", and so is every rule above it.
+func onPublicPath(p string, byPath map[string]*Route) bool {
+	if a := byPath[p].Template.Access(); a == nil || !a.Public {
+		return false
+	}
+	segs := segments(p)
+	for i := range segs {
+		if x := byPath["/"+strings.Join(segs[:i], "/")]; x != nil && x.Template.Access() != nil && !x.Template.Access().Public {
+			return false
+		}
+	}
+	return true
 }
 
 // shared reports whether the nearest template from the route at segs up to its deepest
@@ -127,6 +146,9 @@ func accessSection(m map[string]accessEntry) ([]byte, error) {
 	for _, k := range slices.Sorted(maps.Keys(m)) {
 		e := m[k]
 		v := &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{plain("require"), list(e.Require)}}
+		if e.Public {
+			v.Content = []*yaml.Node{plain("public"), yes()}
+		}
 		if e.Guard {
 			v.Content = append(v.Content, plain("guard"), yes())
 		}

@@ -14,6 +14,8 @@ import (
 // every viewer the company login lets into the app.
 type Access struct {
 	Roles []string
+	// Public is role="public": the route is open to anyone on the internet.
+	Public bool
 }
 
 func (a Access) allows(v identity.Identity) bool {

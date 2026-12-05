@@ -48,12 +48,13 @@ var (
 
 // Access is a template's <ssr:access> rule: the viewer needs one of Roles, "*" admits every
 // viewer, Guard declares the route's Guard method, and Shared says that every viewer the rules
-// admit may see every record of the route and of the routes below it. Line is the line of the
-// tag.
+// admit may see every record of the route and of the routes below it. Public is role="public",
+// which opens the route to anyone on the internet and has no Roles. Line is the line of the tag.
 type Access struct {
 	Roles  []string
 	Guard  bool
 	Shared bool
+	Public bool
 	Line   int
 }
 
@@ -473,8 +474,8 @@ func (p *parser) nesting() string {
 	return ""
 }
 
-// accessTag reads the template's one <ssr:access role="a,b" guard="true"/> or
-// <ssr:access role="a,b" shared="true"/>. It renders nothing.
+// accessTag reads the template's one <ssr:access role="a,b" guard="true"/>,
+// <ssr:access role="a,b" shared="true"/> or <ssr:access role="public"/>. It renders nothing.
 func (p *parser) accessTag(attrs []tagAttr) error {
 	if in := p.nesting(); in != "" {
 		return p.fail("E-GEN-031", "<ssr:access> is inside %s; the rule always applies, so it must not be nested", in)
@@ -511,6 +512,12 @@ func (p *parser) accessTag(attrs []tagAttr) error {
 			return p.fail("E-GEN-031", "role %q is not a lower-case name or *", r)
 		}
 		a.Roles = append(a.Roles, r)
+	}
+	if slices.Contains(a.Roles, "public") {
+		if len(a.Roles) > 1 || a.Guard || a.Shared {
+			return p.fail("E-GEN-056", `role=%q: "public" opens the page to anyone on the internet, so it stands alone, without other roles, guard="true" or shared="true"`, role)
+		}
+		a.Roles, a.Public = nil, true
 	}
 	if len(a.Roles) > 1 && slices.Contains(a.Roles, "*") {
 		return p.fail("E-GEN-031", `role %q: "*" admits every viewer, so it stands alone`, role)

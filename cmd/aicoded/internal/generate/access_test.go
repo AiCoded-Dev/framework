@@ -66,9 +66,29 @@ func TestAccessMapGuardAndRepeats(t *testing.T) {
 	}, accessMap(rs), "a gate's guard runs for the pages below it; a rule is listed once")
 }
 
+func TestAccessMapPublic(t *testing.T) {
+	rs, err := discover(newApp(t, map[string]string{
+		"pages/index.html":           `<!doctype html><html><head><ssr:access role="public"/><ssr:assets/></head><body><ssr:content default="book"/></body></html>`,
+		"pages/book/index.html":      `<ssr:access role="public"/><ssr:call name="seats" in="int" out="int"/><p>book</p>`,
+		"pages/book/n_id/index.html": `<ssr:access role="public"/><p>event</p>`,
+		"pages/about/index.html":     `<p>no rule of its own</p>`,
+		"pages/admin/index.html":     `<ssr:access role="staff"/><ssr:content/>`,
+		"pages/admin/s_x/index.html": `<ssr:access role="*" guard="true"/><p>x</p>`,
+	}), noImages)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]accessEntry{
+		"/":          {Public: true},
+		"/book":      {Public: true, Calls: []string{"seats"}},
+		"/book/{id}": {Public: true},
+		"/about":     {Require: []string{"*"}},
+		"/admin/{x}": {Require: []string{"staff"}, Guard: true},
+	}, accessMap(rs), "a public layout has an entry for its own URL and adds no rule to the pages below it that are not public")
+}
+
 func TestAccessSectionIsSpliced(t *testing.T) {
 	section, err := accessSection(map[string]accessEntry{
 		"/":           {Require: []string{"*"}},
+		"/book":       {Public: true, Calls: []string{"seats"}},
 		"/notes/{id}": {Require: []string{"editor"}, Guard: true, Calls: []string{"star"}},
 		"/tags/{tag}": {Require: []string{"editor"}, Shared: true, Calls: []string{"count"}},
 	})
@@ -78,6 +98,9 @@ func TestAccessSectionIsSpliced(t *testing.T) {
 access:
   "/":
     require: ["*"]
+  "/book":
+    public: true
+    calls: ["seats"]
   "/notes/{id}":
     require: ["editor"]
     guard: true
@@ -151,6 +174,17 @@ func TestGenerateWritesAccess(t *testing.T) {
 	again, err := os.Stat(manifest)
 	require.NoError(t, err)
 	assert.Equal(t, info.ModTime(), again.ModTime(), "an unchanged section is not rewritten")
+}
+
+func TestGenerateOpensPublicPages(t *testing.T) {
+	app := newApp(t, map[string]string{
+		"aicoded.yaml":     "app: site\naudience: {public: true}\n",
+		"pages/index.html": doc(`<ssr:access role="public"/>`),
+	})
+	require.NoError(t, Generate(app.Dir), "the permission list is checked as it will be written")
+	after, err := os.ReadFile(filepath.Join(app.Dir, "aicoded.yaml"))
+	require.NoError(t, err)
+	assert.Contains(t, string(after), "access:\n  \"/\":\n    public: true\n")
 }
 
 func TestGenerateKeepsModules(t *testing.T) {

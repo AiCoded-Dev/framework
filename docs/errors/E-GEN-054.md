@@ -11,6 +11,9 @@ its own `<ssr:access>` or on that of a template between it and its deepest param
 - `shared="true"` when everyone the access rules admit may see every record, such as a staff
   directory that every member of `staff` reads.
 
+A public page (`role="public"`, E-GEN-057) needs neither: it shows every record to anyone. A
+page below it that is not public still needs one of its own.
+
 A declaration on a layout covers the pages below it. Only a declaration from the deepest
 parameter folder down counts, since that parameter names the record the page shows: a `Guard` on
 `pages/tickets/` runs for `/tickets/{id}` too, but does not say whose ticket the page shows.

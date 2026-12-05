@@ -32,12 +32,13 @@ var reservedFolders = map[string]bool{"__ws": true, "_aicoded": true}
 
 // discover finds the routes under the app's pages/ folder, sorted by path. It refuses reserved
 // folder names, folders Go tools skip, a page with no access rule on its path, an access rule
-// that adds nothing to a rule above it, a route with a parameter in its URL that does not say
-// whose records it shows, shared="true" where it means nothing, a Guard method the route does
-// not declare, a default page that is not a page below its layout, two parameter folders in one
-// folder, folder names Go code cannot use, two pages with one route key, live values the page
-// cannot show or write and <ssr:assets/> or <ssr:content/> inside a condition or loop. It
-// reports every problem of the run together as Diagnostics.
+// that adds nothing to a rule above it, role="public" below a rule that is not, a route with a
+// parameter in its URL that does not say whose records it shows, shared="true" where it means
+// nothing, a Guard method the route does not declare, a default page that is not a page below
+// its layout, two parameter folders in one folder, folder names Go code cannot use, two pages
+// with one route key, live values the page cannot show or write and <ssr:assets/> or
+// <ssr:content/> inside a condition or loop. It reports every problem of the run together as
+// Diagnostics.
 func discover(app App, image func(routeDir, src string) (string, error)) ([]*Route, error) {
 	pages := filepath.Join(app.Dir, "pages")
 	var (
@@ -104,6 +105,9 @@ func discover(app App, image func(routeDir, src string) (string, error)) ([]*Rou
 			diags = append(diags, diag(templatePos(r.Path), "E-GEN-030", "%s has no access rule on its path", r.Path))
 		}
 		if e := addsNothing(r, routes); e != nil {
+			diags = append(diags, e)
+		}
+		if e := publicUnderRule(r, routes); e != nil {
 			diags = append(diags, e)
 		}
 		if e := undeclared(r, routes, broken); e != nil {
@@ -184,11 +188,12 @@ func open(p string, routes map[string]*Route, broken map[string]bool) bool {
 // addsNothing refuses a route's own access rule that adds nothing to a rule above it on the
 // path, since every rule on the path applies: a list of two or more different roles that
 // includes every role of that rule, as a list admits anyone with one of its roles, or "*"
-// without guard="true" or shared="true" below a rule that is not "*". It reports the nearest
-// such rule above.
+// without guard="true" or shared="true" below a rule that is not "*" or role="public". It
+// reports the nearest such rule above. role="public" admits more than any other rule, so no rule
+// adds nothing to it, and role="public" itself is publicUnderRule's.
 func addsNothing(r *Route, routes map[string]*Route) *errs.Error {
 	c := r.Template.Access()
-	if c == nil {
+	if c == nil || c.Public {
 		return nil
 	}
 	star := c.Roles[0] == "*"
@@ -202,7 +207,7 @@ func addsNothing(r *Route, routes map[string]*Route) *errs.Error {
 			continue
 		}
 		p := routes[q].Template.Access()
-		if star && p.Roles[0] == "*" || !star && !includes(c.Roles, p.Roles) {
+		if p.Public || star && p.Roles[0] == "*" || !star && !includes(c.Roles, p.Roles) {
 			continue
 		}
 		above := templateFile(q)
@@ -238,14 +243,37 @@ func addsNothing(r *Route, routes map[string]*Route) *errs.Error {
 	return nil
 }
 
+// publicUnderRule refuses role="public" below a rule that is not role="public": every rule on
+// the path applies, so no visitor who is not signed in ever passes it. It reports the nearest
+// such rule above.
+func publicUnderRule(r *Route, routes map[string]*Route) *errs.Error {
+	if a := r.Template.Access(); a == nil || !a.Public {
+		return nil
+	}
+	segs := segments(r.Path)
+	for i := len(segs) - 1; i >= 0; i-- {
+		q := "/" + strings.Join(segs[:i], "/")
+		p := routes[q]
+		if p == nil || p.Template.Access() == nil || p.Template.Access().Public {
+			continue
+		}
+		rule, above := strings.Join(p.Template.Access().Roles, ","), templateFile(q)
+		return errs.At(fmt.Sprintf("%s:%d", templateFile(r.Path), r.Template.Access().Line), "E-GEN-057",
+			fmt.Sprintf("%s is below role=%q in %s, so it is never a public page: every rule on the path applies", r.Path, rule, above),
+			fmt.Sprintf(`move role=%q from %s down to the pages that need it, or move this page out from below it: every <ssr:access> above a public page must be role="public"`, rule, above))
+	}
+	return nil
+}
+
 // undeclared refuses a route with a parameter folder on its path when no template from the
 // deepest parameter folder down to the route's own declares guard="true" or shared="true", so
 // nothing says whose records the route shows. A template there that did not parse has unknown
-// declarations, so the route is not reported.
+// declarations, so the route is not reported, and neither is a route on a public path, which
+// shows every record to anyone.
 func undeclared(r *Route, routes map[string]*Route, broken map[string]bool) *errs.Error {
 	segs := segments(r.Path)
 	param := deepestParam(segs)
-	if param < 0 {
+	if param < 0 || onPublicPath(r.Path, routes) {
 		return nil
 	}
 	for i := param + 1; i <= len(segs); i++ {

@@ -241,6 +241,12 @@ func TestAccessThatAddsNothing(t *testing.T) {
 		{[]string{`role="staff"`, `role="hr"`, `role="staff,hr"`}, "pages/a/b/index.html:2",
 			`role="staff,hr" adds nothing to role="hr" in pages/a/index.html: ` + list,
 			`list only the roles this page adds, such as role="staff"`},
+		{[]string{`role="public"`, `role="staff"`, `role="staff,people"`}, "pages/a/b/index.html:2",
+			`role="staff,people" adds nothing to role="staff" in pages/a/index.html: ` + list,
+			`list only the roles this page adds, such as role="people"`},
+		{[]string{`role="public"`, `role="staff"`, `role="*"`}, "pages/a/b/index.html:2",
+			`role="*" adds nothing to role="staff" in pages/a/index.html: every rule on the path applies`,
+			`remove this <ssr:access>: the rule in pages/a/index.html already decides who may open the page`},
 	} {
 		_, err := discover(newApp(t, ruleChain(c.rules...)), noImages)
 		var d Diagnostics
@@ -260,10 +266,51 @@ func TestAccessThatAddsSomething(t *testing.T) {
 		{`role="staff"`, `role="people"`},
 		{`role="finance,auditor"`, `role="finance"`},
 		{`role="*"`, `role="finance,auditor"`},
+		{`role="public"`, `role="staff"`},
+		{`role="public"`, `role="*"`},
+		{`role="public"`, `role="staff,people"`},
+		{`role="public"`, `role="public"`},
 	} {
 		_, err := discover(newApp(t, ruleChain(rules...)), noImages)
 		assert.NoError(t, err, rules)
 	}
+}
+
+func TestPublicUnderRule(t *testing.T) {
+	for _, c := range []struct {
+		rules         []string
+		pos, msg, fix string
+	}{
+		{[]string{`role="staff"`, `role="public"`}, "pages/a/index.html:2",
+			`/a is below role="staff" in pages/index.html, so it is never a public page: every rule on the path applies`,
+			`move role="staff" from pages/index.html down to the pages that need it, or move this page out from below it: every <ssr:access> above a public page must be role="public"`},
+		{[]string{`role="*"`, `role="public"`}, "pages/a/index.html:2",
+			`/a is below role="*" in pages/index.html, so it is never a public page: every rule on the path applies`,
+			`move role="*" from pages/index.html down to the pages that need it, or move this page out from below it: every <ssr:access> above a public page must be role="public"`},
+		{[]string{`role="public"`, `role="staff,hr"`, `role="public"`}, "pages/a/b/index.html:2",
+			`/a/b is below role="staff,hr" in pages/a/index.html, so it is never a public page: every rule on the path applies`,
+			`move role="staff,hr" from pages/a/index.html down to the pages that need it, or move this page out from below it: every <ssr:access> above a public page must be role="public"`},
+	} {
+		_, err := discover(newApp(t, ruleChain(c.rules...)), noImages)
+		var d Diagnostics
+		if assert.ErrorAs(t, err, &d, c.rules) && assert.Len(t, d, 1, c.rules) {
+			assert.Equal(t, []string{c.pos, "E-GEN-057", c.msg, c.fix}, []string{d[0].Pos, d[0].Code, d[0].Msg, d[0].Fix})
+		}
+	}
+
+	assert.Equal(t, []string{"pages/a/b/index.html:1 E-GEN-057"}, diags(t, map[string]string{
+		"pages/index.html":     `<ssr:access role="staff"/><ssr:content/>`,
+		"pages/a/index.html":   `<ssr:content/>`,
+		"pages/a/b/index.html": `<ssr:access role="public"/>`,
+	}), "a folder with no rule between does not hide the rule above")
+}
+
+func TestPublicRecords(t *testing.T) {
+	assert.Equal(t, []string{"pages/book/n_id/edit/index.html:1 E-GEN-054"}, diags(t, map[string]string{
+		"pages/book/n_id/index.html":      `<ssr:access role="public"/><ssr:content/>`,
+		"pages/book/n_id/info/index.html": `<ssr:access role="public"/>`,
+		"pages/book/n_id/edit/index.html": `<ssr:access role="staff"/>`,
+	}), "anyone sees every record of a public page; a page below it that is not public still says whose records it shows")
 }
 
 func TestWhoseRecords(t *testing.T) {

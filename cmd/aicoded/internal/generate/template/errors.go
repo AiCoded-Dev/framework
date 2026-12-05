@@ -75,6 +75,8 @@ var fixes = map[string]string{
 	gen(53): `list only the roles this page adds; when it adds none, remove this <ssr:access>, or keep one role with guard="true"`,
 	gen(54): `add guard="true" to the page's <ssr:access> and check the viewer in its Guard, or shared="true" when everyone the rule admits may see every record`,
 	gen(55): `keep shared="true" only on a page with an id in its URL, without guard="true" on it or above it`,
+	gen(56): `write role="public" alone, without other roles, guard="true" or shared="true"; put pages for signed-in people in another folder`,
+	gen(57): `move every <ssr:access> that is not role="public" from above the public page down to the pages that need it, or move the public page out from below it`,
 }
 
 func gen(n int) string { return fmt.Sprintf("E-GEN-%03d", n) }
