@@ -29,14 +29,21 @@ a visitor who is not signed in, so a check such as
 `if viewer.Authenticated() && note.Owner != viewer.Subject { return web.Forbidden() }` lets them
 through, and `!viewer.Authenticated() || viewer.Subject == owner` is true for them. A `!` between
 the comparison and the chain counts: `!(viewer.Subject == owner)` is a test for anyone else.
-`strings.EqualFold` counts as `==` and `strings.Compare` as `!=`.
+`strings.EqualFold` counts as `==`, `strings.Compare(a, b) == 0` as `a == b` and
+`strings.Compare(a, b) != 0` as `a != b`. Anything else between the comparison and the chain,
+such as `(viewer.Subject == owner) == false` or a call of a function of the app, and any other
+use of `strings.Compare`, is accepted only after a check that returns or panics, in an `else` or
+after a `case`, as above.
 
 The same viewer means the same expression: a check on `v` does not cover a comparison on `p`,
 even when `p := &v`. Comparing `Subject` with a constant, such as `viewer.Subject == ""`, is not
 an owner check. Lint does not see a `Subject` copied into a variable or a field and compared
 there, passed through a function other than a conversion and the three above, passed to SQL,
-looked up in a map or searched for in a list, or a viewer variable reassigned between the check
-and the comparison.
+looked up in a map or searched for in a list, a viewer variable reassigned between the check
+and the comparison, or a test turned around by statements in the body of
+`if viewer.Authenticated() { … }`, such as
+`if viewer.Subject == owner { } else { return web.Forbidden() }`, or
+`ok := viewer.Subject == owner` followed by `if !ok { return web.Forbidden() }`.
 
 ```go
 viewer := auth.Viewer(ctx)

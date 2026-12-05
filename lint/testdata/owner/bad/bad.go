@@ -99,3 +99,27 @@ func Polarity(ctx context.Context, row Row) error {
 	_ = row.Owner != strings.TrimSpace(strings.ToUpper(v.Subject))
 	return nil
 }
+
+// Inverted turns a test around with a comparison, a call or a ! around strings.Compare.
+func Inverted(ctx context.Context, row Row) error {
+	v := auth.Viewer(ctx)
+	if v.Authenticated() && (row.Owner == v.Subject) == false {
+		return errForbidden
+	}
+	if v.Authenticated() && (row.Owner == v.Subject) != true {
+		return errForbidden
+	}
+	if v.Authenticated() {
+		if (row.Owner == v.Subject) == false {
+			return errForbidden
+		}
+	}
+	if v.Authenticated() && !(strings.Compare(row.Owner, v.Subject) == 0) {
+		return errForbidden
+	}
+	_ = !v.Authenticated() || strings.Compare(row.Owner, v.Subject) == 0
+	_ = v.Authenticated() && not(row.Owner == v.Subject)
+	return nil
+}
+
+func not(b bool) bool { return !b }

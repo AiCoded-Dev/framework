@@ -2,6 +2,7 @@ package lint
 
 import (
 	"go/ast"
+	"go/constant"
 	"go/token"
 	"go/types"
 	"slices"
@@ -22,14 +23,17 @@ const ownerMessage = "the viewer's Subject is compared before Authenticated() is
 // TrimSpace. A comparison passes only where X.Authenticated() is true, on the same X:
 //   - a test for the owner, == or EqualFold, in an && chain that also holds X.Authenticated(), or
 //     in the body of an if whose condition is such a chain;
-//   - a test for anyone else, != or Compare, after !X.Authenticated() in an || chain;
+//   - a test for anyone else, !=, after !X.Authenticated() in an || chain;
 //   - in the else of an if whose condition is an || chain with !X.Authenticated(), or after a case
 //     of a switch without a tag whose expression is such a chain;
 //   - after an if statement, in an enclosing block, whose condition is an || chain with
 //     !X.Authenticated() and whose body ends in return or panic.
 //
-// A ! between the comparison and the && or || chain turns one test into the other. A Subject
-// copied into a variable, and X reassigned after the check, are not read.
+// strings.Compare(a, b) == 0 counts as a == b, and strings.Compare(a, b) != 0 as a != b. A !
+// between the comparison and the && or || chain turns one test into the other; any other
+// expression between them, such as == false or a call, leaves only the last two ways, as does
+// any other use of strings.Compare. A Subject copied into a variable, X reassigned after the
+// check, and a test turned around by statements, are not read.
 func (a *app) ownerChecks(p *analysis.Pass) {
 	for _, f := range p.Files {
 		ast.PreorderStack(f, nil, func(n ast.Node, stack []ast.Node) bool {
@@ -52,8 +56,10 @@ func (a *app) ownerChecks(p *analysis.Pass) {
 type comparison struct {
 	x ast.Expr
 	// owner is true for a test for the owner, == or EqualFold, and false for a test for anyone
-	// else, != or Compare.
+	// else, !=.
 	owner bool
+	// polar is false for a comparison that is neither test, such as strings.Compare(a, b) < 0.
+	polar bool
 }
 
 // subjectsCompared returns the Subject of each viewer that e, below the nodes of stack, compares
@@ -63,15 +69,21 @@ type comparison struct {
 func subjectsCompared(p *analysis.Pass, e ast.Expr, stack []ast.Node) []comparison {
 	switch e := e.(type) {
 	case *ast.BinaryExpr:
+		if call := compareWithZero(p, e); call != nil {
+			return pairSubjects(p, call.Args[0], call.Args[1], e.Op == token.EQL, true)
+		}
 		if e.Op == token.EQL || e.Op == token.NEQ {
-			return pairSubjects(p, e.X, e.Y, e.Op == token.EQL)
+			return pairSubjects(p, e.X, e.Y, e.Op == token.EQL, true)
 		}
 	case *ast.CallExpr:
 		switch funcName(p, e) {
 		case "strings.EqualFold":
-			return pairSubjects(p, e.Args[0], e.Args[1], true)
+			return pairSubjects(p, e.Args[0], e.Args[1], true, true)
 		case "strings.Compare":
-			return pairSubjects(p, e.Args[0], e.Args[1], false)
+			if b, ok := parent(stack).(*ast.BinaryExpr); ok && compareWithZero(p, b) == e {
+				return nil
+			}
+			return pairSubjects(p, e.Args[0], e.Args[1], false, false)
 		}
 	}
 	x := subjectOf(p, e)
@@ -81,7 +93,7 @@ func subjectsCompared(p *analysis.Pass, e ast.Expr, stack []ast.Node) []comparis
 	if s, ok := stack[len(stack)-1].(*ast.SwitchStmt); ok && s.Tag == e {
 		for _, c := range s.Body.List {
 			if slices.ContainsFunc(c.(*ast.CaseClause).List, func(e ast.Expr) bool { return !isConstant(p, e) }) {
-				return []comparison{{x: x, owner: true}}
+				return []comparison{{x: x, owner: true, polar: true}}
 			}
 		}
 	}
@@ -89,7 +101,7 @@ func subjectsCompared(p *analysis.Pass, e ast.Expr, stack []ast.Node) []comparis
 		c, isCase := stack[len(stack)-1].(*ast.CaseClause)
 		s, isSwitch := stack[len(stack)-3].(*ast.SwitchStmt)
 		if isCase && isSwitch && s.Tag != nil && !isConstant(p, s.Tag) && slices.Contains(c.List, e) {
-			return []comparison{{x: x, owner: true}}
+			return []comparison{{x: x, owner: true, polar: true}}
 		}
 	}
 	return nil
@@ -103,15 +115,39 @@ func funcName(p *analysis.Pass, call *ast.CallExpr) string {
 	return ""
 }
 
+// parent returns the last node of stack, or nil.
+func parent(stack []ast.Node) ast.Node {
+	if len(stack) == 0 {
+		return nil
+	}
+	return stack[len(stack)-1]
+}
+
+// compareWithZero returns the call of strings.Compare that b, an == or != with the constant 0,
+// tests, or nil.
+func compareWithZero(p *analysis.Pass, b *ast.BinaryExpr) *ast.CallExpr {
+	if b.Op != token.EQL && b.Op != token.NEQ {
+		return nil
+	}
+	for _, pair := range [][2]ast.Expr{{b.X, b.Y}, {b.Y, b.X}} {
+		call, ok := ast.Unparen(pair[0]).(*ast.CallExpr)
+		v := p.TypesInfo.Types[pair[1]].Value
+		if ok && funcName(p, call) == "strings.Compare" && v != nil && v.Kind() == constant.Int && constant.Sign(v) == 0 {
+			return call
+		}
+	}
+	return nil
+}
+
 // pairSubjects returns the comparisons of l with r, one for each that is X.Subject while the
 // other is not a constant.
-func pairSubjects(p *analysis.Pass, l, r ast.Expr, owner bool) []comparison {
+func pairSubjects(p *analysis.Pass, l, r ast.Expr, owner, polar bool) []comparison {
 	var out []comparison
 	if x := subjectOf(p, l); x != nil && !isConstant(p, r) {
-		out = append(out, comparison{x: x, owner: owner})
+		out = append(out, comparison{x: x, owner: owner, polar: polar})
 	}
 	if x := subjectOf(p, r); x != nil && !isConstant(p, l) {
-		out = append(out, comparison{x: x, owner: owner})
+		out = append(out, comparison{x: x, owner: owner, polar: polar})
 	}
 	return out
 }
@@ -150,23 +186,32 @@ func inIdentity(obj types.Object) bool {
 
 // signedIn reports whether c, made at at below the nodes of stack, runs only where
 // c.x.Authenticated() is true, with the result the chain around it expects: a test for the owner
-// under X.Authenticated() &&, a test for anyone else under !X.Authenticated() ||.
+// under X.Authenticated() &&, a test for anyone else under !X.Authenticated() ||. Only !, && and
+// || and parentheses keep the test known on the way up to such a chain.
 func signedIn(p *analysis.Pass, c comparison, at ast.Expr, stack []ast.Node) bool {
-	x, owner := c.x, c.owner
+	x, owner, polar := c.x, c.owner, c.polar
 	child := ast.Node(at)
 	for i := len(stack) - 1; i >= 0; i-- {
 		switch s := stack[i].(type) {
+		case *ast.ParenExpr:
 		case *ast.UnaryExpr:
 			if s.Op == token.NOT {
 				owner = !owner
+			} else {
+				polar = false
 			}
 		case *ast.BinaryExpr:
-			if owner && s.Op == token.LAND && slices.ContainsFunc(chain(other(s, child), token.LAND), isAuth(p, x)) ||
-				!owner && s.Op == token.LOR && child == s.Y && slices.ContainsFunc(chain(s.X, token.LOR), isNotAuth(p, x)) {
+			if polar && owner && s.Op == token.LAND && slices.ContainsFunc(chain(other(s, child), token.LAND), isAuth(p, x)) ||
+				polar && !owner && s.Op == token.LOR && child == s.Y && slices.ContainsFunc(chain(s.X, token.LOR), isNotAuth(p, x)) {
 				return true
 			}
+			if s.Op != token.LAND && s.Op != token.LOR {
+				polar = false
+			}
+		case ast.Expr:
+			polar = false
 		case *ast.IfStmt:
-			if owner && child == s.Body && slices.ContainsFunc(chain(s.Cond, token.LAND), isAuth(p, x)) ||
+			if polar && owner && child == s.Body && slices.ContainsFunc(chain(s.Cond, token.LAND), isAuth(p, x)) ||
 				child == s.Else && slices.ContainsFunc(chain(s.Cond, token.LOR), isNotAuth(p, x)) {
 				return true
 			}
