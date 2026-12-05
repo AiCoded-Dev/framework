@@ -104,6 +104,7 @@ func TestServeChecksTheCall(t *testing.T) {
 		"app call without apps":     {asShop, "GetInvoice", connect.CodePermissionDenied, "E-RPC-010"},
 		"viewer call without role=": {editor, "Ping", connect.CodePermissionDenied, "the viewer may not call billing.Ping"},
 		"viewer meeting one rule":   {editor, "Audit", connect.CodePermissionDenied, "the viewer may not call billing.Audit"},
+		"public page visitor":       {viewer.Claims{Anonymous: true}, "Ping", connect.CodeUnauthenticated, "401"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := b.call(t, c.claims, c.method, nil)

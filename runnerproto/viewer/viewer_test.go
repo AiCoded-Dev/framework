@@ -157,6 +157,39 @@ func TestVerifyChecksTheShape(t *testing.T) {
 	}
 }
 
+// anonClaims are the claims of a visitor to a public page of rooms.
+func anonClaims() viewer.Claims {
+	return viewer.Claims{Audience: "rooms", Anonymous: true, IssuedAt: now.Unix(), Expires: now.Add(viewer.MaxLifetime).Unix()}
+}
+
+func TestAnonymousShape(t *testing.T) {
+	pub, priv := key(t)
+	got, err := viewer.Verify([]ed25519.PublicKey{pub}, sign(t, priv, anonClaims()), "rooms", now)
+	require.NoError(t, err)
+	assert.Equal(t, anonClaims(), got)
+
+	for name, change := range map[string]func(*viewer.Claims){
+		"a subject":   func(c *viewer.Claims) { c.Subject = "x" },
+		"a name":      func(c *viewer.Claims) { c.Name = "Alice" },
+		"groups":      func(c *viewer.Claims) { c.Groups = []string{"lisbon"} },
+		"roles":       func(c *viewer.Claims) { c.Roles = []string{"admin"} },
+		"a caller":    func(c *viewer.Claims) { c.Caller = "shop" },
+		"app":         func(c *viewer.Claims) { c.App = true },
+		"no audience": func(c *viewer.Claims) { c.Audience = "" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := anonClaims()
+			change(&c)
+			_, err := viewer.Sign(priv, c)
+			require.Error(t, err, "Sign")
+			payload, err := json.Marshal(c)
+			require.NoError(t, err)
+			_, err = viewer.Verify([]ed25519.PublicKey{pub}, raw(priv, payload), "rooms", now)
+			require.ErrorIs(t, err, viewer.ErrMalformed, "Verify")
+		})
+	}
+}
+
 func TestSubjectBound(t *testing.T) {
 	pub, priv := key(t)
 	c := claims()

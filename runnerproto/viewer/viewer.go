@@ -38,7 +38,8 @@ var (
 )
 
 // Claims describe the viewer of one request. A token for a call another app makes as itself
-// has App set and names only the calling app: no subject, name, groups or roles.
+// has App set and names only the calling app: no subject, name, groups or roles. A token for a
+// visitor to a public page has Anonymous set and names nobody.
 type Claims struct {
 	Subject  string   `json:"sub"`
 	Name     string   `json:"name,omitempty"`
@@ -47,8 +48,10 @@ type Claims struct {
 	Audience string   `json:"aud"`
 	Caller   string   `json:"caller,omitempty"` // calling app, for service calls
 	App      bool     `json:"app,omitempty"`    // the calling app calls as itself, with no viewer
-	IssuedAt int64    `json:"iat"`
-	Expires  int64    `json:"exp"`
+	// Anonymous marks a visitor to a public page: no subject, name, groups, roles or caller.
+	Anonymous bool  `json:"anon,omitempty"`
+	IssuedAt  int64 `json:"iat"`
+	Expires   int64 `json:"exp"`
 }
 
 func (c Claims) lifetimeOK() bool {
@@ -57,13 +60,16 @@ func (c Claims) lifetimeOK() bool {
 }
 
 // shapeOK reports whether c has an audience and names either a viewer, with a subject of 1 to
-// MaxSubject bytes, or only the calling app.
+// MaxSubject bytes, only the calling app, or nobody, for a visitor to a public page.
 func (c Claims) shapeOK() bool {
-	if c.Audience == "" {
+	noViewer := c.Subject == "" && c.Name == "" && len(c.Groups) == 0 && len(c.Roles) == 0
+	switch {
+	case c.Audience == "":
 		return false
-	}
-	if c.App {
-		return c.Caller != "" && c.Subject == "" && c.Name == "" && len(c.Groups) == 0 && len(c.Roles) == 0
+	case c.Anonymous:
+		return noViewer && c.Caller == "" && !c.App
+	case c.App:
+		return noViewer && c.Caller != ""
 	}
 	return c.Subject != "" && len(c.Subject) <= MaxSubject
 }
@@ -71,7 +77,7 @@ func (c Claims) shapeOK() bool {
 // Sign returns a token for c signed with key.
 func Sign(key ed25519.PrivateKey, c Claims) (string, error) {
 	if !c.shapeOK() {
-		return "", errors.New("viewer token: needs an audience and a subject of 1 to 512 bytes, or for an app token a caller and no viewer")
+		return "", errors.New("viewer token: needs an audience and a subject of 1 to 512 bytes, for an app token a caller and no viewer, or for an anonymous token neither")
 	}
 	if !c.lifetimeOK() {
 		return "", errors.New("viewer token: lifetime must be positive and at most 60s")

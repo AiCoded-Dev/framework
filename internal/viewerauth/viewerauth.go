@@ -21,7 +21,7 @@ var errWrongPath = errors.New("viewer token: a call token outside the call endpo
 //
 // A viewer token and a call token made for a viewer put the viewer and the raw token in the
 // context; a call token also puts the calling app. A token for a call an app makes as itself
-// puts only the calling app.
+// puts only the calling app. An anonymous token, for a visitor to a public page, puts nothing.
 func Middleware(keys []ed25519.PublicKey, app, callPath string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token := r.Header.Get(viewer.Header)
@@ -39,7 +39,7 @@ func Middleware(keys []ed25519.PublicKey, app, callPath string, next http.Handle
 		if c.Caller != "" {
 			ctx = identity.WithCaller(ctx, c.Caller)
 		}
-		if !c.App {
+		if !c.App && !c.Anonymous {
 			ctx = identity.With(ctx, identity.Identity{Subject: c.Subject, Name: c.Name, Groups: c.Groups, Roles: c.Roles})
 			ctx = identity.WithToken(ctx, token)
 		}

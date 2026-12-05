@@ -49,6 +49,7 @@ func TestMiddleware(t *testing.T) {
 	viewerToken := mint(t, priv, viewer.Claims{Subject: "alice", Roles: []string{"hotel-ops"}, Audience: "rooms"})
 	callToken := mint(t, priv, viewer.Claims{Subject: "alice", Roles: []string{"hotel-ops"}, Audience: "rooms", Caller: "shop"})
 	appToken := mint(t, priv, viewer.Claims{Audience: "rooms", Caller: "shop", App: true})
+	anonToken := mint(t, priv, viewer.Claims{Audience: "rooms", Anonymous: true})
 	for name, c := range map[string]struct {
 		path, token string
 		want        *seen
@@ -66,6 +67,8 @@ func TestMiddleware(t *testing.T) {
 		"viewer token on a page":           {"/", viewerToken, &seen{id: alice, token: viewerToken}},
 		"call token on the call path":      {callPath, callToken, &seen{id: alice, token: callToken, caller: "shop"}},
 		"app token on the call path":       {callPath, appToken, &seen{caller: "shop"}},
+		"anonymous token on the call path": {callPath, anonToken, nil},
+		"anonymous token on a page":        {"/book", anonToken, &seen{}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got = nil

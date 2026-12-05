@@ -114,6 +114,9 @@ func (r *Router) Call(ctx context.Context, caller manifest.Manifest, req *runner
 				fmt.Sprintf("%s forwarded a viewer token the runner does not accept: %v", caller.App, err),
 				"call with the context of the request being served, not one kept from an earlier request"))
 		}
+		if c.Anonymous {
+			return nil, rpcAnonymous(caller.App, app, fn)
+		}
 		if !allowed(serve.Require, c.Roles) {
 			return nil, refuse(connect.CodePermissionDenied, fmt.Errorf("the viewer may not call %s.%s", app, fn))
 		}
@@ -151,6 +154,14 @@ func callDeclared(caller manifest.Manifest, app, fn string) error {
 	return refuse(connect.CodePermissionDenied, errs.New("E-RPC-008",
 		fmt.Sprintf("%s calls %s of %s, which services.calls in its permission list does not name", caller.App, quote(fn), quote(app)),
 		"call other apps only through their generated clients in services/, and run aicoded generate in "+caller.App))
+}
+
+// rpcAnonymous returns the refusal of a call the app of caller makes to fn of app while
+// serving a public page.
+func rpcAnonymous(caller, app, fn string) *connect.Error {
+	return refuse(connect.CodePermissionDenied, errs.New("E-RPC-015",
+		fmt.Sprintf("%s calls %s.%s while serving a public page, which anyone on the internet may open", caller, app, fn),
+		"call other apps only from pages that need a company login, never from a public page"))
 }
 
 // notRunning returns the refusal of a call to app, which the runner does not serve.

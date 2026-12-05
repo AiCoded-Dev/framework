@@ -166,10 +166,11 @@ func (p *DP) Data(ctx context.Context, r *web.Request, _ web.ResponseWriter, dat
   `internal error`, and the called app logs the real one. Never put anything in a message that
   the calling app must not see.
 - A viewer without the function's role gets `rpc.PermissionDenied`.
-- A call the runner refuses fails with a coded error in `err.Error()`, E-RPC-008 to E-RPC-012.
-  `rpc.CodeOf` gives `PermissionDenied` for E-RPC-008 to E-RPC-010, `Unavailable` for E-RPC-011
-  and `Internal` for E-RPC-012. The called app checks E-RPC-009 and E-RPC-010 again, and its
-  refusal reaches the caller as `rpc.PermissionDenied`, with a text that names the same code.
+- A call the runner refuses fails with a coded error in `err.Error()`, E-RPC-008 to E-RPC-012
+  or E-RPC-015. `rpc.CodeOf` gives `PermissionDenied` for E-RPC-008 to E-RPC-010 and E-RPC-015,
+  `Unavailable` for E-RPC-011 and `Internal` for E-RPC-012. The called app checks E-RPC-009 and
+  E-RPC-010 again, and its refusal reaches the caller as `rpc.PermissionDenied`, with a text that
+  names the same code.
 
 ### Deadlines
 

@@ -132,6 +132,8 @@ func TestRouterRefuses(t *testing.T) {
 	now := time.Now()
 	appToken, err := m.MintCall(nil, "reports", "shop", now)
 	require.NoError(t, err)
+	anon, err := viewer.Sign(m.priv, viewer.Claims{Audience: "shop", Anonymous: true, IssuedAt: now.Unix(), Expires: now.Add(viewer.MaxLifetime).Unix()})
+	require.NoError(t, err)
 	other := newMinter(t)
 	for _, c := range []struct {
 		name, app, method, token string
@@ -147,6 +149,8 @@ func TestRouterRefuses(t *testing.T) {
 		{"token issued in the future", "billing", "GetInvoice", m.mint(t, "alice", finance, "shop", now.Add(time.Minute)), connect.CodeUnauthenticated, "E-RPC-012"},
 		{"app token as a viewer", "billing", "GetInvoice", appToken, connect.CodeUnauthenticated, "E-RPC-012"},
 		{"no viewer without apps=true", "billing", "GetInvoice", "", connect.CodePermissionDenied, "E-RPC-010"},
+		{"public page visitor", "billing", "GetInvoice", anon, connect.CodePermissionDenied, "E-RPC-015"},
+		{"public page visitor with apps=true", "billing", "Ping", anon, connect.CodePermissionDenied, "E-RPC-015"},
 	} {
 		_, err := r.Call(t.Context(), shopApp, &runnerv1.CallRequest{App: c.app, Method: c.method, Viewer: c.token}, "")
 		assert.Equal(t, c.code, connect.CodeOf(err), c.name)
