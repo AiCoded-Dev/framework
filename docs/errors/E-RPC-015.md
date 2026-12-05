@@ -1,5 +1,5 @@
-# E-RPC-015: call from a public page
+# E-RPC-015: call to or from an app with public pages
 
-The app called a function of another app while serving a public page, which anyone on the internet may open. A visitor to a public page has no company login, so the runner refuses to pass the visit on to another app, whether or not the function has `apps=true`. An app with public pages may not call other apps at all (E-MAN-032).
+An app with public pages, which anyone on the internet may open, neither calls other apps nor is called by them, so the runner refused the call. Either the calling app or the called app has `public: true` under `audience` in its permission list (`aicoded.yaml`). `aicoded check` reports the same app with E-MAN-032; the runner refuses the call even when the permission list names it.
 
-**Fix:** call other apps only from pages that need a company login, never from a public page or its layouts.
+**Fix:** keep calls between apps that have no public pages, and put public pages in an app that makes and takes no calls.

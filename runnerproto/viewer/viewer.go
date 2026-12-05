@@ -77,7 +77,7 @@ func (c Claims) shapeOK() bool {
 // Sign returns a token for c signed with key.
 func Sign(key ed25519.PrivateKey, c Claims) (string, error) {
 	if !c.shapeOK() {
-		return "", errors.New("viewer token: needs an audience and a subject of 1 to 512 bytes, for an app token a caller and no viewer, or for an anonymous token neither")
+		return "", errors.New("viewer token: needs an audience and a subject of 1 to 512 bytes, for an app token a caller and no viewer, or for a public page's visitor neither")
 	}
 	if !c.lifetimeOK() {
 		return "", errors.New("viewer token: lifetime must be positive and at most 60s")

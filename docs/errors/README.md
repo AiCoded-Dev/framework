@@ -34,7 +34,7 @@ Calls between apps use these codes:
 - E-RPC-008 to E-RPC-012: a call the runner or the called app refuses.
 - E-RPC-013: a held snapshot that the called app broke.
 - E-RPC-014: a file in the folder of a generated client.
-- E-RPC-015: a call made while serving a public page.
+- E-RPC-015: a call to or from an app with public pages.
 
 Workspaces use these codes:
 

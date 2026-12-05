@@ -90,11 +90,17 @@ func (r *Router) Call(ctx context.Context, caller manifest.Manifest, req *runner
 	if err := callDeclared(caller, app, fn); err != nil {
 		return nil, err
 	}
+	if caller.HasPublic() {
+		return nil, rpcAnonymous(caller.App, app, fn, caller.App)
+	}
 	r.mu.RLock()
 	to, ok := r.apps[app]
 	r.mu.RUnlock()
 	if !ok {
 		return nil, notRunning(app)
+	}
+	if to.m.HasPublic() {
+		return nil, rpcAnonymous(caller.App, app, fn, app)
 	}
 	serve, ok := to.m.Services.Serves[fn]
 	if !ok || !slices.Contains(serve.Callers, caller.App) {
@@ -115,7 +121,7 @@ func (r *Router) Call(ctx context.Context, caller manifest.Manifest, req *runner
 				"call with the context of the request being served, not one kept from an earlier request"))
 		}
 		if c.Anonymous {
-			return nil, rpcAnonymous(caller.App, app, fn)
+			return nil, rpcAnonymous(caller.App, app, fn, caller.App)
 		}
 		if !allowed(serve.Require, c.Roles) {
 			return nil, refuse(connect.CodePermissionDenied, fmt.Errorf("the viewer may not call %s.%s", app, fn))
@@ -156,12 +162,13 @@ func callDeclared(caller manifest.Manifest, app, fn string) error {
 		"call other apps only through their generated clients in services/, and run aicoded generate in "+caller.App))
 }
 
-// rpcAnonymous returns the refusal of a call the app of caller makes to fn of app while
-// serving a public page.
-func rpcAnonymous(caller, app, fn string) *connect.Error {
+// rpcAnonymous returns the refusal of a call caller makes to fn of app, one of which, public,
+// has public pages.
+func rpcAnonymous(caller, app, fn, public string) *connect.Error {
 	return refuse(connect.CodePermissionDenied, errs.New("E-RPC-015",
-		fmt.Sprintf("%s calls %s.%s while serving a public page, which anyone on the internet may open", caller, app, fn),
-		"call other apps only from pages that need a company login, never from a public page"))
+		fmt.Sprintf("%s calls %s.%s, and %s has public pages, which anyone on the internet may open: "+
+			"an app with public pages neither calls other apps nor is called by them", caller, app, fn, public),
+		"keep the calls between apps that have no public pages, and put public pages in an app that makes and takes no calls"))
 }
 
 // notRunning returns the refusal of a call to app, which the runner does not serve.

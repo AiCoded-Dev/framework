@@ -173,6 +173,36 @@ func TestRouterRefuses(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestRouterRefusesAppsWithPublicPages(t *testing.T) {
+	m := newMinter(t)
+	publicShop := shopApp
+	publicShop.Audience.Public = true
+	publicBilling := billingApp
+	publicBilling.Audience.Public = true
+	now := time.Now()
+	for name, c := range map[string]struct {
+		caller, callee manifest.Manifest
+		method, token  string
+	}{
+		"public caller with no viewer": {publicShop, billingApp, "Ping", ""},
+		"public caller with a viewer":  {publicShop, billingApp, "GetInvoice", m.mint(t, "alice", finance, "shop", now)},
+		"caller of a public app":       {shopApp, publicBilling, "Ping", ""},
+		"viewer calling a public app":  {shopApp, publicBilling, "GetInvoice", m.mint(t, "alice", finance, "shop", now)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			callee := &fakeCallee{}
+			sock, _ := serveCallee(t, callee)
+			r := NewRouter(m)
+			r.Add(c.callee, sock)
+			_, err := r.Call(t.Context(), c.caller, &runnerv1.CallRequest{App: "billing", Method: c.method, Viewer: c.token}, "")
+			assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+			assert.Equal(t, "E-RPC-015", errs.Code(err))
+			assert.Equal(t, runnerproto.OriginRunner, origin(err))
+			assert.Empty(t, callee.last().token, "billing never saw the call")
+		})
+	}
+}
+
 func TestRouterQuotesWhatTheCallerSent(t *testing.T) {
 	r, _ := newTestRouter(t, &fakeCallee{})
 	app, method := "billing\n  fix: "+strings.Repeat("y", 100), "Refund\n  fix: "+strings.Repeat("x", 100)
