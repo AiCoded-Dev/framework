@@ -126,6 +126,8 @@ Publishing uses these codes:
   schema change, data that reaches mail in a new way, a page open to more people than before, a
   function of `rpc/` open to more callers than before, a key bound to an outside service that is
   new or changed, and an outside source that has no class in the source registry yet.
+- E-GATE-051 is a note of the same kind: a page open to anyone on the internet that is not
+  public in the version that runs now.
 
 Schema changes use these codes:
 
