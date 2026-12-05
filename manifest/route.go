@@ -29,61 +29,82 @@ func MatchRoute(access map[string]Access, path string) string {
 	return NewRoutes(access).Match(path)
 }
 
-// Routes is the compiled form of the keys of an access section, safe for concurrent use.
+// Routes is the compiled form of an access section, safe for concurrent use.
 type Routes struct {
 	root routeNode
 }
 
-// NewRoutes compiles the keys of access for Match.
+// NewRoutes compiles the keys of access, and whether each entry is public, for Match and Public.
 func NewRoutes(access map[string]Access) *Routes {
 	r := &Routes{}
-	for k := range access {
-		r.root.add(k)
+	for k, a := range access {
+		r.root.add(k, a.Public)
 	}
 	return r
 }
 
 // Match returns what MatchRoute returns for path and the keys r was compiled from.
 func (r *Routes) Match(path string) string {
-	u, err := url.ParseRequestURI(path)
-	if err != nil {
+	n, assets := r.find(path)
+	switch {
+	case assets:
+		return TargetAssets
+	case n == nil:
 		return TargetOther
 	}
+	return n.key
+}
+
+// Public reports whether Match(path) is a key whose entry has Public. It is false for
+// TargetAssets and TargetOther.
+func (r *Routes) Public(path string) bool {
+	n, _ := r.find(path)
+	return n != nil && n.public
+}
+
+// find returns the node of the key that matches path, or nil, and whether path is under
+// /_aicoded/assets/.
+func (r *Routes) find(path string) (*routeNode, bool) {
+	u, err := url.ParseRequestURI(path)
+	if err != nil {
+		return nil, false
+	}
 	if strings.HasPrefix(u.Path, assetsPrefix) {
-		return TargetAssets
+		return nil, true
 	}
 	n := &r.root
 	for _, seg := range routeSegments(strings.TrimSuffix(u.Path, liveSuffix)) {
 		if seg == "" {
-			return TargetOther
+			return nil, false
 		}
 		next := n.static[seg]
 		if next == nil {
 			next = n.param
 		}
 		if next == nil {
-			return TargetOther
+			return nil, false
 		}
 		n = next
 	}
 	if n.key == "" {
-		return TargetOther
+		return nil, false
 	}
-	return n.key
+	return n, false
 }
 
-// routeNode is one folder of the access keys: its static folders by name, its parameter folder
-// and the key of the page at it.
+// routeNode is one folder of the access keys: its static folders by name, its parameter folder,
+// and the key of the page at it and whether its entry is public.
 type routeNode struct {
 	static map[string]*routeNode
 	param  *routeNode
 	key    string
+	public bool
 }
 
-// add puts key into the tree below n. A key with an empty segment matches no path and is left
-// out; of two keys at the same folder, which differ only in parameter names, the smaller one
-// stays.
-func (n *routeNode) add(key string) {
+// add puts key, whose entry is public or not, into the tree below n. A key with an empty segment
+// matches no path and is left out; of two keys at the same folder, which differ only in
+// parameter names, the smaller one stays.
+func (n *routeNode) add(key string, public bool) {
 	segs := routeSegments(key)
 	for _, seg := range segs {
 		if seg == "" {
@@ -109,7 +130,7 @@ func (n *routeNode) add(key string) {
 		n = next
 	}
 	if n.key == "" || key < n.key {
-		n.key = key
+		n.key, n.public = key, public
 	}
 }
 

@@ -6,13 +6,19 @@ package routecases
 // Case is one app and one request path. Folders are the app's page folders, such as
 // /notes/n_id; Keys the access keys aicoded generate writes for them, such as /notes/{id}, where
 // a folder without a key is a layout whose default page is its first page folder right below it
-// that is not a parameter folder; Path the request target; and Want the key of the page the
-// pages handler serves at Path, or "" when it answers 404 or a redirect.
+// that is not a parameter folder; PublicKeys the keys whose entry has public; Layouts the folders
+// with a key that are layouts too, as a public layout is; Path the request target; Want the key
+// of the page the pages handler serves at Path to a plain GET, or "" when it serves no page, such
+// as a 404, a redirect or a live connection's path; and Public whether the pages handler serves
+// Path to anyone.
 type Case struct {
-	Folders []string
-	Keys    []string
-	Path    string
-	Want    string
+	Folders    []string
+	Keys       []string
+	PublicKeys []string
+	Layouts    []string
+	Path       string
+	Want       string
+	Public     bool
 }
 
 var (
@@ -25,6 +31,10 @@ var (
 	usersKeys  = []string{"/u/new", "/u/{name}"}
 	branch     = []string{"/v/w/c", "/v/s_x/d"}
 	branchKeys = []string{"/v/w/c", "/v/{x}/d"}
+	site       = []string{"/", "/book", "/book/n_id", "/admin"}
+	siteKeys   = []string{"/", "/book", "/book/{id}", "/admin"}
+	sitePublic = []string{"/", "/book", "/book/{id}"}
+	siteRoot   = []string{"/"}
 )
 
 // Cases are the paths every matcher of access keys must agree on with the pages handler.
@@ -62,4 +72,14 @@ var Cases = []Case{
 	{Folders: []string{"/"}, Keys: []string{"/"}, Path: "/", Want: "/"},
 	{Folders: []string{"/", "/a"}, Keys: []string{"/", "/a"}, Path: "/a", Want: "/a"},
 	{Folders: []string{"/"}, Keys: []string{"/"}, Path: "/x"},
+	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/", Public: true},
+	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/book", Want: "/book", Public: true},
+	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/book/__ws", Public: true},
+	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/book/", Want: "/book", Public: true},
+	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/book//", Want: "/book", Public: true},
+	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/%62ook", Want: "/book", Public: true},
+	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/book/12", Want: "/book/{id}", Public: true},
+	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/book/abc"},
+	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/admin", Want: "/admin"},
+	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/admin/x"},
 }

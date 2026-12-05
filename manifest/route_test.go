@@ -53,6 +53,26 @@ func testMatch(t *testing.T, match func(map[string]manifest.Access, string) stri
 	assert.Equal(t, manifest.TargetOther, match(nil, "/"))
 }
 
+func TestPublicPathsAgree(t *testing.T) {
+	for _, c := range routecases.Cases {
+		access := accessKeys(c.Keys...)
+		for _, k := range c.PublicKeys {
+			access[k] = manifest.Access{Public: true}
+		}
+		got := manifest.NewRoutes(access).Public(c.Path)
+		if c.Public {
+			assert.True(t, got, "%v at %s", c.Keys, c.Path)
+		} else if c.Want != "" {
+			assert.False(t, got, "%v at %s", c.Keys, c.Path)
+		}
+	}
+	routes := manifest.NewRoutes(map[string]manifest.Access{"/": {Public: true}, "/_aicoded/assets/x.js": {Public: true}})
+	assert.True(t, routes.Public("/__ws"))
+	for _, path := range []string{"/_aicoded/assets/x.js", "/nowhere", "/%zz", ""} {
+		assert.False(t, routes.Public(path), path)
+	}
+}
+
 func accessKeys(keys ...string) map[string]manifest.Access {
 	m := map[string]manifest.Access{}
 	for _, k := range keys {

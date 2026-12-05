@@ -3,6 +3,7 @@ package manifest_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -43,7 +44,7 @@ func FuzzMatchRoute(f *testing.F) {
 	for _, c := range routecases.Cases {
 		f.Add(c.Path)
 		for _, k := range c.Keys {
-			access[k] = manifest.Access{}
+			access[k] = manifest.Access{Public: slices.Contains(c.PublicKeys, k)}
 		}
 	}
 	f.Add("/_aicoded/assets/x.js")
@@ -55,5 +56,6 @@ func FuzzMatchRoute(f *testing.F) {
 			assert.Contains(t, access, got, path)
 		}
 		assert.Equal(t, got, routes.Match(path), path)
+		assert.Equal(t, got != manifest.TargetAssets && access[got].Public, routes.Public(path), path)
 	})
 }

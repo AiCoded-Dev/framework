@@ -18,7 +18,7 @@ func TestRouterServesCases(t *testing.T) {
 		routes := map[string]Route{}
 		for _, f := range c.Folders {
 			r := &fakeRoute{name: f, access: Access{Roles: []string{"*"}}, log: &callLog{}}
-			if !slices.Contains(c.Keys, accessKey(f)) {
+			if !slices.Contains(c.Keys, accessKey(f)) || slices.Contains(c.Layouts, f) {
 				r.layout, r.children = true, defaultPage(f, c.Folders)
 			}
 			routes[f] = r
@@ -55,7 +55,7 @@ func accessKey(f string) string {
 // relative to f, or "".
 func defaultPage(f string, folders []string) string {
 	for _, g := range folders {
-		if rest, ok := strings.CutPrefix(g, f+"/"); ok && !strings.Contains(rest, "/") {
+		if rest, ok := strings.CutPrefix(g, strings.TrimSuffix(f, "/")+"/"); ok && rest != "" && !strings.Contains(rest, "/") {
 			if _, _, param := paramFolder(rest); !param {
 				return rest
 			}
