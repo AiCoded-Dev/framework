@@ -49,7 +49,11 @@ var outboundCodes = map[string]connect.Code{
 	"E-OUT-007": connect.CodeResourceExhausted,
 	"E-OUT-008": connect.CodeUnavailable,
 	"E-OUT-009": connect.CodeInvalidArgument,
+	limitCode:   connect.CodeResourceExhausted,
 }
+
+// limitCode is the runner's refusal of a request over a limit of the app's, which Outbound may return.
+const limitCode = "E-RUN-022"
 
 // outboundService checks the app's requests to outside services against egress, adds the key
 // egress binds to the host, and hands what passes to Providers.Outbound.
@@ -245,11 +249,11 @@ func badHeader(msg string) error {
 }
 
 // unreachable returns what the app gets for err, an error of Outbound for a request to host
-// that carried key: an E-OUT error by its code and message, unless either quotes key, and any
-// other error as E-OUT-008 with a fixed message.
+// that carried key: an E-OUT error or limitCode by its code and message, unless either quotes key,
+// and any other error as E-OUT-008 with a fixed message.
 func unreachable(host string, err error, key string) error {
 	var e *errs.Error
-	if errors.As(err, &e) && strings.HasPrefix(e.Code, "E-OUT-") && (key == "" || !strings.Contains(e.Msg+e.Fix, key)) {
+	if errors.As(err, &e) && (strings.HasPrefix(e.Code, "E-OUT-") || e.Code == limitCode) && (key == "" || !strings.Contains(e.Msg+e.Fix, key)) {
 		return errs.New(e.Code, e.Msg, e.Fix)
 	}
 	return errs.New("E-OUT-008", quote(host)+" could not be reached", "check the host name, or try again later")

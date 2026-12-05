@@ -142,7 +142,8 @@ type Calls interface {
 // Do resolves and dials the host, follows no redirect and bounds the response body to
 // runnerproto.MaxOutboundBody bytes and the whole request to runnerproto.OutboundDeadline,
 // until the body is closed. A refusal or failure meant for the app is an *errs.Error of the
-// framework's error catalogue with an E-OUT code, returned by Do or by a read of the body; it
+// framework's error catalogue with an E-OUT code, or E-RUN-022 for a limit of the app's that the
+// runner enforces, returned by Do or by a read of the body; it
 // reaches the app by its code and message. Any other error, and a response without a body,
 // reaches the app as E-OUT-008, without its text.
 type Outbound interface {

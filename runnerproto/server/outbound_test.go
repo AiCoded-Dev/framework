@@ -348,6 +348,15 @@ func TestOutboundProviderErrors(t *testing.T) {
 	assert.Equal(t, `"api.partner.example" resolves to an address no app may reach`, e.Msg)
 
 	f.outbound.answerWith(func(*http.Request) (*http.Response, error) {
+		return nil, errs.New("E-RUN-022", "the app reached its limit of outbound_per_hour", "wait for the next hour")
+	})
+	_, err = do(t, c, get("https://api.partner.example/"))
+	e = coded(t, err)
+	assert.Equal(t, "E-RUN-022", e.Code, "a limit the runner enforces passes too")
+	assert.Equal(t, "the app reached its limit of outbound_per_hour", e.Msg)
+	assert.Equal(t, connect.CodeResourceExhausted, connect.CodeOf(err))
+
+	f.outbound.answerWith(func(*http.Request) (*http.Response, error) {
 		return nil, fmt.Errorf("get: %w", errors.New("dial tcp 10.0.0.7:443: connection refused"))
 	})
 	_, err = do(t, c, get("https://api.partner.example/"))

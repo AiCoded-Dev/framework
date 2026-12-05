@@ -35,6 +35,11 @@ Changes to the API that AI assistants build apps with. Newest first.
   403 with E-RUN-019 while the app's public pages are closed. E-DEV-021 also refuses a persona in `dev.yaml` named `anonymous`. `aicoded dev` checks
   a new app's permission list as `aicoded generate` will write it, so an app whose public pages
   are not in its `access` section yet starts.
+- On the platform, an app with public pages works within its app type's limits: a visitor over
+  one gets 429 with E-RUN-022 (413 for a request body over the limit), a call to an outside
+  service or a file write over the app's hourly limits fails with E-RUN-022, and a message over its
+  mails per hour stops the app's mail, E-MAIL-015, until its owner resumes it. Previews and
+  `aicoded dev` have no limits.
 - `aicoded describe` prints `public audience: anyone on the internet` for an app with public
   pages and `page <path>  public` for each public page; in JSON, `audience.public` and
   `pages[].public` are `true`, and each entry of `routes` has `public`, with an empty `require`

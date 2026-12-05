@@ -281,6 +281,10 @@ the company's mail relay, which then sends every app's mail, or for a few second
 refused it or refused AUTH PLAIN: nothing was sent, and the message can be sent again later with the
 same idempotency key.
 
+E-MAIL-015 refuses a message of an app with public pages while its mail is stopped: from the message
+that would go over the app type's mails per hour until the app's owner resumes its mail, and while
+the runner has not heard from the platform.
+
 E-RUN-005 refuses an app's call to a building block the runner does not provide; none on the
 platform today.
 
@@ -316,6 +320,10 @@ E-RUN-019, E-RUN-020 and E-RUN-021 are the pages a runner shows, with status 403
 while the app's public pages are closed, for a form post or live connection that does not come from
 the app's own site, and for a request that reached the runner without the visitor's address.
 `aicoded dev` answers E-RUN-020 too.
+
+E-RUN-022 is the page a runner shows, with status 429 or 413, to a visitor of a public page over
+one of the limits of the app's type, and what an app with public pages gets for a call to an
+outside service or a file write over them.
 
 E-LOGIN-001 refuses to sign a person in to an app when the sign-in provider gives them an issuer or
 a subject of more than 255 characters, or an identity of more than 512 bytes joined.
