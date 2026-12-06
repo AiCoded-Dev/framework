@@ -101,4 +101,4 @@ _, err := db.ExecContext(ctx, "UPDATE notes SET body = ? WHERE id = ? AND author
 
 **Fix:** check viewer.Authenticated() first: allow with viewer.Authenticated() && viewer.Subject == owner, refuse with !viewer.Authenticated() || viewer.Subject != owner, or return before the comparison when !viewer.Authenticated()
 
-For any other use of `Subject`: return before using viewer.Subject when the viewer is not signed in: if !viewer.Authenticated() { return … } earlier in the same function
+For any other use of `Subject`: return before using viewer.Subject when the viewer is not signed in: if !viewer.Authenticated() { return an error (web.Forbidden()) } earlier in the same function

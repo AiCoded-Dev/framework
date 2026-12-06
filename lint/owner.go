@@ -21,7 +21,7 @@ const ownerMessage = "the viewer's Subject is compared before Authenticated() is
 const usedMessage = "the viewer's Subject is used before Authenticated() is checked"
 
 // usedFix is the fix of E-LINT-014 for any other use of the Subject.
-const usedFix = "return before using viewer.Subject when the viewer is not signed in: if !viewer.Authenticated() { return … } earlier in the same function"
+const usedFix = "return before using viewer.Subject when the viewer is not signed in: if !viewer.Authenticated() { return an error (web.Forbidden()) } earlier in the same function"
 
 // ownerChecks reports, with E-LINT-014, every comparison of the Subject of X, a value of the type
 // auth.Viewer returns, with a value that is not a constant: with == or !=, in a switch, or with
