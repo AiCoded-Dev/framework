@@ -45,6 +45,10 @@ func (p *DP) InitContact(_ context.Context, _ *web.Request, _ web.ResponseWriter
 // ProcessContact mails the message to the team, then shows the banner. It stores and logs
 // nothing. The same viewer sending the same message again sends no second mail.
 func (p *DP) ProcessContact(ctx context.Context, _ *web.Request, _ web.ResponseWriter, f *FormContactValues) error {
+	viewer := auth.Viewer(ctx)
+	if !viewer.Authenticated() {
+		return web.Forbidden()
+	}
 	name := strings.TrimSpace(f.Name.GetValue())
 	email := strings.TrimSpace(f.Email.GetValue())
 	message := strings.TrimSpace(f.Message.GetValue())
@@ -71,7 +75,7 @@ func (p *DP) ProcessContact(ctx context.Context, _ *web.Request, _ web.ResponseW
 	}
 	topic := f.Topic.GetValue()
 	_, err := mailer.Send(ctx, mailer.Message{
-		IdempotencyKey: contactKey(auth.Viewer(ctx).Subject, topic, message),
+		IdempotencyKey: contactKey(viewer.Subject, topic, message),
 		To:             []mailer.Address{{Address: p.d.TeamAddress}},
 		Subject:        "Contact form: " + topic,
 		Text:           fmt.Sprintf("From: %s <%s>\nTopic: %s\n\n%s\n", name, email, topic, message),

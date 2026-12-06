@@ -166,8 +166,8 @@ up for an open day at `/signup` and organisers list the sign-ups at `/admin`.
    ```
 
    - The hook never reads the viewer: on a public page `auth.Viewer(ctx)` is the zero viewer,
-     even for an employee who is signed in. If you compare `Subject` anywhere, check
-     `Authenticated()` first (E-LINT-014).
+     even for an employee who is signed in. If you use `Subject` anywhere, return first when
+     `!viewer.Authenticated()` (E-LINT-014).
    - The form has no form token. The runner lets the post through only from the app's own site
      (E-RUN-020), and the app refuses one without its mark.
    - The runner limits each client's requests and posts, and the app's posts an hour (E-RUN-022).
@@ -175,7 +175,7 @@ up for an open day at `/signup` and organisers list the sign-ups at `/admin`.
      hour. Mail is limited per hour too, and stops when the limit is reached until the app's owner
      resumes it in the console (E-MAIL-015).
 6. List the requests on a page that only staff open. Its own rule is not public, so the company
-   login lets in only people with the role:
+   login admits the app's audience, and the access rule checks the role:
 
    <!-- code: examples/event-signup/pages/admin/index.html -->
    ```html

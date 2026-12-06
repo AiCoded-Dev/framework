@@ -109,10 +109,11 @@ var rules = []Rule{
 	},
 	{
 		Code:  "E-LINT-014",
-		Title: "owner check without Authenticated()",
-		Dont:  "Compare the viewer's Subject with a record's owner, with == or !=, in a switch or with strings.EqualFold or strings.Compare, where the code has not checked Authenticated() first: on a public page the viewer is not signed in and has an empty Subject, which matches every record that has no owner.",
-		Do:    "Check viewer.Authenticated() first: allow the owner with viewer.Authenticated() && viewer.Subject == owner, refuse anyone else when !viewer.Authenticated() or viewer.Subject != owner, in that order in one condition, or return before the comparison when !viewer.Authenticated().",
+		Title: "Subject used without Authenticated()",
+		Dont:  "Use the viewer's Subject where the code has not checked Authenticated() first: compare it with a record's owner, pass it to SQL or a function, assign it, put it in a literal or return it; on a public page the viewer is not signed in and has an empty Subject, which matches every record that has no owner.",
+		Do:    "Return early when !viewer.Authenticated() before using viewer.Subject; to only compare it, allow the owner with viewer.Authenticated() && viewer.Subject == owner, or refuse anyone else when !viewer.Authenticated() or viewer.Subject != owner, in that order in one condition.",
 		Fix:   "check viewer.Authenticated() first: allow with viewer.Authenticated() && viewer.Subject == owner, refuse with !viewer.Authenticated() || viewer.Subject != owner, or return before the comparison when !viewer.Authenticated()",
+		Also:  []string{usedFix},
 	},
 }
 

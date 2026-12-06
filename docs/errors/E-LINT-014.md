@@ -1,11 +1,13 @@
-# E-LINT-014: owner check without Authenticated()
+# E-LINT-014: Subject used without Authenticated()
 
 On a public page, `role="public"`, the viewer need not be signed in: `auth.Viewer(ctx)` then
 returns the zero viewer, whose `Authenticated()` is false and whose `Subject` is empty. A record
 that such a visitor wrote has an empty owner too. So an owner check such as
-`viewer.Subject == note.Owner` lets every visitor who is not signed in see, change or delete
-every record that has no owner. App code checks `Authenticated()` first, wherever the comparison
-runs, since a function written for a staff page can later be called from a public one.
+`viewer.Subject == note.Owner`, or a query such as
+`UPDATE notes SET body = ? WHERE id = ? AND author = ?` with `viewer.Subject` as the author, lets
+every visitor who is not signed in see, change or delete every record that has no owner. App
+code checks `Authenticated()` first, wherever it uses `Subject`, since a function written for a
+staff page can later be called from a public one.
 
 Lint reads, in hand-written and generated files, every comparison of the `Subject` of the
 viewer, a value of the type `auth.Viewer` returns, with a value that is not a constant: with `==`
@@ -37,13 +39,33 @@ such as `(viewer.Subject == owner) == false` or a call of a function of the app,
 use of `strings.Compare`, is accepted only after a check that returns or panics, in an `else` or
 after a `case`, as above.
 
+Every other use of `Subject` is read too: as an argument of a call, such as a query of `sqldb`
+or a function of the app, on the right of `=` or `:=`, in a composite literal, in a `return`, in
+a send, with `+`, `<` or `&`, and so on. Only comparing it with a constant, such as
+`viewer.Subject == ""`, passing it to `len`, and assigning to it are not uses. Such a use is
+accepted only where the viewer is known to be signed in by a check that leaves:
+
+- after `if !viewer.Authenticated() { … }` whose body ends in `return` or `panic`, in the same
+  block or one that encloses the use, in the same function or one that holds it;
+- in the `else` of `if !viewer.Authenticated() { … }`, whatever its body, or in a `switch`
+  without a tag after a `case !viewer.Authenticated():`, as for a comparison.
+
+The allow and refuse forms of a comparison do not cover any other use: in
+`viewer.Authenticated() && canEdit(viewer.Subject, note)`, lint cannot tell whether `canEdit`
+returns true for the owner or for anyone else, and in the body of `if viewer.Authenticated() { … }`
+a value can leave the body, as in `if viewer.Authenticated() { me = viewer.Subject }` followed by
+a query with `me`, which a visitor who is not signed in runs with an empty author. For the same
+reason, in an `else` or a `case`, `Subject` must not be assigned to a variable declared outside
+them, to a field or an element, or sent on a channel; after a check that returns or panics, it
+must not be assigned to a variable declared outside the function that holds the check, such as
+from a function literal that returns early.
+
 The same viewer means the same expression: a check on `v` does not cover a comparison on `p`,
-even when `p := &v`. Comparing `Subject` with a constant, such as `viewer.Subject == ""`, is not
-an owner check. Lint does not see a `Subject` copied into a variable or a field and compared
-there, passed through a function other than a conversion and the three above, passed to SQL,
-looked up in a map or searched for in a list, a viewer variable reassigned between the check
-and the comparison, or a test turned around by statements in the body of
-`if viewer.Authenticated() { … }`, such as
+even when `p := &v`. Lint does not see a viewer variable reassigned between the check and the
+use, a `Subject` that a function returns, which its caller uses as it is (a function that returns
+`""` for a visitor who is not signed in hands them the empty owner again: return an error
+instead), a value stored by a function the use calls, or a test turned around by statements in
+the body of `if viewer.Authenticated() { … }`, such as
 `if viewer.Subject == owner { } else { return web.Forbidden() }`, or
 `ok := viewer.Subject == owner` followed by `if !ok { return web.Forbidden() }`.
 
@@ -61,4 +83,20 @@ if !viewer.Authenticated() || note.Owner != viewer.Subject {
 }
 ```
 
+```go
+viewer := auth.Viewer(ctx)
+// wrong: a visitor who is not signed in changes every note with no author
+_, err := db.ExecContext(ctx, "UPDATE notes SET body = ? WHERE id = ? AND author = ?", body, id, viewer.Subject)
+```
+
+```go
+viewer := auth.Viewer(ctx)
+if !viewer.Authenticated() {
+	return web.Forbidden()
+}
+_, err := db.ExecContext(ctx, "UPDATE notes SET body = ? WHERE id = ? AND author = ?", body, id, viewer.Subject)
+```
+
 **Fix:** check viewer.Authenticated() first: allow with viewer.Authenticated() && viewer.Subject == owner, refuse with !viewer.Authenticated() || viewer.Subject != owner, or return before the comparison when !viewer.Authenticated()
+
+For any other use of `Subject`: return before using viewer.Subject when the viewer is not signed in: if !viewer.Authenticated() { return … } earlier in the same function

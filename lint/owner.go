@@ -14,8 +14,14 @@ import (
 // identityPkg is the package of the type that auth.Viewer returns.
 const identityPkg = Framework + "/internal/identity"
 
-// ownerMessage is the message of E-LINT-014.
+// ownerMessage is the message of E-LINT-014 for a comparison.
 const ownerMessage = "the viewer's Subject is compared before Authenticated() is checked"
+
+// usedMessage is the message of E-LINT-014 for any other use of the Subject.
+const usedMessage = "the viewer's Subject is used before Authenticated() is checked"
+
+// usedFix is the fix of E-LINT-014 for any other use of the Subject.
+const usedFix = "return before using viewer.Subject when the viewer is not signed in: if !viewer.Authenticated() { return … } earlier in the same function"
 
 // ownerChecks reports, with E-LINT-014, every comparison of the Subject of X, a value of the type
 // auth.Viewer returns, with a value that is not a constant: with == or !=, in a switch, or with
@@ -32,8 +38,16 @@ const ownerMessage = "the viewer's Subject is compared before Authenticated() is
 // strings.Compare(a, b) == 0 counts as a == b, and strings.Compare(a, b) != 0 as a != b. A !
 // between the comparison and the && or || chain turns one test into the other; any other
 // expression between them, such as == false or a call, leaves only the last two ways, as does
-// any other use of strings.Compare. A Subject copied into a variable, X reassigned after the
-// check, and a test turned around by statements, are not read.
+// any other use of strings.Compare.
+//
+// It also reports every other use of the Subject's value: as an argument of a call, such as a
+// query or a helper of the app, on the right of an assignment, in a composite literal, in a
+// return, or anywhere else but a comparison with a constant, an argument of len and the left of
+// =. Such a use passes only after the if statement that returns or panics, in its else or after
+// its case, as above, and, in an else or a case, only when it is not assigned to a variable
+// declared outside them; after the if statement, only when it is not assigned to a variable
+// declared outside the function that holds the if statement. A Subject that a function returns,
+// X reassigned after the check, and a test turned around by statements, are not read.
 func (a *app) ownerChecks(p *analysis.Pass) {
 	for _, f := range p.Files {
 		ast.PreorderStack(f, nil, func(n ast.Node, stack []ast.Node) bool {
@@ -42,14 +56,107 @@ func (a *app) ownerChecks(p *analysis.Pass) {
 				return true
 			}
 			for _, c := range subjectsCompared(p, e, stack) {
-				if !signedIn(p, c, e, stack) {
+				if ok, _ := signedIn(p, c, e, stack); !ok {
 					diagnose(p, e.Pos(), "E-LINT-014", ownerMessage)
 					break
+				}
+			}
+			if x := usedSubject(p, e, stack); x != nil {
+				if ok, region := signedIn(p, comparison{x: x}, e, stack); !ok || escapes(p, stack, region) {
+					diagnoseFix(p, e.Pos(), "E-LINT-014", usedMessage, usedFix)
 				}
 			}
 			return true
 		})
 	}
+}
+
+// usedSubject returns X when e, below the nodes of stack, is X.Subject of the viewer type used
+// for its value, also inside a conversion or a call of strings.ToLower, ToUpper or TrimSpace:
+// other than as an operand of == or !=, an argument of strings.EqualFold or strings.Compare, the
+// tag or a case of a switch, which subjectsCompared reads or which compare with a constant, an
+// argument of len, or the left of =. It returns nil otherwise.
+func usedSubject(p *analysis.Pass, e ast.Expr, stack []ast.Node) ast.Expr {
+	sel, ok := e.(*ast.SelectorExpr)
+	if !ok {
+		return nil
+	}
+	x := subjectOf(p, sel)
+	if x == nil {
+		return nil
+	}
+	top := ast.Node(sel)
+	i := len(stack) - 1
+	for ; i >= 0; i-- {
+		if _, ok := stack[i].(*ast.ParenExpr); ok {
+			top = stack[i]
+			continue
+		}
+		if call, ok := stack[i].(*ast.CallExpr); ok && len(call.Args) == 1 && call.Args[0] == top && subjectOf(p, call) != nil {
+			top = stack[i]
+			continue
+		}
+		break
+	}
+	if i < 0 {
+		return x
+	}
+	switch n := stack[i].(type) {
+	case *ast.BinaryExpr:
+		if n.Op == token.EQL || n.Op == token.NEQ {
+			return nil
+		}
+	case *ast.CallExpr:
+		if name := funcName(p, n); name == "strings.EqualFold" || name == "strings.Compare" {
+			return nil
+		}
+		if id, ok := ast.Unparen(n.Fun).(*ast.Ident); ok && p.TypesInfo.Uses[id] == types.Universe.Lookup("len") {
+			return nil
+		}
+	case *ast.SwitchStmt:
+		if n.Tag == top {
+			return nil
+		}
+	case *ast.CaseClause:
+		if slices.Contains(n.List, top.(ast.Expr)) {
+			return nil
+		}
+	case *ast.AssignStmt:
+		if n.Tok == token.ASSIGN && top == sel && slices.Contains(n.Lhs, ast.Expr(sel)) {
+			return nil
+		}
+	}
+	return x
+}
+
+// escapes reports whether the innermost statement of stack assigns a value to, or sends it on,
+// something that is not a variable declared in region: a variable declared outside it, a field,
+// an element, what a pointer points to or a channel. A nil region holds nothing.
+func escapes(p *analysis.Pass, stack []ast.Node, region ast.Node) bool {
+	for i := len(stack) - 1; i >= 0; i-- {
+		switch s := stack[i].(type) {
+		case *ast.AssignStmt:
+			return slices.ContainsFunc(s.Lhs, func(l ast.Expr) bool { return !declaredIn(p, l, region) })
+		case *ast.SendStmt:
+			return true
+		case ast.Stmt:
+			return false
+		}
+	}
+	return false
+}
+
+// declaredIn reports whether e is _, or a variable declared in region.
+func declaredIn(p *analysis.Pass, e ast.Expr, region ast.Node) bool {
+	id, ok := ast.Unparen(e).(*ast.Ident)
+	if !ok {
+		return false
+	}
+	if id.Name == "_" {
+		return true
+	}
+	obj := p.TypesInfo.ObjectOf(id)
+	return obj != nil && region != nil && region.Pos() <= obj.Pos() && obj.Pos() < region.End()
 }
 
 // comparison is the Subject of x compared by an expression.
@@ -189,8 +296,10 @@ func inIdentity(obj types.Object) bool {
 // signedIn reports whether c, made at at below the nodes of stack, runs only where
 // c.x.Authenticated() is true, with the result the chain around it expects: a test for the owner
 // under X.Authenticated() &&, a test for anyone else under !X.Authenticated() ||. Only !, && and
-// || and parentheses keep the test known on the way up to such a chain.
-func signedIn(p *analysis.Pass, c comparison, at ast.Expr, stack []ast.Node) bool {
+// || and parentheses keep the test known on the way up to such a chain. It also returns the
+// region the check covers: the body of the if or the else, the case, or the body of the function
+// that holds a check that returns or panics; nil for a check in the same expression.
+func signedIn(p *analysis.Pass, c comparison, at ast.Expr, stack []ast.Node) (bool, ast.Node) {
 	x, owner, polar := c.x, c.owner, c.polar
 	child := ast.Node(at)
 	for i := len(stack) - 1; i >= 0; i-- {
@@ -205,7 +314,7 @@ func signedIn(p *analysis.Pass, c comparison, at ast.Expr, stack []ast.Node) boo
 		case *ast.BinaryExpr:
 			if polar && owner && s.Op == token.LAND && slices.ContainsFunc(chain(other(s, child), token.LAND), isAuth(p, x)) ||
 				polar && !owner && s.Op == token.LOR && child == s.Y && slices.ContainsFunc(chain(s.X, token.LOR), isNotAuth(p, x)) {
-				return true
+				return true, nil
 			}
 			if s.Op != token.LAND && s.Op != token.LOR {
 				polar = false
@@ -215,27 +324,38 @@ func signedIn(p *analysis.Pass, c comparison, at ast.Expr, stack []ast.Node) boo
 		case *ast.IfStmt:
 			if polar && owner && child == s.Body && slices.ContainsFunc(chain(s.Cond, token.LAND), isAuth(p, x)) ||
 				child == s.Else && slices.ContainsFunc(chain(s.Cond, token.LOR), isNotAuth(p, x)) {
-				return true
+				return true, child
 			}
 		case *ast.CaseClause:
 			if i >= 2 && afterNotAuth(p, x, stack[i-2], s, child) {
-				return true
+				return true, s
 			}
 			if slices.ContainsFunc(before(s.Body, child), isGuard(p, x)) {
-				return true
+				return true, function(stack[:i])
 			}
 		case *ast.BlockStmt:
 			if slices.ContainsFunc(before(s.List, child), isGuard(p, x)) {
-				return true
+				return true, function(stack[:i])
 			}
 		case *ast.CommClause:
 			if slices.ContainsFunc(before(s.Body, child), isGuard(p, x)) {
-				return true
+				return true, function(stack[:i])
 			}
 		}
 		child = stack[i]
 	}
-	return false
+	return false, nil
+}
+
+// function returns the innermost function declaration or literal of stack, or nil.
+func function(stack []ast.Node) ast.Node {
+	for i := len(stack) - 1; i >= 0; i-- {
+		switch stack[i].(type) {
+		case *ast.FuncDecl, *ast.FuncLit:
+			return stack[i]
+		}
+	}
+	return nil
 }
 
 // other returns the operand of b that is not child.

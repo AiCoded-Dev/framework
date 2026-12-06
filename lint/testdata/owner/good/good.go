@@ -118,3 +118,37 @@ func Cases(ctx context.Context, row Row) error {
 	}
 	return nil
 }
+
+func find(owner string) []Row { return nil }
+
+// Uses uses the Subject's value only where the viewer is signed in.
+func Uses(ctx context.Context, row Row) (string, error) {
+	v := auth.Viewer(ctx)
+	_ = len(v.Subject) == 0 || strings.TrimSpace(v.Subject) == ""
+	v.Subject = "x"
+	if !v.Authenticated() {
+		_ = row.Owner
+	} else {
+		local := v.Subject
+		_ = find(local)
+		_ = find(v.Subject)
+	}
+	switch {
+	case !v.Authenticated():
+	default:
+		var local = Row{Owner: v.Subject}
+		_ = local
+	}
+	var me string
+	if !v.Authenticated() {
+		return "", errForbidden
+	}
+	me = v.Subject
+	func() { me = UserIDOf(v.Subject) }()
+	_ = find(v.Subject)
+	_ = Row{Owner: v.Subject}
+	return me, nil
+}
+
+// UserIDOf returns s.
+func UserIDOf(s string) string { return s }

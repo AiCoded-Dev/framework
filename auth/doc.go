@@ -14,11 +14,12 @@
 //   - Store the viewer's Subject, a stable id of at most 512 bytes, as a record's owner, in a
 //     column that holds it whole and compares it exactly, such as VARCHAR(512) COLLATE
 //     utf8mb4_0900_bin. Name is for showing only.
-//   - Check Authenticated() before comparing Subject: the zero Identity's Subject is empty, and
+//   - Check Authenticated() before using Subject: the zero Identity's Subject is empty, and
 //     matches every record that has no owner, such as one a visitor to a public page wrote.
-//     Allow with viewer.Authenticated() && viewer.Subject == owner; refuse with
-//     !viewer.Authenticated() || viewer.Subject != owner. aicoded check refuses an owner check
-//     without it (E-LINT-014).
+//     Return when !viewer.Authenticated() before Subject goes into SQL, a call or a variable;
+//     a comparison alone may allow with viewer.Authenticated() && viewer.Subject == owner, or
+//     refuse with !viewer.Authenticated() || viewer.Subject != owner. aicoded check refuses a
+//     use of Subject without it (E-LINT-014).
 //   - Check ownership in the page's Guard, declared with guard="true": return web.Forbidden()
 //     for a record the viewer may not see, or web.NotFound() only when even its existence must
 //     stay hidden.

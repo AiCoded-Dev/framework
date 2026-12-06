@@ -43,7 +43,11 @@ func (p *DP) ProcessReport(ctx context.Context, _ *web.Request, _ web.ResponseWr
 	if f.HasError() {
 		return nil
 	}
-	author := auth.Viewer(ctx).Subject
+	viewer := auth.Viewer(ctx)
+	if !viewer.Authenticated() {
+		return web.Forbidden()
+	}
+	author := viewer.Subject
 	id, err := p.d.AddTicket(ctx, author, f.Room.GetValue(), title, details)
 	if err != nil {
 		return err

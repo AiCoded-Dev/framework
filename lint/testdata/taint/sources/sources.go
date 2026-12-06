@@ -77,6 +77,9 @@ func Request(r *web.Request) {
 // Viewer records the viewer.
 func Viewer(ctx context.Context) {
 	v := auth.Viewer(ctx)
+	if !v.Authenticated() {
+		return
+	}
 	slog.InfoContext(ctx, "viewer", "subject", v.Subject)         // leak: the viewer's identity reaches slog.InfoContext
 	_, span := telemetry.Start(ctx, "greet "+v.Name)              // leak: the viewer's identity reaches telemetry.Start
 	span.SetAttr("groups", strings.Join(v.Groups, ","))           // leak: the viewer's identity reaches telemetry.Span.SetAttr

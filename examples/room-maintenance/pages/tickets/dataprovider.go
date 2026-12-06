@@ -34,7 +34,10 @@ func (p *DP) Data(ctx context.Context, _ *web.Request, _ web.ResponseWriter, dat
 // a change made since Data is not missed.
 func (p *DP) Subscribe(ctx context.Context, _ *web.Request, state *ReactiveState) error {
 	viewer := auth.Viewer(ctx)
-	changes := p.d.FollowTickets(viewer)
+	changes, err := p.d.FollowTickets(viewer)
+	if err != nil {
+		return err
+	}
 	defer changes.Close()
 	for {
 		tickets, err := p.d.TicketsFor(ctx, viewer)

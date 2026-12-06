@@ -31,7 +31,11 @@ func (p *DP) InitAdd(context.Context, *web.Request, web.ResponseWriter, *FormAdd
 
 // ProcessAdd stores the note as the viewer's and shows the list again.
 func (p *DP) ProcessAdd(ctx context.Context, _ *web.Request, _ web.ResponseWriter, f *FormAddValues) error {
-	if err := p.d.Add(ctx, auth.Viewer(ctx).Subject, f.Title.GetValue(), f.Body.GetValue()); err != nil {
+	viewer := auth.Viewer(ctx)
+	if !viewer.Authenticated() {
+		return web.Forbidden()
+	}
+	if err := p.d.Add(ctx, viewer.Subject, f.Title.GetValue(), f.Body.GetValue()); err != nil {
 		return err
 	}
 	return web.Redirect("/notes")

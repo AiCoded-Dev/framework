@@ -57,7 +57,11 @@ func (p *DP) ProcessEdit(ctx context.Context, r *web.Request, _ web.ResponseWrit
 	if f.HasError() {
 		return nil
 	}
-	id, author := r.URLParamInt("id"), auth.Viewer(ctx).Subject
+	viewer := auth.Viewer(ctx)
+	if !viewer.Authenticated() {
+		return web.Forbidden()
+	}
+	id, author := r.URLParamInt("id"), viewer.Subject
 	if err := p.d.EditTicket(ctx, id, author, title, details); err != nil {
 		return err
 	}

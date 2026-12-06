@@ -23,9 +23,12 @@ func NewDP(d *deps.Deps) *DP { return &DP{d: d} }
 // staff, and records that the viewer opened a page.
 func (p *DP) Data(ctx context.Context, r *web.Request, _ web.ResponseWriter, data *RouteData) error {
 	viewer := auth.Viewer(ctx)
-	p.d.Seen.Record(viewer.Subject, time.Now())
 	data.Section, _, _ = strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
 	data.Viewer = viewer.Name
 	data.Staff = viewer.HasRole("staff")
+	if !viewer.Authenticated() {
+		return nil
+	}
+	p.d.Seen.Record(viewer.Subject, time.Now())
 	return nil
 }

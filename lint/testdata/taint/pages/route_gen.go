@@ -13,6 +13,9 @@ import (
 // LogViewer logs the viewer from a generated file, which E-LINT-008 checks as it checks a
 // hand-written one.
 func LogViewer(ctx context.Context) {
+	if !auth.Viewer(ctx).Authenticated() {
+		return
+	}
 	slog.InfoContext(ctx, "viewer", "subject", auth.Viewer(ctx).Subject) // leak: the viewer's identity reaches slog.InfoContext
 }
 

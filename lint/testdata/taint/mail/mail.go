@@ -75,6 +75,9 @@ func Secret(ctx context.Context) error {
 // Reply mails a form value to the viewer.
 func Reply(ctx context.Context, f *form.Textarea) error {
 	v := auth.Viewer(ctx)
+	if !v.Authenticated() {
+		return nil
+	}
 	_, err := mailer.Send(ctx, mailer.Message{ // clean
 		IdempotencyKey: "reply", To: []mailer.Address{{Name: v.Name, Address: v.Subject}}, Text: f.GetValue(),
 	})

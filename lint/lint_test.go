@@ -1016,5 +1016,9 @@ func TestOwnerCheck(t *testing.T) {
 	for _, line := range []int{24, 25, 26, 27, 28, 29, 30, 31, 37, 48, 53, 69, 72, 74, 83, 87, 91, 92, 94, 97, 98, 99, 106, 109, 113, 117, 120, 121, 122} {
 		want = append(want, "bad/bad.go:"+strconv.Itoa(line)+owner)
 	}
-	assert.Equal(t, want, only("E-LINT-014", run(t, "owner")), "good allows the owner under Authenticated() && and refuses anyone else under !Authenticated() ||, checks in an earlier case or an enclosing if, or returns or panics before")
+	const used = ": E-LINT-014: the viewer's Subject is used before Authenticated() is checked"
+	for _, line := range []int{134, 135, 136, 137, 138, 139, 141, 143, 144, 148, 153, 159, 164, 168} {
+		want = append(want, "bad/bad.go:"+strconv.Itoa(line)+used)
+	}
+	assert.Equal(t, want, only("E-LINT-014", run(t, "owner")), "good allows the owner under Authenticated() && and refuses anyone else under !Authenticated() ||, checks in an earlier case or an enclosing if, or returns or panics before; it uses the Subject only after a check that leaves, and keeps it in the else or the case")
 }

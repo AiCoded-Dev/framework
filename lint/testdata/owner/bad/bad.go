@@ -124,3 +124,50 @@ func Inverted(ctx context.Context, row Row) error {
 }
 
 func not(b bool) bool { return !b }
+
+func find(owner string) []Row { return nil }
+
+// Uses uses the Subject's value without a check, or with one that does not cover it.
+func Uses(ctx context.Context, row Row, ch chan string) string {
+	v := auth.Viewer(ctx)
+	p := &v
+	_ = find(v.Subject)
+	me := v.Subject
+	_ = Row{Owner: UserIDOf(v.Subject)}
+	_ = &v.Subject
+	_ = v.Subject + "x"
+	_ = v.Subject < row.Owner
+	if v.Authenticated() {
+		_ = find(v.Subject)
+	}
+	_ = v.Authenticated() && len(find(v.Subject)) > 0
+	_ = !v.Authenticated() || len(find(v.Subject)) == 0
+	if !v.Authenticated() {
+		me = ""
+	} else {
+		me = v.Subject
+	}
+	switch {
+	case !v.Authenticated():
+	default:
+		row.Owner = v.Subject
+	}
+	func() {
+		if !v.Authenticated() {
+			return
+		}
+		me = v.Subject
+	}()
+	if !p.Authenticated() {
+		return me
+	}
+	_ = find(v.Subject)
+	if !v.Authenticated() {
+		return ""
+	}
+	ch <- v.Subject
+	return v.Subject
+}
+
+// UserIDOf returns s.
+func UserIDOf(s string) string { return s }

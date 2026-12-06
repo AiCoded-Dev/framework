@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"aicoded.dev/framework/auth"
 )
@@ -37,7 +38,7 @@ func TestCanEdit(t *testing.T) {
 
 func TestFollowTickets(t *testing.T) {
 	d := New()
-	mine, theirs, all := d.FollowTickets(alice), d.FollowTickets(bob), d.FollowTickets(dana)
+	mine, theirs, all := follow(t, d, alice), follow(t, d, bob), follow(t, d, dana)
 	defer mine.Close()
 	defer theirs.Close()
 	defer all.Close()
@@ -72,4 +73,16 @@ func TestTextProblems(t *testing.T) {
 		assert.Equal(t, c.titleProblem, titleProblem, c.title)
 		assert.Equal(t, c.detailsProblem, detailsProblem, c.details)
 	}
+}
+
+func TestFollowTicketsWithNoViewer(t *testing.T) {
+	_, err := New().FollowTickets(auth.Identity{})
+	require.ErrorIs(t, err, ErrNoViewer, "no viewer follows nothing")
+}
+
+func follow(t *testing.T, d *Deps, viewer auth.Identity) Changes {
+	t.Helper()
+	changes, err := d.FollowTickets(viewer)
+	require.NoError(t, err)
+	return changes
 }

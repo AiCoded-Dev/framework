@@ -20,7 +20,9 @@ shows, and a public page is open to anyone on the internet.
   role is lower-case letters, digits and `-`, starting with a letter, at most 63 characters.
 - `role="*"` admits every viewer the company login lets into the app. It stands alone.
 - `role="public"` opens the page to anyone on the internet, without signing in. It stands alone
-  too; see [public pages](#public-pages).
+  too; see [public pages](#public-pages). `public` is reserved: it is never a role of the company
+  login, so an app that named a role `public` renames it before it publishes again
+  ([E-MAN-028](../errors/E-MAN-028.md)).
 - A template has at most one `<ssr:access>`, and it cannot be inside `ssr:if`, `ssr:for` or
   `<ssr:form>`: the rule always applies (E-GEN-031).
 - The rule can sit in the page's own template or in any template above it, and every rule on
@@ -180,10 +182,13 @@ On a public page the app never learns who the visitor is, even an employee who i
 `auth.Viewer(ctx)` returns the zero viewer, with `Authenticated()` false, an empty `Subject` and
 no roles or groups. A record a visitor writes has no owner. So:
 
-- Check `Authenticated()` before comparing `Subject` anywhere, since an empty `Subject` matches
-  every record that has no owner: allow with `viewer.Authenticated() && viewer.Subject == owner`,
-  refuse with `!viewer.Authenticated() || viewer.Subject != owner`. `aicoded check` refuses an
-  owner check without it (E-LINT-014).
+- Check `Authenticated()` before using `Subject` anywhere, since an empty `Subject` matches
+  every record that has no owner, in a comparison and in a query such as
+  `UPDATE … WHERE id = ? AND author = ?` alike. Return when `!viewer.Authenticated()` before
+  `Subject` goes into SQL, a call or a variable; a comparison alone may allow with
+  `viewer.Authenticated() && viewer.Subject == owner`, or refuse with
+  `!viewer.Authenticated() || viewer.Subject != owner`. `aicoded check` refuses a use of
+  `Subject` without it (E-LINT-014).
 - A public layout runs on every page below it. On a public page it runs with no viewer; on the
   admin page below it, with the signed-in employee. Its `Data` must show nothing it would not
   show to anyone: no names, no records, no counts from the database and nothing of the viewer.
@@ -279,7 +284,7 @@ The access rule of `/users` is what keeps them out. Check roles in access rules,
   mails the team, and an admin page that lists the requests.
 - [E-GEN-056](../errors/E-GEN-056.md), [E-GEN-057](../errors/E-GEN-057.md) and
   [E-LINT-014](../errors/E-LINT-014.md): `role="public"` with other rules, below a rule that is
-  not public, and an owner check without `Authenticated()`.
+  not public, and a use of `Subject` without `Authenticated()`.
 - [E-RUN-019](../errors/E-RUN-019.md) to [E-RUN-022](../errors/E-RUN-022.md) and
   [E-MAIL-015](../errors/E-MAIL-015.md): what the runner answers on public pages, and the app's
   mail stopped at its limit.

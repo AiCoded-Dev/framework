@@ -50,8 +50,9 @@ checks again. The example is the contacts tab of a user in the people example, a
 
    `auth.Viewer(ctx)` is the viewer the company login verified, and `aicoded dev` uses the
    persona you chose. `Subject` is the viewer's id, here a login, and `HasRole` checks a role.
-   Check `Authenticated()` before comparing `Subject`: a visitor to a public page is not signed
-   in and has an empty `Subject`, so `aicoded check` refuses the comparison without it
+   Check `Authenticated()` before using `Subject`: a visitor to a public page is not signed in
+   and has an empty `Subject`, so `aicoded check` refuses the comparison without it, and any
+   other use, such as a query by owner, without a return when `!viewer.Authenticated()` before it
    (E-LINT-014).
    Return `web.NotFound()` instead of `web.Forbidden()` when a viewer must not learn that the
    record exists.

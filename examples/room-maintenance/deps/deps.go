@@ -41,12 +41,15 @@ type Changes interface {
 
 // FollowTickets subscribes to the changes of the tickets viewer may open: every ticket for
 // hotel-ops, and only their own for anyone else, so that nobody learns when another's ticket
-// changes.
-func (d *Deps) FollowTickets(viewer auth.Identity) Changes {
-	if viewer.HasRole(HotelOps) {
-		return d.anyTicket.Subscribe()
+// changes. With no viewer it returns ErrNoViewer.
+func (d *Deps) FollowTickets(viewer auth.Identity) (Changes, error) {
+	if !viewer.Authenticated() {
+		return nil, ErrNoViewer
 	}
-	return d.byAuthor.Subscribe(viewer.Subject)
+	if viewer.HasRole(HotelOps) {
+		return d.anyTicket.Subscribe(), nil
+	}
+	return d.byAuthor.Subscribe(viewer.Subject), nil
 }
 
 // Start opens the database and adds the hotel's rooms when there are none.

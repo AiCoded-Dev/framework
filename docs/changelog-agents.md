@@ -23,21 +23,30 @@ Changes to the API that AI assistants build apps with. Newest first.
   outside source, calls between apps or mail outside the organisation are *Not allowed*
   (E-REL-045), and the runner limits what visitors do. `guides/access`, `tasks/public-form` and
   the example event-signup show how.
+- `public` is now a reserved role name: `role="public"` makes a page public. An app that named a
+  role of its own `public` gets E-MAN-028 on its next `aicoded generate`; rename the role to keep
+  the page private, rather than adding `public: true` under `audience`.
 - E-LINT-014 is a new rule that existing apps may now fail on their next publish: check
-  `viewer.Authenticated()` before comparing `Subject`, with `==` or `!=`, in a `switch`, or with
-  `strings.EqualFold` or `strings.Compare`. Allow with
-  `viewer.Authenticated() && viewer.Subject == owner`; refuse with
-  `!viewer.Authenticated() || viewer.Subject != owner`; or return before the comparison when
+  `viewer.Authenticated()` before using `Subject` at all. A comparison, with `==` or `!=`, in a
+  `switch`, or with `strings.EqualFold` or `strings.Compare`, may allow with
+  `viewer.Authenticated() && viewer.Subject == owner`, refuse with
+  `!viewer.Authenticated() || viewer.Subject != owner`, or come after a return when
   `!viewer.Authenticated()`. The other way round,
   `viewer.Authenticated() && viewer.Subject != owner`, is refused, since it lets a visitor who is
-  not signed in through.
+  not signed in through. Every other use of `Subject`, such as a query argument
+  (`WHERE id = ? AND author = ?`), a call of the app's own function, an assignment, a composite
+  literal or a `return`, comes after `if !viewer.Authenticated() { return … }` in the same
+  function, or in its `else`; an app that passes the viewer's `Subject` to SQL or a helper
+  without that return fails on its next publish.
 - `aicoded dev` has the persona `anonymous`, after the others, always: someone who has not signed
   in, who gets 401 on every page that is not public. Public pages are always served as anyone,
   whichever persona is chosen, and take a form post or a live connection only from the app's own
   address, or answer 403 with E-RUN-020, as the runner does. On the platform a public page answers
-  403 with E-RUN-019 while the app's public pages are closed. E-DEV-021 also refuses a persona in `dev.yaml` named `anonymous`. `aicoded dev` checks
-  a new app's permission list as `aicoded generate` will write it, so an app whose public pages
-  are not in its `access` section yet starts.
+  403 with E-RUN-019 while the app's public pages are closed. E-DEV-021 also refuses a persona in
+  `dev.yaml` named `anonymous`. `aicoded dev` checks a new app's permission list as
+  `aicoded generate` will write it, so an app whose public pages are not in its `access` section
+  yet starts. `aicoded dev` now removes, on every path, the headers a client sends that start
+  with `Aicoded-` or `Aicoded_`, and its persona cookie, before a request reaches the app.
 - On the platform, an app with public pages works within its app type's limits: a visitor over
   one gets 429 with E-RUN-022 (413 for a request body over the limit), a call to an outside
   service or a file write over the app's hourly limits fails with E-RUN-022, and a message over its
@@ -46,7 +55,7 @@ Changes to the API that AI assistants build apps with. Newest first.
 - `aicoded describe` prints `public audience: anyone on the internet` for an app with public
   pages and `page <path>  public` for each public page; in JSON, `audience.public` and
   `pages[].public` are `true`, and each entry of `routes` has `public`, with an empty `require`
-  on a public page.
+  on a public page. In `pages`, a public page has no `require` at all.
 - For runners: `runnerproto.SameOriginHeader`, `Aicoded-Same-Origin`, set to
   `runnerproto.SameOriginValue`, `1`, marks a request to a public page that came from the app's own
   site; the pages handler takes a public form post or live connection only with it.

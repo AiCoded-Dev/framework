@@ -37,10 +37,10 @@ not for changing the framework itself. Follow them in every change.
   the apps call with no viewer.
 - Check ownership again in every function of `rpc/` that returns a viewer's records, and refuse
   anyone else with the code `PermissionDenied`.
-- Store `auth.Viewer(ctx).Subject` as a record's owner, never the viewer's name.
-- Always check `viewer.Authenticated()` before comparing `Subject`: allow the owner with
-  `viewer.Authenticated() && viewer.Subject == owner`, refuse anyone else with
-  `!viewer.Authenticated() || viewer.Subject != owner` (E-LINT-014).
+- Store `auth.Viewer(ctx).Subject` as a record's owner, never the viewer's name. Before any use
+  of `Subject`, in SQL, a call or an assignment, return when `!viewer.Authenticated()`; only a
+  comparison may say `viewer.Authenticated() && viewer.Subject == owner` to allow instead, or
+  `!viewer.Authenticated() || viewer.Subject != owner` to refuse (E-LINT-014).
 - Give every mail an `IdempotencyKey` that names what it is about, such as `invoice-42-reminder`:
   a retry within 24 hours sends nothing again. Send it after the data it reports is committed.
 - Declare in `aicoded.yaml` who uses the app (`audience`) and every data source, mail address,
