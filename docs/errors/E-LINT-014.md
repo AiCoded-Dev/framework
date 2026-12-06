@@ -56,9 +56,11 @@ returns true for the owner or for anyone else, and in the body of `if viewer.Aut
 a value can leave the body, as in `if viewer.Authenticated() { me = viewer.Subject }` followed by
 a query with `me`, which a visitor who is not signed in runs with an empty author. For the same
 reason, in an `else` or a `case`, `Subject` must not be assigned to a variable declared outside
-them, to a field or an element, or sent on a channel; after a check that returns or panics, it
-must not be assigned to a variable declared outside the function that holds the check, such as
-from a function literal that returns early.
+them, or to a field or element of one or what it points to; after a check that returns or panics,
+it must not be assigned to a variable declared outside the function that holds the check, or to a
+part of one, such as from a function literal that returns early; and it is never sent on a
+channel. A field of the function's own parameter, as `data.Owner = viewer.Subject` in a page's
+`Data` after the check, is accepted.
 
 The same viewer means the same expression: a check on `v` does not cover a comparison on `p`,
 even when `p := &v`. Lint does not see a viewer variable reassigned between the check and the

@@ -130,8 +130,9 @@ func usedSubject(p *analysis.Pass, e ast.Expr, stack []ast.Node) ast.Expr {
 }
 
 // escapes reports whether the innermost statement of stack assigns a value to, or sends it on,
-// something that is not a variable declared in region: a variable declared outside it, a field,
-// an element, what a pointer points to or a channel. A nil region holds nothing.
+// something that is not a variable declared in region, or a field or element of one, or what it
+// points to: a variable declared outside region, or a part of one, or a channel. A nil region holds
+// nothing.
 func escapes(p *analysis.Pass, stack []ast.Node, region ast.Node) bool {
 	for i := len(stack) - 1; i >= 0; i-- {
 		switch s := stack[i].(type) {
@@ -146,8 +147,26 @@ func escapes(p *analysis.Pass, stack []ast.Node, region ast.Node) bool {
 	return false
 }
 
-// declaredIn reports whether e is _, or a variable declared in region.
+// declaredIn reports whether e is _, or a variable declared in region, or a field or element of
+// one, or what it points to.
 func declaredIn(p *analysis.Pass, e ast.Expr, region ast.Node) bool {
+	for {
+		switch x := ast.Unparen(e).(type) {
+		case *ast.SelectorExpr:
+			e = x.X
+			continue
+		case *ast.IndexExpr:
+			e = x.X
+			continue
+		case *ast.IndexListExpr:
+			e = x.X
+			continue
+		case *ast.StarExpr:
+			e = x.X
+			continue
+		}
+		break
+	}
 	id, ok := ast.Unparen(e).(*ast.Ident)
 	if !ok {
 		return false

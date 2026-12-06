@@ -157,6 +157,7 @@ func Uses(ctx context.Context, row Row, ch chan string) string {
 			return
 		}
 		me = v.Subject
+		row.Owner = v.Subject
 	}()
 	if !p.Authenticated() {
 		return me

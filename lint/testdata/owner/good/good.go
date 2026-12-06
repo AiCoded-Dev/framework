@@ -131,6 +131,8 @@ func Uses(ctx context.Context, row Row) (string, error) {
 	} else {
 		local := v.Subject
 		_ = find(local)
+		out := &Row{}
+		out.Owner = v.Subject
 		_ = find(v.Subject)
 	}
 	switch {
@@ -147,6 +149,8 @@ func Uses(ctx context.Context, row Row) (string, error) {
 	func() { me = UserIDOf(v.Subject) }()
 	_ = find(v.Subject)
 	_ = Row{Owner: v.Subject}
+	row.Owner = v.Subject
+	_ = row
 	return me, nil
 }
 
