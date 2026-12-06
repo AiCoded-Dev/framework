@@ -275,10 +275,12 @@ When a release with an address starts, the console shows the DNS records to crea
 DNS provider, each with what it is for:
 
 - *Points the address at your app.* Hosted by us, a CNAME to the app's address on our domain,
-  such as `room-maintenance.acme.apps.aicoded.cloud`, or the preview's for a preview address. The
-  domain itself, such as `acme.example`, cannot have a CNAME: it gets A records instead, and those
-  pin the app to one region of Hosted by us. In your own cloud, a CNAME to the load balancer of
-  your cloud, or an ALIAS or ANAME record for the domain itself.
+  such as `room-maintenance.acme.apps.aicoded.cloud`, or the preview's for a preview address. An
+  address that is a registered domain itself, with no name in front, such as `acme.example`,
+  cannot have a CNAME: it gets A records instead, and those pin the app to one region of Hosted by
+  us. An address under it, such as `apps.acme.example`, gets a CNAME even when it is the domain
+  your organisation verified. In your own cloud, a CNAME to the load balancer of your cloud, or an
+  ALIAS or ANAME record for an address that is a registered domain itself.
 - *Proves the address for its certificate.* In your own cloud, one more CNAME, with which the
   certificate for the address is issued.
 
@@ -300,7 +302,8 @@ and only while the app's preview runs; until then the preview runs on our domain
 On every address:
 
 - People sign in on each address separately: a session made on one address is not valid on
-  another, and removing an address ends the sessions on it.
+  another, and removing an address, or moving it between `preview` and `production`, ends the
+  sessions on it.
 - Only cookies whose name starts with `__Host-` reach the app, and the runner drops every other
   cookie the app sets ([E-RUN-023](../errors/E-RUN-023.md)). A browser sends a `__Host-` cookie
   only to the address that set it, so cookies of other sites under your domain never reach the
