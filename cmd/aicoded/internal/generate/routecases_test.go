@@ -28,6 +28,9 @@ func TestPatternMatchesRouteCases(t *testing.T) {
 					"%v: %s is a layout, so folders lie below it", c.Folders, f)
 			}
 		}
+		for _, f := range c.NoRule {
+			assert.NotContains(t, c.Keys, pattern(f), "%v: %s has no rule, so no key", c.Folders, f)
+		}
 		assert.ElementsMatch(t, c.Keys, keys, "%v", c.Folders)
 		assert.Subset(t, c.Keys, c.PublicKeys, "%v", c.Folders)
 	}

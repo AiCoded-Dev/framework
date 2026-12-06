@@ -7,7 +7,8 @@ package routecases
 // /notes/n_id; Keys the access keys aicoded generate writes for them, such as /notes/{id}, where
 // a folder without a key is a layout whose default page is its first page folder right below it
 // that is not a parameter folder; PublicKeys the keys whose entry has public; Layouts the folders
-// with a key that are layouts too, as a public layout is; Path the request target; Want the key
+// with a key that are layouts too, as a public layout is; NoRule the layouts without a key whose
+// template has no access rule at all; Path the request target; Want the key
 // of the page the pages handler serves at Path to a plain GET, or "" when it serves no page, such
 // as a 404, a redirect or a live connection's path; and Public whether Path is a public path,
 // where the pages handler takes a request without a signed-in viewer: a plain GET gets the page
@@ -17,6 +18,7 @@ type Case struct {
 	Keys       []string
 	PublicKeys []string
 	Layouts    []string
+	NoRule     []string
 	Path       string
 	Want       string
 	Public     bool
@@ -36,6 +38,10 @@ var (
 	siteKeys   = []string{"/", "/book", "/book/{id}", "/admin"}
 	sitePublic = []string{"/", "/book", "/book/{id}"}
 	siteRoot   = []string{"/"}
+	event      = []string{"/", "/ev", "/ev/signup", "/admin"}
+	eventKeys  = []string{"/", "/ev/signup", "/admin"}
+	eventOpen  = []string{"/", "/ev/signup"}
+	eventBare  = []string{"/ev"}
 )
 
 // Cases are the paths every matcher of access keys must agree on with the pages handler.
@@ -90,4 +96,9 @@ var Cases = []Case{
 	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/%61dmin", Want: "/admin"},
 	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/admin?x=/book", Want: "/admin"},
 	{Folders: site, Keys: siteKeys, PublicKeys: sitePublic, Layouts: siteRoot, Path: "/admin%2Fx"},
+	{Folders: event, Keys: eventKeys, PublicKeys: eventOpen, Layouts: siteRoot, NoRule: eventBare, Path: "/ev/signup", Want: "/ev/signup", Public: true},
+	{Folders: event, Keys: eventKeys, PublicKeys: eventOpen, Layouts: siteRoot, NoRule: eventBare, Path: "/ev/signup/__ws", Public: true},
+	{Folders: event, Keys: eventKeys, PublicKeys: eventOpen, Layouts: siteRoot, NoRule: eventBare, Path: "/ev"},
+	{Folders: event, Keys: eventKeys, PublicKeys: eventOpen, Layouts: siteRoot, NoRule: eventBare, Path: "/ev/__ws"},
+	{Folders: event, Keys: eventKeys, PublicKeys: eventOpen, Layouts: siteRoot, NoRule: eventBare, Path: "/admin", Want: "/admin"},
 }

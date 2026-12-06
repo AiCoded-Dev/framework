@@ -69,12 +69,21 @@ func TestPublicServedAnonymous(t *testing.T) {
 
 func TestNonPublicNeeds401(t *testing.T) {
 	s, _ := publicSite()
-	for _, p := range []string{"/admin", "/about", "/nowhere", "/book/x"} {
+	for _, p := range []string{"/admin", "/about"} {
 		assert.Equal(t, http.StatusUnauthorized, s.serve(request(http.MethodGet, p, "", nil)).Code, p)
 	}
 	assert.Equal(t, http.StatusUnauthorized, s.serve(request(http.MethodPost, "/admin", "", url.Values{})).Code)
 	assert.Empty(t, s.log.all())
-	assert.Equal(t, http.StatusNotFound, s.serve(request(http.MethodGet, "/nowhere", "alice", nil)).Code)
+}
+
+func TestUnknownPathIs404(t *testing.T) {
+	s, _ := publicSite()
+	for _, p := range []string{"/nowhere", "/book/x", "/nowhere/__ws"} {
+		assert.Equal(t, http.StatusNotFound, s.serve(request(http.MethodGet, p, "", nil)).Code, "anonymous at %s", p)
+		assert.Equal(t, http.StatusNotFound, s.serve(request(http.MethodGet, p, "alice", nil)).Code, "signed in at %s", p)
+	}
+	assert.Equal(t, http.StatusNotFound, s.serve(request(http.MethodPost, "/nowhere", "", url.Values{})).Code)
+	assert.Empty(t, s.log.all())
 }
 
 // A page with no rule under a public layout is open to every signed-in viewer, as "*" is.

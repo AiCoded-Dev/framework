@@ -173,11 +173,11 @@ func (m *mux) ServeHTTP(w http.ResponseWriter, hr *http.Request) {
 	case public:
 		v = identity.Identity{}
 		hr = hr.WithContext(identity.WithToken(identity.With(hr.Context(), v), ""))
-	case !v.Authenticated():
-		errorPage(w, http.StatusUnauthorized, "Sign in through the company login.")
-		return
 	case !ok:
 		fail(w, hr, NotFound())
+		return
+	case !v.Authenticated():
+		errorPage(w, http.StatusUnauthorized, "Sign in through the company login.")
 		return
 	}
 	r := &Request{Request: hr, params: params, session: s, viewer: v, public: public}

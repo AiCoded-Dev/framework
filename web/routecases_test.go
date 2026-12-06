@@ -45,6 +45,9 @@ func TestMuxPublicCases(t *testing.T) {
 			if slices.Contains(c.PublicKeys, accessKey(f)) {
 				r.access = Access{Public: true}
 			}
+			if slices.Contains(c.NoRule, f) {
+				r.access = Access{}
+			}
 			if !slices.Contains(c.Keys, accessKey(f)) || slices.Contains(c.Layouts, f) {
 				r.layout, r.children = true, defaultPage(f, c.Folders)
 			}
@@ -58,8 +61,12 @@ func TestMuxPublicCases(t *testing.T) {
 			r.Header.Set(runnerproto.SameOriginHeader, runnerproto.SameOriginValue)
 		}
 		w := httptest.NewRecorder()
-		New(routes, Options{}).ServeHTTP(w, r)
+		h := New(routes, Options{})
+		h.ServeHTTP(w, r)
+		_, _, _, known := h.(*mux).match(strings.TrimSuffix(r.URL.Path, liveSuffix))
 		switch {
+		case !c.Public && !known:
+			assert.Equal(t, http.StatusNotFound, w.Code, "%v at %s", c.Folders, c.Path)
 		case !c.Public:
 			assert.Equal(t, http.StatusUnauthorized, w.Code, "%v at %s", c.Folders, c.Path)
 		case live:
