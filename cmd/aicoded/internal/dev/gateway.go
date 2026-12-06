@@ -5,7 +5,6 @@ import (
 	"html/template"
 	"io"
 	"log"
-
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -130,9 +129,10 @@ func (g *Gateway) Personas() []devconfig.Persona {
 	return slices.Clone(g.personas)
 }
 
-// Add routes <name>.localhost to the app listening on socketPath, whose permission list is m. When the app does not answer, the host answers 502 with a page, and st
-// keeps and prints a runner ERROR entry that says why. The proxy's other errors, such as an
-// answer cut off on the way, st keeps as runner WARN entries without printing them.
+// Add routes <name>.localhost to the app listening on socketPath, whose permission list is m. When
+// the app does not answer, the host answers 502 with a page, and st keeps and prints a runner ERROR
+// entry that says why. The proxy's other errors, such as an answer cut off on the way, st keeps as
+// runner WARN entries without printing them.
 func (g *Gateway) Add(name, socketPath string, m manifest.Manifest, st *store) {
 	g.put(name, newProxy(socketPath, m, log.New(entryLog{st}, "gateway: ", 0), func(w http.ResponseWriter, r *http.Request, err error) {
 		if r.Context().Err() == nil {
@@ -337,8 +337,8 @@ func page(w http.ResponseWriter, status int, name string, data any) {
 	_ = pages.ExecuteTemplate(w, name, data)
 }
 
-// newProxy returns the entry of the app on socketPath, whose permission list is m. When the app does not answer, unanswered writes the answer; the proxy's other
-// errors go to errLog.
+// newProxy returns the entry of the app on socketPath, whose permission list is m. When the app
+// does not answer, unanswered writes the answer; the proxy's other errors go to errLog.
 func newProxy(socketPath string, m manifest.Manifest, errLog *log.Logger, unanswered func(http.ResponseWriter, *http.Request, error)) *gatewayApp {
 	t := &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
