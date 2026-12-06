@@ -42,8 +42,12 @@ never in an attribute, `<title>` or `<textarea>` (E-GEN-029). A `web.SafeHTML` i
 other `web.SafeHTML` values, so a viewer's text can only reach it escaped:
 
 ```go
+viewer := auth.Viewer(ctx)
+if !viewer.Authenticated() {
+	return nil
+}
 data.Intro = web.JoinHTML(web.HTMLConst("You are signed in as <strong>"),
-	web.EscapeHTML(auth.Viewer(ctx).Name), web.HTMLConst("</strong>."))
+	web.EscapeHTML(viewer.Name), web.HTMLConst("</strong>."))
 ```
 
 ```html

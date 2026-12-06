@@ -156,3 +156,16 @@ func Uses(ctx context.Context, row Row) (string, error) {
 
 // UserIDOf returns s.
 func UserIDOf(s string) string { return s }
+
+// Named keys a record on the viewer's Name, and checks Authenticated() first, as for the Subject.
+func Named(ctx context.Context, row Row) bool {
+	v := auth.Viewer(ctx)
+	_ = v.Name == ""
+	if v.Authenticated() && v.Name == row.Owner {
+		return true
+	}
+	if !v.Authenticated() {
+		return false
+	}
+	return len(find(v.Name)) > 0
+}

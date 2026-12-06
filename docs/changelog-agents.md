@@ -35,9 +35,11 @@ Changes to the API that AI assistants build apps with. Newest first.
   `viewer.Authenticated() && viewer.Subject != owner`, is refused, since it lets a visitor who is
   not signed in through. Every other use of `Subject`, such as a query argument
   (`WHERE id = ? AND author = ?`), a call of the app's own function, an assignment, a composite
-  literal or a `return`, comes after `if !viewer.Authenticated() { return web.Forbidden() }` in the same
-  function, or in its `else`; an app that passes the viewer's `Subject` to SQL or a helper
-  without that return fails on its next publish.
+  literal or a `return`, comes after `if !viewer.Authenticated() { return web.Forbidden() }` in
+  the same function, or in its `else`; an app that passes the viewer's `Subject` to SQL or a
+  helper without that return fails on its next publish. The viewer's `Name`, also empty for a
+  visitor who is not signed in, is read the same way: an app that keys records on `viewer.Name`
+  checks `viewer.Authenticated()` first too.
 - `aicoded dev` has the persona `anonymous`, after the others, always: someone who has not signed
   in, who gets 401 on every page that is not public. Public pages are always served as anyone,
   whichever persona is chosen, and take a form post or a live connection only from the app's own

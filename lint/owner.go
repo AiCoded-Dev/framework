@@ -15,16 +15,17 @@ import (
 const identityPkg = Framework + "/internal/identity"
 
 // ownerMessage is the message of E-LINT-014 for a comparison.
-const ownerMessage = "the viewer's Subject is compared before Authenticated() is checked"
+const ownerMessage = "the viewer's Subject or Name is compared before Authenticated() is checked"
 
-// usedMessage is the message of E-LINT-014 for any other use of the Subject.
-const usedMessage = "the viewer's Subject is used before Authenticated() is checked"
+// usedMessage is the message of E-LINT-014 for any other use of the Subject or the Name.
+const usedMessage = "the viewer's Subject or Name is used before Authenticated() is checked"
 
-// usedFix is the fix of E-LINT-014 for any other use of the Subject.
-const usedFix = "return before using viewer.Subject when the viewer is not signed in: if !viewer.Authenticated() { return an error (web.Forbidden()) } earlier in the same function"
+// usedFix is the fix of E-LINT-014 for any other use of the Subject or the Name.
+const usedFix = "return before using viewer.Subject or viewer.Name when the viewer is not signed in: if !viewer.Authenticated() { return an error (web.Forbidden()) } earlier in the same function"
 
-// ownerChecks reports, with E-LINT-014, every comparison of the Subject of X, a value of the type
-// auth.Viewer returns, with a value that is not a constant: with == or !=, in a switch, or with
+// ownerChecks reports, with E-LINT-014, every comparison of the Subject or the Name of X, a value of
+// the type auth.Viewer returns, both empty for a viewer who is not signed in, and so read here alike
+// as the Subject, with a value that is not a constant: with == or !=, in a switch, or with
 // strings.EqualFold or strings.Compare, also through a conversion or strings.ToLower, ToUpper or
 // TrimSpace. A comparison passes only where X.Authenticated() is true, on the same X:
 //   - a test for the owner, == or EqualFold, in an && chain that also holds X.Authenticated(), or
@@ -280,8 +281,8 @@ func pairSubjects(p *analysis.Pass, l, r ast.Expr, owner, polar bool) []comparis
 	return out
 }
 
-// subjectOf returns X when e is X.Subject of the viewer type, also inside a conversion or a call
-// of strings.ToLower, ToUpper or TrimSpace, and nil otherwise.
+// subjectOf returns X when e is X.Subject or X.Name of the viewer type, also inside a conversion or
+// a call of strings.ToLower, ToUpper or TrimSpace, and nil otherwise.
 func subjectOf(p *analysis.Pass, e ast.Expr) ast.Expr {
 	switch e := ast.Unparen(e).(type) {
 	case *ast.CallExpr:
@@ -295,7 +296,7 @@ func subjectOf(p *analysis.Pass, e ast.Expr) ast.Expr {
 		}
 	case *ast.SelectorExpr:
 		s := p.TypesInfo.Selections[e]
-		if s != nil && s.Kind() == types.FieldVal && s.Obj().Name() == "Subject" && inIdentity(s.Obj()) {
+		if s != nil && s.Kind() == types.FieldVal && (s.Obj().Name() == "Subject" || s.Obj().Name() == "Name") && inIdentity(s.Obj()) {
 			return e.X
 		}
 	}

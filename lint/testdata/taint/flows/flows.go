@@ -74,7 +74,11 @@ func Values(ctx context.Context, r *web.Request) {
 	for k := range maps.Keys(seen) {
 		slog.Info("iterator", "k", k) // leak: a URL parameter reaches slog.Info
 	}
-	slog.InfoContext(ctx, "two kinds", "v", login+auth.Viewer(ctx).Name) // leak: a URL parameter or the viewer's identity reaches slog.InfoContext
+	viewer := auth.Viewer(ctx)
+	if !viewer.Authenticated() {
+		return
+	}
+	slog.InfoContext(ctx, "two kinds", "v", login+viewer.Name) // leak: a URL parameter or the viewer's identity reaches slog.InfoContext
 }
 
 // Calls carries the URL parameter login through calls.
@@ -253,7 +257,11 @@ func (c *viewerPtrCtx) Err() error { return errors.New("no access for " + c.name
 // the app shares what they hold, so each line that reads one, here, in Values, in Causes and in
 // contexts.go, names every kind that any of them holds.
 func Contexts(ctx context.Context) {
-	name := auth.Viewer(ctx).Name
+	viewer := auth.Viewer(ctx)
+	if !viewer.Authenticated() {
+		return
+	}
+	name := viewer.Name
 	vctx := context.Context(viewerCtx{ctx, name})
 	slog.InfoContext(vctx, "seen")                    // clean
 	slog.Info("value receiver", "v", vctx.Value(nil)) // leak: a URL parameter, the request, the viewer's identity, a mail from the inbox or a stored file reaches slog.Info

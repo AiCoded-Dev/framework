@@ -1,13 +1,15 @@
-# E-LINT-014: Subject used without Authenticated()
+# E-LINT-014: Subject or Name used without Authenticated()
 
 On a public page, `role="public"`, the viewer need not be signed in: `auth.Viewer(ctx)` then
-returns the zero viewer, whose `Authenticated()` is false and whose `Subject` is empty. A record
-that such a visitor wrote has an empty owner too. So an owner check such as
+returns the zero viewer, whose `Authenticated()` is false and whose `Subject` and `Name` are
+empty. A record that such a visitor wrote has an empty owner too. So an owner check such as
 `viewer.Subject == note.Owner`, or a query such as
 `UPDATE notes SET body = ? WHERE id = ? AND author = ?` with `viewer.Subject` as the author, lets
 every visitor who is not signed in see, change or delete every record that has no owner. App
 code checks `Authenticated()` first, wherever it uses `Subject`, since a function written for a
-staff page can later be called from a public one.
+staff page can later be called from a public one. The same holds for the viewer's `Name`, as in
+`WHERE id = ? AND author_name = ?` with `viewer.Name`: lint reads every use of `Name` as it reads
+those of `Subject` below.
 
 Lint reads, in hand-written and generated files, every comparison of the `Subject` of the
 viewer, a value of the type `auth.Viewer` returns, with a value that is not a constant: with `==`
@@ -99,6 +101,6 @@ if !viewer.Authenticated() {
 _, err := db.ExecContext(ctx, "UPDATE notes SET body = ? WHERE id = ? AND author = ?", body, id, viewer.Subject)
 ```
 
-**Fix:** check viewer.Authenticated() first: allow with viewer.Authenticated() && viewer.Subject == owner, refuse with !viewer.Authenticated() || viewer.Subject != owner, or return before the comparison when !viewer.Authenticated()
+**Fix:** check viewer.Authenticated() first: allow with viewer.Authenticated() && viewer.Subject == owner, refuse with !viewer.Authenticated() || viewer.Subject != owner, or return before the comparison when !viewer.Authenticated(); the same for viewer.Name
 
-For any other use of `Subject`: return before using viewer.Subject when the viewer is not signed in: if !viewer.Authenticated() { return an error (web.Forbidden()) } earlier in the same function
+For any other use of `Subject` or `Name`: return before using viewer.Subject or viewer.Name when the viewer is not signed in: if !viewer.Authenticated() { return an error (web.Forbidden()) } earlier in the same function

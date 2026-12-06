@@ -172,3 +172,10 @@ func Uses(ctx context.Context, row Row, ch chan string) string {
 
 // UserIDOf returns s.
 func UserIDOf(s string) string { return s }
+
+// Named keys a record on the viewer's Name without checking Authenticated().
+func Named(ctx context.Context, row Row) bool {
+	v := auth.Viewer(ctx)
+	_ = len(find(v.Name)) > 0
+	return v.Name == row.Owner
+}

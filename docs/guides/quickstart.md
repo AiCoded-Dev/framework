@@ -118,12 +118,18 @@ in `Data` in `pages/dataprovider.go`, the file `aicoded generate` wrote for you:
 ```go
 // Data greets the viewer.
 func (p *DP) Data(ctx context.Context, _ *web.Request, _ web.ResponseWriter, data *RouteData) error {
-	data.Name = auth.Viewer(ctx).Name
+	viewer := auth.Viewer(ctx)
+	if !viewer.Authenticated() {
+		return nil
+	}
+	data.Name = viewer.Name
 	return nil
 }
 ```
 
-Add `"aicoded.dev/framework/auth"` to the imports and save. `aicoded dev` builds and
+A visitor who is not signed in has an empty `Name` and `Subject`, so code reads them only after
+`Authenticated()` ([E-LINT-014](../errors/E-LINT-014.md)). Add `"aicoded.dev/framework/auth"` to
+the imports and save. `aicoded dev` builds and
 restarts the app, and the page greets the persona.
 
 ## Check it
