@@ -175,7 +175,7 @@ security checks, which the change record names too.
 | `tests` | L1 Approved parts only | runs the tests with `-race` | a failing test (E-CHK-004) |
 | `attacks` | L7 Simulated attacks | starts the app it built and attacks it: requests without a session or a role, another viewer on each guarded page, and markup in every field | E-GATE-029 to E-GATE-034 and E-GATE-036 |
 | `personal-data` | L7 Simulated attacks | searches what the app wrote during the attacks, its output and its spans, for what was entered in its forms | E-GATE-035 and E-GATE-037 |
-| `decision` | L10 Approval if needed | decides on the release against the app type: *Pre-approved* or *Needs approval*, with each reason a note (E-GATE-039 to E-GATE-049 and E-GATE-051); see [app types](app-types.md) | an app type, a group or a role that the organisation does not have, or data its source registry does not allow (E-REL-019 to E-REL-021), public pages that the organisation or the app type does not allow (E-REL-042, E-REL-043) or that are *Not allowed* (E-REL-045), and a permission list that the platform's rules refuse whatever the app's framework version, such as a data class outside the four (E-MAN-008) or E-MAN-024 |
+| `decision` | L10 Approval if needed | decides on the release against the app type: *Pre-approved* or *Needs approval*, with each reason a note (E-GATE-039 to E-GATE-049, E-GATE-051 and E-GATE-052); see [app types](app-types.md) | an app type, a group or a role that the organisation does not have, or data its source registry does not allow (E-REL-019 to E-REL-021), public pages that the organisation or the app type does not allow (E-REL-042, E-REL-043) or that are *Not allowed* (E-REL-045), an address in `domains` not under a domain the organisation verified or that another app uses (E-REL-046, E-REL-047), and a permission list that the platform's rules refuse whatever the app's framework version, such as a data class outside the four (E-MAN-008) or E-MAN-024 |
 
 `checkout` and `modules` come first, and a problem in either skips the rest. The steps from
 `check` to `data` run no code of the app, and they run whatever one of them finds, so one
@@ -296,7 +296,9 @@ passed
   release, such as one with scheduled jobs (E-REL-017).
 
 Tell people the address that `Live at` or `url` gives: never work it out from the app's name.
-Only a live release has one, and a platform older than this `aicoded` gives none.
+Only a live release has one, and a platform older than this `aicoded` gives none. For an app with
+addresses of its own in `domains`, it is the first of them that is live; see
+[an app on your domain](#an-app-on-your-domain).
 
 ### An app with public pages
 
@@ -328,6 +330,24 @@ a refusal or a failure, whether it is `live`, and, while it is, its `url`, the a
 open, and the publish it `replaced` with that one's state then, `replaced_state`; a declined approval card is in `declined`, with
 the approver's email as `by`, the `reason` and the time `at`. [App types](app-types.md) tells how
 the platform decides.
+
+### An app on your domain
+
+An app whose permission list lists addresses in `domains` answers at them too; see
+[Your domain](permission-list.md). Its publish passes the same checks, and then:
+
+- each address that the version that runs now does not list in the same list *Needs approval*:
+  the approval card lists it ([E-GATE-052](../errors/E-GATE-052.md));
+- its publish fails, and its release is refused, when an address is not under a domain the
+  organisation verified, or its domain lost its TXT record ([E-REL-046](../errors/E-REL-046.md)),
+  or when another app uses the address ([E-REL-047](../errors/E-REL-047.md));
+- its release is refused when In your own cloud has no room for another address
+  ([E-REL-048](../errors/E-REL-048.md)), when another customer of Hosted by us holds the address
+  ([E-REL-049](../errors/E-REL-049.md)), or on a server whose runner is too old for addresses
+  ([E-REL-041](../errors/E-REL-041.md)).
+
+The console shows the DNS records to create for each address, and its state. Once an address of
+`production` is live, `Live at` and `url` give the first live one.
 
 ## When a release stops at a schema change
 
@@ -505,6 +525,8 @@ read it before you publish:
 - `size`, `resources` and `ttl` name its limits and when it is reviewed.
 - `access`, which `aicoded generate` writes, names who may open each page, and `services` which
   apps it calls and which may call it.
+- `domains` names the app's own addresses under the organisation's domains; each new one needs
+  an approval card.
 
 A page with no access rule does not generate at all. [The permission list](permission-list.md)
 says which sections are enforced today, and which the platform only records for now.
@@ -529,13 +551,20 @@ says which sections are enforced today, and which the platform only records for 
   does one whose permission list asks for what the platform does not run yet: E-REL-007,
   E-REL-017 (a schedule) and E-REL-040 (a connector).
 - E-REL-040 and E-REL-041: a release or preview that the platform refuses: one whose permission
-  list names a connector, which no target provides yet, or one with a data source without
-  `classes` on a server whose runner is too old for it.
+  list names a connector, which no target provides yet, or one with public pages, addresses in
+  `domains` or a data source without `classes` on a server whose runner is too old for it.
+- E-MAN-034: an address in `domains` that `aicoded check` refuses, as it is written.
+- E-REL-046 and E-REL-047: a publish that fails, and a release that the platform refuses, for an
+  address in `domains` that is not under a domain the organisation verified, or that another app
+  uses. E-REL-048 and E-REL-049: a release refused for an address that In your own cloud has no
+  room for, or that another customer of Hosted by us holds.
+- E-ORG-007: a domain that an admin cannot remove while apps list addresses under it.
+- E-RUN-023: a cookie without `__Host-` that the app set, which the runner dropped.
 - E-REL-029 and E-REL-030: a preview that the platform does not start.
 - E-REL-037 and E-REL-038: a release that the platform refuses, of a publish that is not held or
   that a newer publish superseded.
-- E-GATE-021 to E-GATE-025, E-GATE-038 to E-GATE-049, E-MIG-003, E-DATA-001 and E-REL-039:
-  notes, which do not stop a publish.
+- E-GATE-021 to E-GATE-025, E-GATE-038 to E-GATE-049, E-GATE-051, E-GATE-052, E-MIG-003,
+  E-DATA-001 and E-REL-039: notes, which do not stop a publish.
 
 `aicoded explain <code>` prints the page of each, as does the `howto` tool of `aicoded mcp`.
 

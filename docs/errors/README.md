@@ -24,7 +24,7 @@ Every error the framework, the generator, the CLI or a runner reports on purpose
 | MAIL | mail rules, the mailbox where a target keeps none, the messages a runner takes at once, a preview's messages, received messages and folders a runner cannot read, a company mail relay a runner cannot sign in to, and the operator's mail domains |
 | OUT | the requests an app sends to outside services with `outbound.Client()`, which the runner checks against `egress` |
 | LOGIN | company login, which signs people in to the apps of their organisation |
-| ORG | the platform operator's deletion of an organisation |
+| ORG | the platform operator's deletion of an organisation, and the removal of an organisation's domain |
 
 Calls between apps use these codes:
 
@@ -130,6 +130,8 @@ Publishing uses these codes:
   new or changed, and an outside source that has no class in the source registry yet.
 - E-GATE-051 is a note of the same kind: a page open to anyone on the internet that is not
   public in the version that runs now.
+- E-GATE-052 is a note of the same kind: an address in `domains` that the version that runs now
+  does not list in the same list.
 
 Schema changes use these codes:
 
@@ -191,9 +193,10 @@ Releasing uses these codes, each a release that the platform refuses before anyt
 - E-REL-023: a release or a rollback that *Needs approval*, asked for by the platform's operator.
 - E-REL-040: a permission list that names a connector, which no target provides yet; a publish
   with one fails when the platform decides on its release, and a preview is refused the same way.
-- E-REL-041: a permission list with public pages, on a server whose runner is older than v0.18.0,
-  or with a data source without `classes`, on one whose runner is older than v0.16.0; or a runner
-  that has not said its version. A preview is refused the same way.
+- E-REL-041: a permission list with addresses in `domains`, on a server whose runner is older
+  than v0.19.0, with public pages, on one whose runner is older than v0.18.0, or with a data source
+  without `classes`, on one whose runner is older than v0.16.0; or a runner that has not said its
+  version. A preview is refused the same way.
 - E-REL-042 and E-REL-043: public pages that the organisation does not allow, while its *Public
   pages allowed* is off, or that the app type does not allow. Each also fails a publish when the
   platform decides on its release, and refuses a preview the same way.
@@ -202,6 +205,11 @@ Releasing uses these codes, each a release that the platform refuses before anyt
 - E-REL-045: public pages together with people outside the company, outside data, calls between
   apps or mail to a domain outside the organisation's own: *Not allowed*. It also fails a publish
   when the platform decides on its release.
+- E-REL-046 and E-REL-047: an address in `domains` that is not under a domain the organisation
+  verified, or whose domain lost its TXT record, and one that another app uses or that is still
+  being freed. Each also fails a publish when the platform decides on its release.
+- E-REL-048: In your own cloud, more custom addresses than the load balancer has room for.
+- E-REL-049: an address that another customer of Hosted by us holds.
 
 Approving an approval card in the console uses these codes, each an approval that the platform
 refuses, so that nothing is released. The card still waits, unless E-REL-026 refuses it because
@@ -255,6 +263,9 @@ The operator's deletion of an organisation with `admin orgs delete` uses these c
   that no organisation has.
 - E-ORG-005: a step that failed after the organisation was closed; it stays closed, and the same
   command run again resumes the deletion.
+
+E-ORG-007 refuses the removal of an organisation's domain, by an admin in the console or by the
+platform's operator, while apps list addresses under it.
 
 E-FILE-003 refuses an app's list, or removal, of a folder of a file store that holds more than the
 runner lists of files and folders directly in it: 10 000 entries In your own cloud, a listing of

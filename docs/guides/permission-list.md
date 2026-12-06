@@ -108,6 +108,11 @@ or left empty, is not stated.
   printable ASCII characters (E-MAN-025). One secret may go to several hosts. The app never reads
   a key it binds: it calls the service with `outbound.Client()`, and the runner adds the key.
   See [outside services](outbound.md).
+- `domains` lists the app's own addresses under your organisation's domain: under `production`
+  those of the app, under `preview` those of its preview, at most 10 in each list. Each is a
+  lower-case host name such as `rooms.acme.example`, with no scheme, port, path, wildcard, IP
+  address or dot at the end, nothing local and nothing of the platform, and each is listed once
+  in `domains` (E-MAN-034). See [Your domain](#your-domain).
 - `email` has `from`, one plain lower-case address, and `to_domains`, the lower-case domains the
   app may send to, with no wildcards and no non-ASCII names (E-MAN-009). See [mail](mail.md).
 - `schedule` lists the app's scheduled jobs, each as `{cron: "<expression>", job: <name>}`
@@ -136,13 +141,14 @@ or left empty, is not stated.
 
 An AI assistant writes `owner` and `audience` when the person says who owns and uses the app. It
 leaves `class`, `size`, `resources` and `ttl` out unless the person or their administrator gives
-them: security and the budget owner set them.
+them: security and the budget owner set them. It writes `domains` only with the addresses the
+person gives.
 
 An unknown key is an error (E-MAN-014): at the top level, in `audience`, in each entry of `data`,
-`egress` and `schedule`, in `email`, and in `access` and `services`, so that a misspelt key never goes
-unseen. The file may not use an anchor, an alias or a merge key, `&name`, `*name` or `<<`: write
-every value out in full (E-MAN-003). `aicoded check` reports every problem of the file at once, in
-line order.
+`egress` and `schedule`, in `domains` and `email`, and in `access` and `services`, so that a
+misspelt key never goes unseen. The file may not use an anchor, an alias or a merge key, `&name`,
+`*name` or `<<`: write every value out in full (E-MAN-003). `aicoded check` reports every problem
+of the file at once, in line order.
 
 ## The sections aicoded generate writes
 
@@ -234,6 +240,79 @@ app's `class` names an app type that allows public pages, such as `public-site`
 ([E-REL-043](../errors/E-REL-043.md)), and the organisation has turned on *Public pages allowed*
 ([E-REL-042](../errors/E-REL-042.md)); see [app types](app-types.md) and [access](access.md).
 
+## Your domain
+
+The app answers at our address, such as `https://room-maintenance.acme.apps.aicoded.cloud/`, and
+its preview at `https://room-maintenance.acme.preview.aicoded.cloud/`. `domains` gives them
+addresses of your organisation's own domain:
+
+```yaml
+domains:
+  production: [rooms.acme.example, www.rooms.acme.example]   # the app's addresses
+  preview: [beta.rooms.acme.example]                         # its preview's
+```
+
+1. First an admin of your organisation adds the domain, such as `acme.example`, on the console's
+   Domains page, and creates the TXT record the page shows, at `_aicoded.acme.example`. Once the
+   platform finds it, the domain and every name under it are your organisation's alone.
+2. Then you list addresses under it in `domains`. A commit that lists an address under a domain
+   the organisation has not verified cannot be published
+   ([E-REL-046](../errors/E-REL-046.md)), so ask the admin first.
+
+`aicoded check` checks only how each address is written, at most 10 in each list (E-MAN-034); the
+platform checks the rest:
+
+- Each new address needs an approval card: the first release that lists it, or moves it between
+  `production` and `preview`, *Needs approval* ([E-GATE-052](../errors/E-GATE-052.md)). Later
+  releases that keep it stay *Pre-approved*, and removing an address needs no approval.
+- An address serves one app ([E-REL-047](../errors/E-REL-047.md)). In your own cloud, all the
+  organisation's apps together have at most 24 custom addresses
+  ([E-REL-048](../errors/E-REL-048.md)); Hosted by us, an address that another customer holds is
+  refused ([E-REL-049](../errors/E-REL-049.md)).
+- A release with `domains` needs a runner that serves them ([E-REL-041](../errors/E-REL-041.md)).
+
+When a release with an address starts, the console shows the DNS records to create for it at your
+DNS provider, each with what it is for:
+
+- *Points the address at your app.* Hosted by us, a CNAME to the app's address on our domain,
+  such as `room-maintenance.acme.apps.aicoded.cloud`, or the preview's for a preview address. The
+  domain itself, such as `acme.example`, cannot have a CNAME: it gets A records instead, and those
+  pin the app to one region of Hosted by us. In your own cloud, a CNAME to the load balancer of
+  your cloud, or an ALIAS or ANAME record for the domain itself.
+- *Proves the address for its certificate.* In your own cloud, one more CNAME, with which the
+  certificate for the address is issued.
+
+The console shows each address in one of these states:
+
+- *Waiting for DNS*: the address does not reach the app yet.
+- *Waiting for the certificate*: it reaches the app, and its certificate is not issued yet.
+- *Live*: it serves the app over HTTPS. An address is live once the platform reaches the app's
+  runner at it with a valid certificate, and stops being live after two failed checks in a row.
+- *Blocked by a CAA record*: a CAA record of the domain does not let the certificate's issuer
+  issue one. Add one for `letsencrypt.org` Hosted by us, or for `amazon.com` In your own cloud.
+
+Once an address of `production` is live, our address redirects people (307) to the first live
+one, in the order of the list, and `Live at` gives that address; while none is live, our address
+serves the app as before. The preview's address does the same towards the addresses of
+`preview`. A preview address serves only once a release that lists it was approved and is live,
+and only while the app's preview runs; until then the preview runs on our domain.
+
+On every address:
+
+- People sign in on each address separately: a session made on one address is not valid on
+  another, and removing an address ends the sessions on it.
+- Only cookies whose name starts with `__Host-` reach the app, and the runner drops every other
+  cookie the app sets ([E-RUN-023](../errors/E-RUN-023.md)). A browser sends a `__Host-` cookie
+  only to the address that set it, so cookies of other sites under your domain never reach the
+  app.
+- The runner never sends `Strict-Transport-Security` with `includeSubDomains`, and removes it from
+  the app's own header, so an app cannot force HTTPS on the other sites of your domain.
+
+The platform checks the TXT record of each domain every day. When it is gone, addresses that are
+live under the domain keep serving, but no new address under it is accepted until an admin
+verifies it again (E-REL-046); keep the record. An admin cannot remove a domain while apps list
+addresses under it ([E-ORG-007](../errors/E-ORG-007.md)).
+
 ## How the app is held to it
 
 The runner gives the app only what the permission list declares, and the framework names the
@@ -266,6 +345,9 @@ without reading its code.
   `audience` names, through the organisation's group map, and lets anyone open only the pages
   that `access` marks `public: true`, in an app whose `audience` says `public: true`: every page
   that becomes public needs an approval card (E-GATE-051).
+- `domains` decides where the app answers: each new address needs an approval card (E-GATE-052),
+  and the platform accepts a new address only under a domain the organisation verified; see
+  [Your domain](#your-domain).
 - The platform records the other fields, `owner`, `schedule`, `size`, `resources` and `ttl`,
   and shows each change to the permission list in the app's change record. Holding the app to
   them comes later, with limits. Until the platform runs schedules, a release to production

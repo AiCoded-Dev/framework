@@ -31,6 +31,10 @@ browser ──► company login ──► runner ──► the app's pages
   every other header whose name starts with `Aicoded-`, from what the browser sent. The app
   refuses a public post or live connection without the mark (403), before it reads the body.
   `aicoded dev` marks them the same way.
+- Only cookies whose name starts with `__Host-`, in exactly that case, reach the app: the runner
+  removes every other cookie the browser sends, and its own, whose names start with
+  `__Host-aicoded` in any case. It drops each cookie the app sets whose name does not start with
+  `__Host-`, and logs the drop ([E-RUN-023](../errors/E-RUN-023.md)). `aicoded dev` does the same.
 - Each request is one span, `HTTP <method>` with the attribute `http.path`, and a panic in a
   hook answers 500 and is logged while the app keeps serving.
 - Every answer of the pages carries the security headers: the Content-Security-Policy,

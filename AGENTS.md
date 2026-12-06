@@ -44,7 +44,7 @@ not for changing the framework itself. Follow them in every change.
 - Give every mail an `IdempotencyKey` that names what it is about, such as `invoice-42-reminder`:
   a retry within 24 hours sends nothing again. Send it after the data it reports is committed.
 - Declare in `aicoded.yaml` who uses the app (`audience`) and every data source, mail address,
-  setting, secret, outside service (`egress`) and third-party module it uses.
+  setting, secret, outside service (`egress`), third-party module and own address (`domains`).
 - Open the database and file stores once, in `OnStart`; elsewhere use the request or call context.
 - Schema changes go in `.aicoded/migration.sql`; never commit it; `aicoded publish` sends it.
 - To end a request from a hook, return `web.NotFound()`, `web.Forbidden()`,

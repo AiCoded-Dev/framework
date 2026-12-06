@@ -4,6 +4,28 @@ Changes to the API that AI assistants build apps with. Newest first.
 
 ## Unreleased
 
+- Your domain: `domains` in the permission list lists the app's own addresses under the
+  organisation's domain, `production` for the app's and `preview` for its preview's, such as
+  `domains: {production: [rooms.acme.example], preview: [beta.rooms.acme.example]}`. Each list
+  holds at most 10 lower-case host names, each listed once in `domains`; `aicoded check` refuses
+  anything else with E-MAN-034, and checks only how each is written. Write `domains` only with
+  addresses the person gives, after an admin verified their domain on the console's Domains page.
+  On the platform, a publish or release fails for an address not under a domain the organisation
+  verified (E-REL-046) or that another app uses (E-REL-047), and a release is refused when In your
+  own cloud has no room for another address (E-REL-048), when another customer of Hosted by us
+  holds it (E-REL-049), or on a runner older than v0.19.0 (E-REL-041). Each new address needs an
+  approval card (E-GATE-052); removing one does not. Our address redirects to the first live
+  address of `production`, and `Live at` and `url` give it. E-ORG-007 refuses removing a domain
+  while apps list addresses under it. `aicoded describe` prints `domains` and `preview domains`,
+  and `domains` in JSON. `guides/permission-list` tells how, under "Your domain".
+- Cookies: only cookies whose name starts with `__Host-`, byte for byte, reach the app, on every
+  address, on the platform and in `aicoded dev`. Each cookie the app sets whose name does not
+  start with `__Host-` is dropped, and the drop is logged with E-RUN-023 and the cookie's name,
+  never its value. An app that kept such a cookie past E-LINT-012 with `//nolint` loses it: name
+  it `__Host-...`, with `Path=/` and `Secure`, and no `Domain`.
+- For runners and the platform: `manifest.Domains`, with `Production`, `Preview` and `All`,
+  `manifest.Manifest.HasDomains`, and `manifest.ValidDomain`, the rule for a name in `domains`.
+
 - Public pages: `<ssr:access role="public"/>` opens a page to anyone on the internet, without
   signing in. It stands alone (E-GEN-056), every rule above the page must be `role="public"` too
   (E-GEN-057), and a public page has no `Guard` (E-GEN-032 now says so on a public page). The
