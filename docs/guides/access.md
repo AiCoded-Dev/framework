@@ -188,9 +188,9 @@ no roles or groups. A record a visitor writes has no owner. So:
   admin page below it, with the signed-in employee. Its `Data` must show nothing it would not
   show to anyone: no names, no records, no counts from the database and nothing of the viewer.
   Put staff data only in pages and layouts that are not public.
-- Scripts, styles and images, at `/_aicoded/assets/`, are readable by anyone in an app with public
-  pages while they are open, those of the admin pages included. They hold no data; keep it so, and pass data to
-  scripts with `<ssr:json>` on a page that may show it.
+- Scripts, styles and images, at `/_aicoded/assets/`, are readable by anyone in an app with
+  public pages while they are open, those of the admin pages included. They hold no data; keep it
+  so, and pass data to scripts with `<ssr:json>` on a page that may show it.
 
 A form on a public page has no form token, since there is no viewer to bind one to. The runner
 lets a form post, or the live connection, of a public page through only when the browser says it
