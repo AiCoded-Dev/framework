@@ -76,7 +76,11 @@ func Manifest(dir string) (manifest.Manifest, error) {
 	if g.manifest == nil {
 		return manifest.Load(path)
 	}
-	return manifest.Parse(path, g.manifest)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return manifest.Manifest{}, err
+	}
+	return g.parsePlanned(path, data)
 }
 
 func (g *gen) run(opts Options) (Result, error) {

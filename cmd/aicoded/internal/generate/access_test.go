@@ -85,6 +85,21 @@ func TestAccessMapPublic(t *testing.T) {
 	}, accessMap(rs), "a public layout has an entry for its own URL and adds no rule to the pages below it that are not public")
 }
 
+func TestAccessMapPublicBelowRulelessLayout(t *testing.T) {
+	rs, err := discover(newApp(t, map[string]string{
+		"pages/index.html":           `<!doctype html><html><head><ssr:access role="public"/><ssr:assets/></head><body><ssr:content default="ev"/></body></html>`,
+		"pages/ev/index.html":        `<ssr:content default="signup"/>`,
+		"pages/ev/signup/index.html": `<ssr:access role="public"/><p>signup</p>`,
+		"pages/admin/index.html":     `<ssr:access role="staff"/><p>admin</p>`,
+	}), noImages)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]accessEntry{
+		"/":          {Public: true},
+		"/ev/signup": {Public: true},
+		"/admin":     {Require: []string{"staff"}},
+	}, accessMap(rs), "a layout with no rule between public rules leaves the page below public; the routecases event app pins the mux to the same keys")
+}
+
 func TestAccessSectionIsSpliced(t *testing.T) {
 	section, err := accessSection(map[string]accessEntry{
 		"/":           {Require: []string{"*"}},
@@ -196,6 +211,23 @@ func TestGenerateRefusesPublicPageInClosedApp(t *testing.T) {
 	_, err := Run(app.Dir, Options{})
 	assert.Equal(t, "E-MAN-028", errs.Code(err))
 	assert.Equal(t, before, listTree(t, app.Dir), "nothing is written")
+	var e *errs.Error
+	require.ErrorAs(t, err, &e)
+	assert.Equal(t, "pages/index.html:1", e.Pos, "the error points at the page's <ssr:access>, not at a line aicoded.yaml does not have yet")
+}
+
+func TestPlannedErrorsPointAtLinesOnDisk(t *testing.T) {
+	app := newApp(t, map[string]string{
+		"aicoded.yaml":           "app: site\naudience: {internal: [everyone]}\naccess:\n  \"/a\": {require: [staff]}\negress: [\"not a host\"]\n",
+		"pages/index.html":       doc(`<ssr:access role="*"/><ssr:content default="a"/>`),
+		"pages/a/index.html":     `<ssr:access role="staff"/><p>a</p>`,
+		"pages/a/b/c/index.html": `<ssr:access role="staff"/><p>c</p>`,
+	})
+	_, err := Manifest(app.Dir)
+	var e *errs.Error
+	require.ErrorAs(t, err, &e)
+	assert.Contains(t, e.Msg, "not a host")
+	assert.Equal(t, filepath.Join(app.Dir, "aicoded.yaml")+":5", e.Pos, "egress is on line 5 on disk, wherever the new access section moves it")
 }
 
 func TestGenerateKeepsModules(t *testing.T) {

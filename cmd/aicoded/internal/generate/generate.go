@@ -58,6 +58,7 @@ func (g *gen) sections(routes []*Route, services manifest.Services) error {
 	if err != nil {
 		return err
 	}
+	g.accessFrom = accessSources(routes)
 	access, err := accessSection(accessMap(routes))
 	if err != nil {
 		return err
@@ -99,6 +100,9 @@ type gen struct {
 	routes map[string]*Route
 	// manifest is the permission list to write, or nil when it stays as it is.
 	manifest []byte
+	// accessFrom maps each key of the access section to the template it is written from, as
+	// file:line.
+	accessFrom map[string]string
 	// snapshots maps the path of every schema snapshot that changed, relative to the app, to its
 	// content. They are written atomically, since the field numbers they pin must never be lost.
 	snapshots map[string][]byte

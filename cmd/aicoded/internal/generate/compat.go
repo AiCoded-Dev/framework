@@ -88,7 +88,10 @@ func (g *gen) compatible(workspace map[string]string) error {
 	}
 	m, err := manifest.Load(path)
 	if g.manifest != nil {
-		m, err = manifest.Parse(path, g.manifest)
+		var data []byte
+		if data, err = os.ReadFile(path); err == nil {
+			m, err = g.parsePlanned(path, data)
+		}
 	}
 	if err != nil {
 		return err
