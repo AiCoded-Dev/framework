@@ -58,7 +58,7 @@ func newTestGateway(t *testing.T, port int) *Gateway {
 	signer, err := NewSigner()
 	require.NoError(t, err)
 	g := NewGateway(port, []devconfig.Persona{{Name: "viewer"}, {Name: "alice", Roles: []string{"hotel-ops"}}}, signer, ui)
-	g.Add("rooms", stubApp(t, signer.Public(), "rooms"), nil, newStore("rooms", io.Discard))
+	g.Add("rooms", stubApp(t, signer.Public(), "rooms"), manifest.Manifest{}, newStore("rooms", io.Discard))
 	return g
 }
 
@@ -172,7 +172,7 @@ func TestGatewayNoPersonas(t *testing.T) {
 	signer, err := NewSigner()
 	require.NoError(t, err)
 	g := NewGateway(8080, nil, signer, nil)
-	g.Add("rooms", stubApp(t, signer.Public(), "rooms"), nil, newStore("rooms", io.Discard))
+	g.Add("rooms", stubApp(t, signer.Public(), "rooms"), manifest.Manifest{}, newStore("rooms", io.Discard))
 	assert.Equal(t, "no-roles rooms.localhost:8080 true", serve(g, http.MethodGet, "rooms.localhost:8080", "/", nil, "").Body.String())
 	assert.Contains(t, serve(g, http.MethodGet, "rooms.localhost:8080", personaPath, nil, "").Body.String(), `value="no-roles"`)
 }
@@ -182,9 +182,9 @@ func TestGatewayAddClosesOld(t *testing.T) {
 	require.NoError(t, err)
 	g := NewGateway(8080, nil, signer, nil)
 	path, closed := closedConns(t, stubHandler(signer.Public(), "rooms"))
-	g.Add("rooms", path, nil, newStore("rooms", io.Discard))
+	g.Add("rooms", path, manifest.Manifest{}, newStore("rooms", io.Discard))
 	require.Equal(t, http.StatusOK, serve(g, http.MethodGet, "rooms.localhost:8080", "/", nil, "").Code)
-	g.Add("rooms", stubApp(t, signer.Public(), "rooms"), nil, newStore("rooms", io.Discard))
+	g.Add("rooms", stubApp(t, signer.Public(), "rooms"), manifest.Manifest{}, newStore("rooms", io.Discard))
 	requireClosed(t, closed, "the replaced proxy kept its idle connection")
 	assert.Equal(t, http.StatusOK, serve(g, http.MethodGet, "rooms.localhost:8080", "/", nil, "").Code)
 }
@@ -212,7 +212,7 @@ func TestGatewayAppDidNotAnswer(t *testing.T) {
 	g := NewGateway(8080, nil, signer, nil)
 	var out bytes.Buffer
 	st := newStore("rooms", &out)
-	g.Add("rooms", filepath.Join(t.TempDir(), runnerproto.AppSocket), nil, st)
+	g.Add("rooms", filepath.Join(t.TempDir(), runnerproto.AppSocket), manifest.Manifest{}, st)
 
 	w := serve(g, http.MethodGet, "rooms.localhost:8080", "/", nil, "")
 	assert.Equal(t, http.StatusBadGateway, w.Code)
@@ -236,7 +236,7 @@ func TestGatewayAnswerCutOff(t *testing.T) {
 	g.Add("rooms", serveAt(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Length", "100")
 		_, _ = io.WriteString(w, "short")
-	})), nil, st)
+	})), manifest.Manifest{}, st)
 
 	serve(g, http.MethodGet, "rooms.localhost:8080", "/", nil, "")
 	entries := st.logs.All()
@@ -256,14 +256,14 @@ func TestGatewayPersonas(t *testing.T) {
 
 func TestGatewayManual(t *testing.T) {
 	g := newTestGateway(t, 8080)
-	g.AddManual("rooms", filepath.Join(t.TempDir(), runnerproto.AppSocket), "cd '/src/<rooms>' && go run .", nil)
+	g.AddManual("rooms", filepath.Join(t.TempDir(), runnerproto.AppSocket), "cd '/src/<rooms>' && go run .", manifest.Manifest{})
 	w := serve(g, http.MethodGet, "rooms.localhost:8080", "/", nil, "")
 	assert.Equal(t, http.StatusServiceUnavailable, w.Code)
 	assert.Equal(t, pageCSP, w.Header().Get("Content-Security-Policy"))
 	assert.Contains(t, w.Body.String(), "rooms runs by hand and is not running now. Start it with:")
 	assert.Contains(t, w.Body.String(), "<pre>cd &#39;/src/&lt;rooms&gt;&#39; &amp;&amp; go run .</pre>")
 
-	g.AddManual("rooms", stubApp(t, g.signer.Public(), "rooms"), "go run .", nil)
+	g.AddManual("rooms", stubApp(t, g.signer.Public(), "rooms"), "go run .", manifest.Manifest{})
 	assert.Equal(t, "viewer rooms.localhost:8080 true", serve(g, http.MethodGet, "rooms.localhost:8080", "/", nil, "").Body.String())
 }
 
@@ -294,7 +294,10 @@ func newPublicGateway(t *testing.T) *Gateway {
 		}
 		fmt.Fprintf(w, "subject=%s anonymous=%t mark=%s cookie=%s other=%s", c.Subject, c.Anonymous,
 			strings.Join(r.Header.Values(runnerproto.SameOriginHeader), ","), r.Header.Get("Cookie"), strings.Join(other, ","))
-	})), map[string]manifest.Access{"/signup": {Public: true}, "/admin": {Require: []string{"organisers"}}}, newStore("events", io.Discard))
+	})), manifest.Manifest{
+		Audience: manifest.Audience{Public: true},
+		Access:   map[string]manifest.Access{"/signup": {Public: true}, "/admin": {Require: []string{"organisers"}}},
+	}, newStore("events", io.Discard))
 	return g
 }
 

@@ -5,7 +5,7 @@ import (
 	"html/template"
 	"io"
 	"log"
-	"maps"
+
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -130,12 +130,11 @@ func (g *Gateway) Personas() []devconfig.Persona {
 	return slices.Clone(g.personas)
 }
 
-// Add routes <name>.localhost to the app listening on socketPath, whose permission list has the
-// access section access. When the app does not answer, the host answers 502 with a page, and st
+// Add routes <name>.localhost to the app listening on socketPath, whose permission list is m. When the app does not answer, the host answers 502 with a page, and st
 // keeps and prints a runner ERROR entry that says why. The proxy's other errors, such as an
 // answer cut off on the way, st keeps as runner WARN entries without printing them.
-func (g *Gateway) Add(name, socketPath string, access map[string]manifest.Access, st *store) {
-	g.put(name, newProxy(socketPath, access, log.New(entryLog{st}, "gateway: ", 0), func(w http.ResponseWriter, r *http.Request, err error) {
+func (g *Gateway) Add(name, socketPath string, m manifest.Manifest, st *store) {
+	g.put(name, newProxy(socketPath, m, log.New(entryLog{st}, "gateway: ", 0), func(w http.ResponseWriter, r *http.Request, err error) {
 		if r.Context().Err() == nil {
 			st.add(sourceRunner, "ERROR", "gateway: the app did not answer: "+err.Error(), true)
 		}
@@ -144,10 +143,10 @@ func (g *Gateway) Add(name, socketPath string, access map[string]manifest.Access
 }
 
 // AddManual routes <name>.localhost to the app the developer runs by hand, on socketPath, whose
-// permission list has the access section access. While the app does not answer, the host
+// permission list is m. While the app does not answer, the host
 // answers 503 with a page that shows command.
-func (g *Gateway) AddManual(name, socketPath, command string, access map[string]manifest.Access) {
-	g.put(name, newProxy(socketPath, access, log.New(io.Discard, "", 0), func(w http.ResponseWriter, _ *http.Request, _ error) {
+func (g *Gateway) AddManual(name, socketPath, command string, m manifest.Manifest) {
+	g.put(name, newProxy(socketPath, m, log.New(io.Discard, "", 0), func(w http.ResponseWriter, _ *http.Request, _ error) {
 		page(w, http.StatusServiceUnavailable, "manual", struct{ App, Command string }{name, command})
 	}))
 }
@@ -338,18 +337,16 @@ func page(w http.ResponseWriter, status int, name string, data any) {
 	_ = pages.ExecuteTemplate(w, name, data)
 }
 
-// newProxy returns the entry of the app on socketPath, whose permission list has the access
-// section access. When the app does not answer, unanswered writes the answer; the proxy's other
+// newProxy returns the entry of the app on socketPath, whose permission list is m. When the app does not answer, unanswered writes the answer; the proxy's other
 // errors go to errLog.
-func newProxy(socketPath string, access map[string]manifest.Access, errLog *log.Logger, unanswered func(http.ResponseWriter, *http.Request, error)) *gatewayApp {
+func newProxy(socketPath string, m manifest.Manifest, errLog *log.Logger, unanswered func(http.ResponseWriter, *http.Request, error)) *gatewayApp {
 	t := &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			var d net.Dialer
 			return d.DialContext(ctx, "unix", socketPath)
 		},
 	}
-	public := slices.ContainsFunc(slices.Collect(maps.Values(access)), func(a manifest.Access) bool { return a.Public })
-	return &gatewayApp{transport: t, routes: manifest.NewRoutes(access), public: public, proxy: &httputil.ReverseProxy{
+	return &gatewayApp{transport: t, routes: manifest.NewRoutes(m.Access), public: m.HasPublic(), proxy: &httputil.ReverseProxy{
 		Transport:    t,
 		ErrorLog:     errLog,
 		ErrorHandler: unanswered,
