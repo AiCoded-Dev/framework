@@ -347,8 +347,11 @@ func TestFieldErrors(t *testing.T) {
 		"domains:\n  preview:\n    - ptdados.casa.":                              "4 E-MAN-034",
 		"domains:\n  production:\n    - " + strings.Repeat("a", 64) + ".casa":    "4 E-MAN-034",
 		"domains:\n  production: [ptdados.casa]\n  preview:\n    - ptdados.casa": "5 E-MAN-034",
-		"domains:\n  production: [a.ptdados.casa, b.ptdados.casa, c.ptdados.casa, d.ptdados.casa, e.ptdados.casa, f.ptdados.casa,\n" +
-			"    g.ptdados.casa, h.ptdados.casa, i.ptdados.casa, j.ptdados.casa, k.ptdados.casa]": "4 E-MAN-034",
+		"domains:\n  production: [a.ptdados.casa, b.ptdados.casa, c.ptdados.casa, d.ptdados.casa, e.ptdados.casa,\n" +
+			"    f.ptdados.casa, g.ptdados.casa, h.ptdados.casa, i.ptdados.casa, j.ptdados.casa,\n    k.ptdados.casa]": "5 E-MAN-034",
+		"domains:\n  production:\n    - ptdados":                                "4 E-MAN-034",
+		"domains:\n  production:\n    - " + strings.Repeat("a.", 126) + "casa":  "4 E-MAN-034",
+		"domains:\n  production:\n    - ptdados.xn--" + strings.Repeat("a", 60): "4 E-MAN-034",
 
 		"size: s":          "2 E-MAN-020",
 		"size: XL":         "2 E-MAN-020",
@@ -396,6 +399,31 @@ func TestDomains(t *testing.T) {
 
 	for _, host := range []string{"xn--80ak6aa92e.com", "xn--e1afmkfd.xn--p1ai", strings.Repeat("a", 63) + ".casa"} {
 		assert.Equal(t, []string{host}, load(t, a1("domains: {production: ["+host+"]}")).Domains.Production, "A-labels in every label")
+	}
+	ten := "a.casa, b.casa, c.casa, d.casa, e.casa, f.casa, g.casa, h.casa, i.casa, j.casa"
+	assert.Len(t, load(t, a1("domains: {production: ["+ten+"]}")).Domains.Production, 10, "10 hosts in a list")
+}
+
+func TestValidDomain(t *testing.T) {
+	for host, want := range map[string]bool{
+		"ptdados.casa":                           true,
+		"www.ptdados.casa":                       true,
+		"xn--80ak6aa92e.com":                     true,
+		"xn--e1afmkfd.xn--p1ai":                  true,
+		strings.Repeat("a", 63) + ".casa":        true,
+		strings.Repeat("a.", 124) + "casa":       true,
+		"ptdados":                                false,
+		"Ptdados.casa":                           false,
+		"ptdados.casa.":                          false,
+		"*.ptdados.casa":                         false,
+		"10.0.0.1":                               false,
+		"ptdados.casa:443":                       false,
+		strings.Repeat("a", 64) + ".casa":        false,
+		strings.Repeat("a.", 126) + "casa":       false,
+		"ptdados.xn--" + strings.Repeat("a", 60): false,
+		"":                                       false,
+	} {
+		assert.Equal(t, want, manifest.ValidDomain(host), host)
 	}
 }
 

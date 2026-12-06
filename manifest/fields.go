@@ -13,9 +13,9 @@ import (
 var (
 	groupName = regexp.MustCompile(`^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$`)
 	hostName  = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
-	// domainName is a host name whose last label may also be an IDNA A-label.
-	domainName = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{0,58}[a-z0-9])$`)
-	days       = regexp.MustCompile(`^[1-9][0-9]{0,3}d$`)
+	// ownHostName is a host name whose last label may also be an IDNA A-label.
+	ownHostName = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{0,58}[a-z0-9])$`)
+	days        = regexp.MustCompile(`^[1-9][0-9]{0,3}d$`)
 )
 
 // platformDomains are the domains of the platform, which no app may reach.
@@ -99,6 +99,14 @@ func ValidHost(host string) bool {
 	return !localHost(host) && len(host) <= 253 && hostName.MatchString(host)
 }
 
+// ValidDomain reports whether s is a host name as domains in the permission list takes it: lower
+// case, with no dot at the end, at least two labels, each at most 63 characters, at most 253
+// characters in all, and IDNA A-labels (xn--) accepted in every label, the last included. It
+// does not check whether the name is local or of the platform.
+func ValidDomain(s string) bool {
+	return len(s) <= 253 && ownHostName.MatchString(s)
+}
+
 func localHost(host string) bool {
 	return slices.Contains(localTLDs, host[strings.LastIndexByte(host, '.')+1:])
 }
@@ -157,7 +165,7 @@ func (c *checker) checkDomains(d Domains, n *yaml.Node) {
 				c.add(at, "E-MAN-034", what+" is a host of the platform", fixDomain)
 			case localHost(h):
 				c.add(at, "E-MAN-034", what+" is a local name", fixDomain)
-			case len(h) > 253 || !domainName.MatchString(h):
+			case !ValidDomain(h):
 				c.add(at, "E-MAN-034", what+" is not a host name", fixDomain)
 			case seen[h]:
 				c.add(at, "E-MAN-034", what+" is listed twice", fixDomain)
