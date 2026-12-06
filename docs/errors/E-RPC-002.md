@@ -5,7 +5,10 @@ A function of `rpc/` says who may call it with one line in its doc comment:
 names the calling apps by the `app:` line of their permission list (`aicoded.yaml`). `role=`
 allows calls made on behalf of a viewer: the viewer needs one of the roles joined by `|`, such as
 `role=editor|admin`, and `role=*` admits any viewer the calling app serves; roles are
-lower-case names, and `*` stands alone. `apps=true` allows calls the calling app makes as
+lower-case names, and `*` stands alone. `role=public` is refused: `public` is reserved for
+pages open to anyone on the internet, and a call always comes from an app on behalf of a viewer
+of the company login, or from the app itself; an app with public pages takes no calls at all
+([E-RPC-015](E-RPC-015.md)). `apps=true` allows calls the calling app makes as
 itself, with no viewer. At least one of `role=` and `apps=true` is required: without `role=`
 no call on behalf of a viewer is allowed, and without `apps=true` no call without a viewer.
 Attributes are separated by spaces; an unknown or repeated attribute, a value that breaks these

@@ -33,6 +33,8 @@ func TestParseAccessRefuses(t *testing.T) {
 		"//ssr:access caller=shop role=":            `role "" is not a lower-case name`,
 		"//ssr:access caller=shop role=*|admin":     `"*" admits every viewer, so it stands alone`,
 		"//ssr:access caller=shop":                  "role= and apps=true are both missing",
+		"//ssr:access caller=shop role=public":      `role "public" is reserved for public pages`,
+		"//ssr:access caller=shop role=x|public":    `role "public" is reserved for public pages`,
 		"//ssr:access caller=shop apps=false":       "write apps=true or leave it out",
 	} {
 		_, err := parseAccess(text)

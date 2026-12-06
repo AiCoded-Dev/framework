@@ -86,6 +86,9 @@ func roleRule(value string) (string, error) {
 		if r != "*" && !roleName.MatchString(r) {
 			return "", fmt.Errorf("role %q is not a lower-case name or *", r)
 		}
+		if r == "public" {
+			return "", errors.New(`role "public" is reserved for public pages, and nobody may call an app's functions without a viewer's role; name a role of the company login, or write apps=true`)
+		}
 	}
 	if len(roles) > 1 && slices.Contains(roles, "*") {
 		return "", fmt.Errorf(`role=%s: "*" admits every viewer, so it stands alone`, value)
