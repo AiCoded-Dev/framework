@@ -149,8 +149,8 @@ internet may open, prints `public audience: anyone on the internet` after `audie
 `page /signup  public`.
 
 `--json` prints the same summary as JSON, and the delivery pipeline builds its simulated attacks
-from it. Each app's `pages` hold what the lines above show, and its `routes` list every page and
-layout, sorted by path:
+from it. Each app's `pages` hold what the lines above show, with no `require` on a public page,
+and its `routes` list every page and layout, sorted by path:
 
 - `path` and `require`, as the `access` section of the permission list writes them, with an
   empty `require` on a public page;

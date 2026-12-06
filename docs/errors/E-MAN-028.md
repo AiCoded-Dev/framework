@@ -2,6 +2,8 @@
 
 An entry of the `access` section of the permission list (`aicoded.yaml`) has `public: true`, a page open to anyone on the internet, but `audience` does not say `public: true`. An app has public pages only when its audience says so. The problem is at the entry's path.
 
+`public` is a reserved role name: `<ssr:access role="public"/>` opens a page to anyone on the internet. An app written before public pages existed that named a role of its own `public` now gets this error. Keep such a page private: give it another role name, in its `<ssr:access>` and in the company login, and run `aicoded generate`. Add `public: true` under `audience` only when the page is meant for anyone on the internet:
+
 ```yaml
 audience:
   public: true                     # anyone on the internet may open the public pages
@@ -9,4 +11,4 @@ audience:
 
 See [access](../guides/access.md).
 
-**Fix:** add `public: true` under `audience`, or give the page a role other than `public` in its `<ssr:access>` and run `aicoded generate`
+**Fix:** if the page must stay private, give it a role other than `public` in its `<ssr:access>` and run `aicoded generate`; only if it is meant for anyone on the internet, add `public: true` under `audience`

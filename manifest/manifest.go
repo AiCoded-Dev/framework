@@ -512,7 +512,7 @@ func (c *checker) checkAccess(access map[string]Access, public bool, n *yaml.Nod
 		}
 		if a.Public && !public {
 			c.add(path.Line, "E-MAN-028", fmt.Sprintf("access %q is public, but audience.public is not true", path.Value),
-				"add public: true under audience, or give the page a role other than public in its <ssr:access> and run aicoded generate")
+				"if the page must stay private, give it a role other than public in its <ssr:access> and run aicoded generate; only if it is meant for anyone on the internet, add public: true under audience")
 		}
 	}
 }
