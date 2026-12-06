@@ -4,10 +4,12 @@ package good
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
 	"aicoded.dev/framework/auth"
+	"aicoded.dev/framework/web"
 )
 
 // Row is a record with an owner.
@@ -157,9 +159,15 @@ func Uses(ctx context.Context, row Row) (string, error) {
 // UserIDOf returns s.
 func UserIDOf(s string) string { return s }
 
-// Named keys a record on the viewer's Name, and checks Authenticated() first, as for the Subject.
-func Named(ctx context.Context, row Row) bool {
+// Named shows the viewer's Name with no check, and keys a record on it only after
+// Authenticated(), as for the Subject.
+func Named(ctx context.Context, row Row, data *Shown) bool {
 	v := auth.Viewer(ctx)
+	data.Viewer = v.Name
+	data.Hello = fmt.Sprintf("Hi %s", v.Name)
+	data.Intro = web.EscapeHTML(strings.TrimSpace(v.Name))
+	_ = Row{Owner: v.Name}
+	_ = len(v.Name)
 	_ = v.Name == ""
 	if v.Authenticated() && v.Name == row.Owner {
 		return true
@@ -168,4 +176,10 @@ func Named(ctx context.Context, row Row) bool {
 		return false
 	}
 	return len(find(v.Name)) > 0
+}
+
+// Shown is what a page shows of its viewer.
+type Shown struct {
+	Viewer, Hello string
+	Intro         web.SafeHTML
 }

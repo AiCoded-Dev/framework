@@ -124,11 +124,7 @@ func NewDP() *DP { return &DP{} }
 
 // Data shows the viewer's name.
 func (p *DP) Data(ctx context.Context, _ *web.Request, _ web.ResponseWriter, data *RouteData) error {
-	viewer := auth.Viewer(ctx)
-	if !viewer.Authenticated() {
-		return nil
-	}
-	data.Viewer = viewer.Name
+	data.Viewer = auth.Viewer(ctx).Name
 	return nil
 }
 

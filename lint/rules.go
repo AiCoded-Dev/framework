@@ -110,8 +110,8 @@ var rules = []Rule{
 	{
 		Code:  "E-LINT-014",
 		Title: "Subject or Name used without Authenticated()",
-		Dont:  "Use the viewer's Subject or Name where the code has not checked Authenticated() first: compare it with a record's owner, pass it to SQL or a function, assign it, put it in a literal or return it; on a public page the viewer is not signed in and has an empty Subject and Name, which match every record that has no owner.",
-		Do:    "Return early when !viewer.Authenticated() before using viewer.Subject or viewer.Name; to only compare one, allow the owner with viewer.Authenticated() && viewer.Subject == owner, or refuse anyone else when !viewer.Authenticated() or viewer.Subject != owner, in that order in one condition.",
+		Dont:  "Use the viewer's Subject where the code has not checked Authenticated() first: compare it with a record's owner, pass it to SQL or a function, assign it, put it in a literal or return it; nor compare the viewer's Name, or pass it to SQL or a helper of the app. On a public page the viewer is not signed in and has an empty Subject and Name, which match every record that has no owner.",
+		Do:    "Return early when !viewer.Authenticated() before using viewer.Subject, or before passing viewer.Name to SQL or a helper; to only compare one, allow the owner with viewer.Authenticated() && viewer.Subject == owner, or refuse anyone else when !viewer.Authenticated() or viewer.Subject != owner, in that order in one condition. Showing viewer.Name needs no check.",
 		Fix:   "check viewer.Authenticated() first: allow with viewer.Authenticated() && viewer.Subject == owner, refuse with !viewer.Authenticated() || viewer.Subject != owner, or return before the comparison when !viewer.Authenticated(); the same for viewer.Name",
 		Also:  []string{usedFix},
 	},

@@ -53,11 +53,7 @@ func hello(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
-	viewer := auth.Viewer(ctx)
-	if !viewer.Authenticated() {
-		return
-	}
-	fmt.Fprintf(w, "%s %s (token %d bytes)", greeting, viewer.Name, len(token.Reveal()))
+	fmt.Fprintf(w, "%s %s (token %d bytes)", greeting, auth.Viewer(ctx).Name, len(token.Reveal()))
 }
 
 // leak logs the secret token, and puts it on its span and in its error, so that the tests can

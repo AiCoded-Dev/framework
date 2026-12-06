@@ -38,8 +38,12 @@ Changes to the API that AI assistants build apps with. Newest first.
   literal or a `return`, comes after `if !viewer.Authenticated() { return web.Forbidden() }` in
   the same function, or in its `else`; an app that passes the viewer's `Subject` to SQL or a
   helper without that return fails on its next publish. The viewer's `Name`, also empty for a
-  visitor who is not signed in, is read the same way: an app that keys records on `viewer.Name`
-  checks `viewer.Authenticated()` first too.
+  visitor who is not signed in, is read in comparisons and as an argument of a call, such as a
+  query or a helper of the app, but not of `fmt`'s print functions, `strings.ToUpper`, `ToLower`,
+  `TrimSpace`, `Title`, `web.EscapeHTML` or `len`: an app that keys records on `viewer.Name`
+  checks `viewer.Authenticated()` first, while one that only shows the name, as
+  `data.Viewer = viewer.Name`, needs no check. A `Name` copied to a variable first and then
+  passed to a query is not seen.
 - `aicoded dev` has the persona `anonymous`, after the others, always: someone who has not signed
   in, who gets 401 on every page that is not public. Public pages are always served as anyone,
   whichever persona is chosen, and take a form post or a live connection only from the app's own

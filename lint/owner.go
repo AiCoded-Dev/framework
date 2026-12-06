@@ -24,8 +24,8 @@ const usedMessage = "the viewer's Subject or Name is used before Authenticated()
 const usedFix = "return before using viewer.Subject or viewer.Name when the viewer is not signed in: if !viewer.Authenticated() { return an error (web.Forbidden()) } earlier in the same function"
 
 // ownerChecks reports, with E-LINT-014, every comparison of the Subject or the Name of X, a value of
-// the type auth.Viewer returns, both empty for a viewer who is not signed in, and so read here alike
-// as the Subject, with a value that is not a constant: with == or !=, in a switch, or with
+// the type auth.Viewer returns, both empty for a viewer who is not signed in, with a value that is
+// not a constant: with == or !=, in a switch, or with
 // strings.EqualFold or strings.Compare, also through a conversion or strings.ToLower, ToUpper or
 // TrimSpace. A comparison passes only where X.Authenticated() is true, on the same X:
 //   - a test for the owner, == or EqualFold, in an && chain that also holds X.Authenticated(), or
@@ -49,6 +49,10 @@ const usedFix = "return before using viewer.Subject or viewer.Name when the view
 // declared outside them; after the if statement, only when it is not assigned to a variable
 // declared outside the function that holds the if statement. A Subject that a function returns,
 // X reassigned after the check, and a test turned around by statements, are not read.
+//
+// Of the Name, which apps show, it reports besides its comparisons only its use as an argument of a
+// call, such as a query or a helper of the app, other than of a function in nameShown; a Name
+// copied to a variable first is not read.
 func (a *app) ownerChecks(p *analysis.Pass) {
 	for _, f := range p.Files {
 		ast.PreorderStack(f, nil, func(n ast.Node, stack []ast.Node) bool {
@@ -76,7 +80,8 @@ func (a *app) ownerChecks(p *analysis.Pass) {
 // for its value, also inside a conversion or a call of strings.ToLower, ToUpper or TrimSpace:
 // other than as an operand of == or !=, an argument of strings.EqualFold or strings.Compare, the
 // tag or a case of a switch, which subjectsCompared reads or which compare with a constant, an
-// argument of len, or the left of =. It returns nil otherwise.
+// argument of len, or the left of =. For X.Name, it returns X only when the Name is an argument of a
+// call of a function that is not in nameShown. It returns nil otherwise.
 func usedSubject(p *analysis.Pass, e ast.Expr, stack []ast.Node) ast.Expr {
 	sel, ok := e.(*ast.SelectorExpr)
 	if !ok {
@@ -100,7 +105,16 @@ func usedSubject(p *analysis.Pass, e ast.Expr, stack []ast.Node) ast.Expr {
 		break
 	}
 	if i < 0 {
+		if sel.Sel.Name == "Name" {
+			return nil
+		}
 		return x
+	}
+	if sel.Sel.Name == "Name" {
+		call, ok := stack[i].(*ast.CallExpr)
+		if !ok || !slices.Contains(call.Args, top.(ast.Expr)) || nameShown[funcName(p, call)] {
+			return nil
+		}
 	}
 	switch n := stack[i].(type) {
 	case *ast.BinaryExpr:
@@ -128,6 +142,15 @@ func usedSubject(p *analysis.Pass, e ast.Expr, stack []ast.Node) ast.Expr {
 		}
 	}
 	return x
+}
+
+// nameShown are the functions that show the viewer's Name, which E-LINT-014 lets take it.
+var nameShown = map[string]bool{
+	"fmt.Sprint": true, "fmt.Sprintf": true, "fmt.Sprintln": true,
+	"fmt.Fprint": true, "fmt.Fprintf": true, "fmt.Fprintln": true,
+	"fmt.Print": true, "fmt.Printf": true, "fmt.Println": true,
+	"strings.ToUpper": true, "strings.ToLower": true, "strings.TrimSpace": true, "strings.Title": true,
+	Framework + "/web.EscapeHTML": true,
 }
 
 // escapes reports whether the innermost statement of stack assigns a value to, or sends it on,

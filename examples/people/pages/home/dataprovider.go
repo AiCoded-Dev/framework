@@ -21,6 +21,7 @@ func NewDP(d *deps.Deps) *DP { return &DP{d: d} }
 
 // Data fills the showcase, and counts the open home pages with this one.
 func (p *DP) Data(ctx context.Context, _ *web.Request, _ web.ResponseWriter, data *RouteData) error {
+	data.Intro = web.JoinHTML(web.HTMLConst("You are signed in as <strong>"), web.EscapeHTML(auth.Viewer(ctx).Name), web.HTMLConst("</strong>."))
 	data.VisitorsOnline = p.d.HomePages.TotalSubs() + 1
 	data.VisitorsTone = tone(data.VisitorsOnline)
 	data.Price, data.Quantity = 9.99, 3
@@ -28,11 +29,6 @@ func (p *DP) Data(ctx context.Context, _ *web.Request, _ web.ResponseWriter, dat
 	data.Status = "active"
 	data.Fruits = []string{"Apple", "Banana", "Cherry"}
 	data.Langs = []string{"Go", "TypeScript", "Rust"}
-	viewer := auth.Viewer(ctx)
-	if !viewer.Authenticated() {
-		return nil
-	}
-	data.Intro = web.JoinHTML(web.HTMLConst("You are signed in as <strong>"), web.EscapeHTML(viewer.Name), web.HTMLConst("</strong>."))
 	return nil
 }
 

@@ -180,9 +180,9 @@ func TestCheckLint(t *testing.T) {
 		{"hello", "E-LINT-009", "main.go:37"},
 		{"hello", "E-LINT-009", "main.go:47"},
 		{"hello", "E-LINT-009", "main.go:53"},
-		{"hello", "E-LINT-009", "main.go:70"},
-		{"hello", "E-LINT-008", "main.go:74"},
-		{"hello", "E-LINT-008", "main.go:76"},
+		{"hello", "E-LINT-009", "main.go:66"},
+		{"hello", "E-LINT-008", "main.go:70"},
+		{"hello", "E-LINT-008", "main.go:72"},
 	}, briefs(r.Apps[0].Problems), "os, a raw mux as the handler, the parts of net/http that serve, and the secret it leaks")
 	assert.Equal(t, `app code may not import "os"`, r.Apps[0].Problems[0].Message)
 	assert.Equal(t, "app code may not use http.NewServeMux", r.Apps[0].Problems[1].Message)

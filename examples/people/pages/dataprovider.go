@@ -24,11 +24,11 @@ func NewDP(d *deps.Deps) *DP { return &DP{d: d} }
 func (p *DP) Data(ctx context.Context, r *web.Request, _ web.ResponseWriter, data *RouteData) error {
 	viewer := auth.Viewer(ctx)
 	data.Section, _, _ = strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
+	data.Viewer = viewer.Name
 	data.Staff = viewer.HasRole("staff")
 	if !viewer.Authenticated() {
 		return nil
 	}
-	data.Viewer = viewer.Name
 	p.d.Seen.Record(viewer.Subject, time.Now())
 	return nil
 }

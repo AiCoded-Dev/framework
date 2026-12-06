@@ -7,9 +7,18 @@ empty. A record that such a visitor wrote has an empty owner too. So an owner ch
 `UPDATE notes SET body = ? WHERE id = ? AND author = ?` with `viewer.Subject` as the author, lets
 every visitor who is not signed in see, change or delete every record that has no owner. App
 code checks `Authenticated()` first, wherever it uses `Subject`, since a function written for a
-staff page can later be called from a public one. The same holds for the viewer's `Name`, as in
-`WHERE id = ? AND author_name = ?` with `viewer.Name`: lint reads every use of `Name` as it reads
-those of `Subject` below.
+staff page can later be called from a public one.
+
+The same holds for an app that keys records on the viewer's `Name`, as in
+`WHERE id = ? AND author_name = ?` with `viewer.Name`. Lint reads every comparison of `Name` as it
+reads those of `Subject` below, and of its other uses only one: as an argument of a call, such as a
+query of `sqldb` or a function of the app, also when converted or passed through
+`strings.ToLower`, `strings.ToUpper` or `strings.TrimSpace`. A call of `fmt.Sprint`, `Sprintf`,
+`Sprintln`, `Fprint`, `Fprintf`, `Fprintln`, `Print`, `Printf` or `Println`, of
+`strings.ToUpper`, `ToLower`, `TrimSpace` or `Title`, of `web.EscapeHTML`, or of `len` takes it
+with no check, and so do an assignment, a composite literal and a `return`: showing the viewer's
+name, as `data.Viewer = viewer.Name` in a layout above public pages, needs no check. A `Name`
+copied to a variable first and then passed to a query is not seen.
 
 Lint reads, in hand-written and generated files, every comparison of the `Subject` of the
 viewer, a value of the type `auth.Viewer` returns, with a value that is not a constant: with `==`

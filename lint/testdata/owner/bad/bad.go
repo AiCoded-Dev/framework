@@ -3,6 +3,7 @@ package bad
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"strings"
 
@@ -173,9 +174,12 @@ func Uses(ctx context.Context, row Row, ch chan string) string {
 // UserIDOf returns s.
 func UserIDOf(s string) string { return s }
 
-// Named keys a record on the viewer's Name without checking Authenticated().
-func Named(ctx context.Context, row Row) bool {
+// Named keys a record on the viewer's Name without checking Authenticated(): in a comparison, a
+// query and a helper of the app.
+func Named(ctx context.Context, row Row, tx *sql.Tx) bool {
 	v := auth.Viewer(ctx)
 	_ = len(find(v.Name)) > 0
+	_, _ = tx.ExecContext(ctx, "DELETE FROM notes WHERE author_name = ?", v.Name)
+	_ = find(strings.ToLower(v.Name))
 	return v.Name == row.Owner
 }
