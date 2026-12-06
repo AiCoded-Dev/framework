@@ -256,14 +256,14 @@ func TestGatewayPersonas(t *testing.T) {
 
 func TestGatewayManual(t *testing.T) {
 	g := newTestGateway(t, 8080)
-	g.AddManual("rooms", filepath.Join(t.TempDir(), runnerproto.AppSocket), "cd '/src/<rooms>' && go run .", manifest.Manifest{})
+	g.AddManual("rooms", filepath.Join(t.TempDir(), runnerproto.AppSocket), "cd '/src/<rooms>' && go run .", manifest.Manifest{}, newStore("rooms", io.Discard))
 	w := serve(g, http.MethodGet, "rooms.localhost:8080", "/", nil, "")
 	assert.Equal(t, http.StatusServiceUnavailable, w.Code)
 	assert.Equal(t, pageCSP, w.Header().Get("Content-Security-Policy"))
 	assert.Contains(t, w.Body.String(), "rooms runs by hand and is not running now. Start it with:")
 	assert.Contains(t, w.Body.String(), "<pre>cd &#39;/src/&lt;rooms&gt;&#39; &amp;&amp; go run .</pre>")
 
-	g.AddManual("rooms", stubApp(t, g.signer.Public(), "rooms"), "go run .", manifest.Manifest{})
+	g.AddManual("rooms", stubApp(t, g.signer.Public(), "rooms"), "go run .", manifest.Manifest{}, newStore("rooms", io.Discard))
 	assert.Equal(t, "viewer rooms.localhost:8080 true", serve(g, http.MethodGet, "rooms.localhost:8080", "/", nil, "").Body.String())
 }
 
@@ -304,7 +304,7 @@ func newPublicGateway(t *testing.T) *Gateway {
 // as returns the headers of a request as persona, with another cookie and the headers kv, whose
 // names it keeps as given.
 func as(persona string, kv ...string) http.Header {
-	h := http.Header{"Cookie": {personaCookie + "=" + persona + "; theme=dark"}}
+	h := http.Header{"Cookie": {personaCookie + "=" + persona + "; __Host-theme=dark"}}
 	for i := 0; i < len(kv); i += 2 {
 		h[kv[i]] = append(h[kv[i]], kv[i+1])
 	}
@@ -313,7 +313,7 @@ func as(persona string, kv ...string) http.Header {
 
 // seen is what the app of newPublicGateway answers for a request it took.
 func seen(subject string, anonymous bool, mark string) string {
-	return fmt.Sprintf("subject=%s anonymous=%t mark=%s cookie=theme=dark other=", subject, anonymous, mark)
+	return fmt.Sprintf("subject=%s anonymous=%t mark=%s cookie=__Host-theme=dark other=", subject, anonymous, mark)
 }
 
 func TestDevPublicAnonymous(t *testing.T) {
@@ -333,13 +333,49 @@ func TestDevPublicAnonymous(t *testing.T) {
 func TestDevPersonaCookieDropped(t *testing.T) {
 	g := newPublicGateway(t)
 	for _, path := range []string{"/signup", "/admin"} {
-		h := http.Header{"Cookie": {"theme=dark; " + personaCookie + "=alice", "AICODED_DEV_PERSONA=x"}}
+		h := http.Header{"Cookie": {"__Host-theme=dark; " + personaCookie + "=alice", "AICODED_DEV_PERSONA=x"}}
 		w := serve(g, http.MethodGet, "events.localhost:8080", path, h, "")
-		assert.Contains(t, w.Body.String(), "cookie=theme=dark other=", path)
+		assert.Contains(t, w.Body.String(), "cookie=__Host-theme=dark other=", path)
 	}
 	h := http.Header{"Cookie": {personaCookie + "=alice"}}
 	w := serve(g, http.MethodGet, "events.localhost:8080", "/admin", h, "")
 	assert.Equal(t, "subject=alice anonymous=false mark= cookie= other=", w.Body.String(), "no Cookie header is left")
+}
+
+func TestDevCookieNames(t *testing.T) {
+	g := newPublicGateway(t)
+	h := http.Header{"Cookie": {"a=1; __Host-x=2;__host-y=3; __Host-aicoded-z=4; =__Host-w=5; __Host-v",
+		personaCookie + "=alice;\t__HOST-x=6; __Host-AICODED-u=7; x__Host-y=8"}}
+	w := serve(g, http.MethodGet, "events.localhost:8080", "/admin", h, "")
+	assert.Equal(t, "subject=alice anonymous=false mark= cookie=__Host-x=2 other=", w.Body.String())
+
+	app := func(w http.ResponseWriter, _ *http.Request) {
+		for _, c := range []string{"a=1; Secure", "__HOST-a=1; Secure", "__Host-a=1; Path=/; Secure", "=__Host-b=1; Secure"} {
+			w.Header().Add("Set-Cookie", c)
+		}
+	}
+	add := map[string]func(*Gateway, string, *store){
+		"Add": func(g *Gateway, path string, st *store) { g.Add("rooms", path, manifest.Manifest{}, st) },
+		"AddManual": func(g *Gateway, path string, st *store) {
+			g.AddManual("rooms", path, "go run .", manifest.Manifest{}, st)
+		},
+	}
+	for name, add := range add {
+		st := newStore("rooms", io.Discard)
+		add(g, serveAt(t, http.HandlerFunc(app)), st)
+		w := serve(g, http.MethodGet, "rooms.localhost:8080", "/", nil, "")
+		assert.Equal(t, []string{"__Host-a=1; Path=/; Secure"}, w.Header().Values("Set-Cookie"), name)
+		var logged []string
+		for _, e := range st.logs.All() {
+			assert.Equal(t, "WARN", e.Level, name)
+			logged = append(logged, e.Message)
+		}
+		require.Len(t, logged, 3, name)
+		assert.Contains(t, logged[0], `E-RUN-023: the app set the cookie "a", which aicoded dev dropped`, name)
+		assert.Contains(t, logged[1], `"__HOST-a"`, name)
+		assert.Contains(t, logged[2], `the cookie ""`, name)
+		assert.Contains(t, logged[0], "fix: name the cookie `__Host-…`, with `Path=/` and `Secure`, and no `Domain`", name)
+	}
 }
 
 func TestDevCrossSitePost(t *testing.T) {

@@ -327,6 +327,9 @@ E-RUN-022 is the page a runner shows, with status 429 or 413, to a visitor of a 
 one of the limits of the app's type, and what an app with public pages gets for a call to an
 outside service or a file write over them.
 
+E-RUN-023 is what a runner and `aicoded dev` log for a cookie an app sets whose name does not start
+with `__Host-`, which they drop.
+
 E-LOGIN-001 refuses to sign a person in to an app when the sign-in provider gives them an issuer or
 a subject of more than 255 characters, or an identity of more than 512 bytes joined.
 

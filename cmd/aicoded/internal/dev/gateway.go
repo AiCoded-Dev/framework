@@ -2,6 +2,7 @@ package dev
 
 import (
 	"context"
+	"fmt"
 	"html/template"
 	"io"
 	"log"
@@ -26,7 +27,13 @@ import (
 
 const (
 	personaCookie = "aicoded_dev_persona"
-	personaPath   = "/_aicoded/persona"
+	// hostPrefix starts, byte for byte, the name of every cookie that reaches an app or that an
+	// app sets.
+	hostPrefix = "__Host-"
+	// ownCookies starts, in lower case, the name of each cookie of the runner's, which never
+	// reaches an app.
+	ownCookies  = "__host-aicoded"
+	personaPath = "/_aicoded/persona"
 	// anonymousPersona is the persona with no viewer token, as a visitor with no session.
 	anonymousPersona = "anonymous"
 	pageCSP          = "default-src 'none'; form-action 'self'; frame-ancestors 'none'"
@@ -69,8 +76,10 @@ var crossSite = refusal{Title: "Request refused",
 // http://localhost:<port>. It stands in for the company login and the runner: a request to a
 // public page reaches the app with a fresh anonymous viewer token, whatever the persona, and
 // every other request with a fresh viewer token for the persona chosen on /_aicoded/persona, or
-// none for the persona anonymous. Client headers that start with Aicoded- or Aicoded_, and the
-// persona cookie, never reach the app. An app that is starting, failed or stopped gets a page that says so instead.
+// none for the persona anonymous. Client headers that start with Aicoded- or Aicoded_ never reach
+// the app, and of the client's cookies only those whose name starts with __Host- and not
+// __Host-aicoded do; a cookie the app sets whose name does not start with __Host- never reaches
+// the browser. An app that is starting, failed or stopped gets a page that says so instead.
 type Gateway struct {
 	port     string
 	signer   *Signer
@@ -132,9 +141,9 @@ func (g *Gateway) Personas() []devconfig.Persona {
 // Add routes <name>.localhost to the app listening on socketPath, whose permission list is m. When
 // the app does not answer, the host answers 502 with a page, and st keeps and prints a runner ERROR
 // entry that says why. The proxy's other errors, such as an answer cut off on the way, st keeps as
-// runner WARN entries without printing them.
+// runner WARN entries without printing them, and so is each cookie of the app's it drops.
 func (g *Gateway) Add(name, socketPath string, m manifest.Manifest, st *store) {
-	g.put(name, newProxy(socketPath, m, log.New(entryLog{st}, "gateway: ", 0), func(w http.ResponseWriter, r *http.Request, err error) {
+	g.put(name, newProxy(socketPath, m, st, log.New(entryLog{st}, "gateway: ", 0), func(w http.ResponseWriter, r *http.Request, err error) {
 		if r.Context().Err() == nil {
 			st.add(sourceRunner, "ERROR", "gateway: the app did not answer: "+err.Error(), true)
 		}
@@ -143,10 +152,10 @@ func (g *Gateway) Add(name, socketPath string, m manifest.Manifest, st *store) {
 }
 
 // AddManual routes <name>.localhost to the app the developer runs by hand, on socketPath, whose
-// permission list is m. While the app does not answer, the host
-// answers 503 with a page that shows command.
-func (g *Gateway) AddManual(name, socketPath, command string, m manifest.Manifest) {
-	g.put(name, newProxy(socketPath, m, log.New(io.Discard, "", 0), func(w http.ResponseWriter, _ *http.Request, _ error) {
+// permission list is m. While the app does not answer, the host answers 503 with a page that
+// shows command. st keeps a runner WARN entry, unprinted, for each cookie of the app's it drops.
+func (g *Gateway) AddManual(name, socketPath, command string, m manifest.Manifest, st *store) {
+	g.put(name, newProxy(socketPath, m, st, log.New(io.Discard, "", 0), func(w http.ResponseWriter, _ *http.Request, _ error) {
 		page(w, http.StatusServiceUnavailable, "manual", struct{ App, Command string }{name, command})
 	}))
 }
@@ -338,8 +347,9 @@ func page(w http.ResponseWriter, status int, name string, data any) {
 }
 
 // newProxy returns the entry of the app on socketPath, whose permission list is m. When the app
-// does not answer, unanswered writes the answer; the proxy's other errors go to errLog.
-func newProxy(socketPath string, m manifest.Manifest, errLog *log.Logger, unanswered func(http.ResponseWriter, *http.Request, error)) *gatewayApp {
+// does not answer, unanswered writes the answer; the proxy's other errors go to errLog, and the
+// cookies of the app's it drops to st.
+func newProxy(socketPath string, m manifest.Manifest, st *store, errLog *log.Logger, unanswered func(http.ResponseWriter, *http.Request, error)) *gatewayApp {
 	t := &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			var d net.Dialer
@@ -350,6 +360,10 @@ func newProxy(socketPath string, m manifest.Manifest, errLog *log.Logger, unansw
 		Transport:    t,
 		ErrorLog:     errLog,
 		ErrorHandler: unanswered,
+		ModifyResponse: func(resp *http.Response) error {
+			dropAppCookies(resp.Header, st)
+			return nil
+		},
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(&url.URL{Scheme: "http", Host: "app"})
 			pr.Out.Host = pr.In.Host
@@ -360,7 +374,7 @@ func newProxy(socketPath string, m manifest.Manifest, errLog *log.Logger, unansw
 					delete(h, k)
 				}
 			}
-			dropPersonaCookie(h)
+			keepAppCookies(h)
 			f, _ := pr.In.Context().Value(forwardKey{}).(forward)
 			if f.token != "" {
 				h.Set(viewer.Header, f.token)
@@ -374,21 +388,49 @@ func newProxy(socketPath string, m manifest.Manifest, errLog *log.Logger, unansw
 	}}
 }
 
-// dropPersonaCookie removes the persona cookie, in any case, from the Cookie headers of h, and
-// joins the other cookies into one Cookie header, or none.
-func dropPersonaCookie(h http.Header) {
+// keepAppCookies keeps in the Cookie headers of h only the cookies whose name starts with
+// __Host-, byte for byte, and not with __Host-aicoded, in any case, and joins them into one Cookie
+// header, or none. A pair with no name, or no "=", is dropped.
+func keepAppCookies(h http.Header) {
 	var kept []string
 	for _, line := range h.Values("Cookie") {
-		for c := range strings.SplitSeq(line, ";") {
-			c = strings.TrimSpace(c)
-			if name, _, _ := strings.Cut(c, "="); c != "" && !strings.EqualFold(strings.TrimSpace(name), personaCookie) {
-				kept = append(kept, c)
+		for pair := range strings.SplitSeq(line, ";") {
+			pair = strings.Trim(pair, " \t")
+			name, _, named := strings.Cut(pair, "=")
+			if named && strings.HasPrefix(name, hostPrefix) && !strings.HasPrefix(strings.ToLower(name), ownCookies) {
+				kept = append(kept, pair)
 			}
 		}
 	}
 	h.Del("Cookie")
 	if len(kept) > 0 {
 		h.Set("Cookie", strings.Join(kept, "; "))
+	}
+}
+
+// dropAppCookies removes from h each Set-Cookie whose cookie's name does not start with __Host-,
+// byte for byte, and keeps an E-RUN-023 runner WARN entry, unprinted, for each in st. A cookie
+// with no name, or no "=", has its value where its name would be, so its name is empty.
+func dropAppCookies(h http.Header, st *store) {
+	values := h.Values("Set-Cookie")
+	h.Del("Set-Cookie")
+	for _, v := range values {
+		pair, _, _ := strings.Cut(v, ";")
+		name, _, named := strings.Cut(strings.Trim(pair, " \t"), "=")
+		if named && strings.HasPrefix(name, hostPrefix) {
+			h.Add("Set-Cookie", v)
+			continue
+		}
+		if !named {
+			name = ""
+		}
+		if len(name) > 64 {
+			name = name[:64] + "…"
+		}
+		err := errs.New("E-RUN-023", fmt.Sprintf("the app set the cookie %q, which aicoded dev dropped: "+
+			"its name does not start with __Host-, so the browser would send it to every site under the domain", name),
+			"name the cookie `__Host-…`, with `Path=/` and `Secure`, and no `Domain`")
+		st.add(sourceRunner, "WARN", "gateway: "+err.Error(), false)
 	}
 }
 

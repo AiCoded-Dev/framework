@@ -279,7 +279,7 @@ func (w *Workspace) runByHand(ctx context.Context, s *slot, m manifest.Manifest,
 		if callsOnly(m) {
 			w.gateway.Remove(s.name)
 		} else {
-			w.gateway.AddManual(s.name, inst.AppSocket(), command, m)
+			w.gateway.AddManual(s.name, inst.AppSocket(), command, m, s.store)
 		}
 	}, devapi.Manual, nil)
 	if !s.announced {
