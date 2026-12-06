@@ -32,6 +32,8 @@ func TestDiffFullList(t *testing.T) {
 		{Field: "services.serves", Key: "RoomStatus", After: "callers front-desk; require hotel-ops"},
 		{Field: "egress", After: "api.partner.example"},
 		{Field: "egress", Key: "api.partner.example", After: `secret partner_api_key in Authorization after "Bearer "`},
+		{Field: "domains.production", After: "rooms.acme.example"},
+		{Field: "domains.preview", After: "rooms-beta.acme.example"},
 		{Field: "email.from", After: "ops@acme.example"},
 		{Field: "email.to_domains", After: "acme.example"},
 		{Field: "schedule", Key: "daily-summary", After: "0 6 * * *"},
@@ -128,5 +130,18 @@ func TestDiffPublic(t *testing.T) {
 	assert.Equal(t, []manifest.Change{
 		{Field: "audience.public", Before: "true"},
 		{Field: "access", Key: "/", Before: "public", After: "require a"},
+	}, manifest.Diff(after, before))
+}
+
+func TestDiffDomains(t *testing.T) {
+	before := manifest.Manifest{Domains: manifest.Domains{Production: []string{"ptdados.casa"}, Preview: []string{"beta.ptdados.casa"}}}
+	after := manifest.Manifest{Domains: manifest.Domains{Production: []string{"ptdados.casa", "www.ptdados.casa"}}}
+	assert.Equal(t, []manifest.Change{
+		{Field: "domains.production", After: "www.ptdados.casa"},
+		{Field: "domains.preview", Before: "beta.ptdados.casa"},
+	}, manifest.Diff(before, after))
+	assert.Equal(t, []manifest.Change{
+		{Field: "domains.production", Before: "www.ptdados.casa"},
+		{Field: "domains.preview", After: "beta.ptdados.casa"},
 	}, manifest.Diff(after, before))
 }

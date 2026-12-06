@@ -272,6 +272,7 @@ func TestFullList(t *testing.T) {
 			Serves: map[string]manifest.Serve{"RoomStatus": {Callers: []string{"front-desk"}, Require: []string{"hotel-ops"}}},
 		},
 		Egress:    []manifest.Egress{{Host: "api.partner.example", Secret: "partner_api_key", Header: "Authorization", Prefix: "Bearer "}},
+		Domains:   manifest.Domains{Production: []string{"rooms.acme.example"}, Preview: []string{"rooms-beta.acme.example"}},
 		Email:     &manifest.Email{From: "ops@acme.example", ToDomains: []string{"acme.example"}},
 		Schedule:  []manifest.Job{{Cron: "0 6 * * *", Name: "daily-summary"}},
 		Settings:  []string{"report_day"},
@@ -338,6 +339,17 @@ func TestFieldErrors(t *testing.T) {
 		"egress:\n  - a.example\n  - a.example":                 "4 E-MAN-018",
 		"egress:\n  - " + strings.Repeat("a.", 126) + "example": "3 E-MAN-018",
 
+		"domains:\n  production:\n    - Ptdados.casa":                            "4 E-MAN-034",
+		"domains:\n  production:\n    - '*.ptdados.casa'":                        "4 E-MAN-034",
+		"domains:\n  production:\n    - 10.0.0.1":                                "4 E-MAN-034",
+		"domains:\n  production:\n    - localhost":                               "4 E-MAN-034",
+		"domains:\n  production:\n    - x.apps.aicoded.cloud":                    "4 E-MAN-034",
+		"domains:\n  preview:\n    - ptdados.casa.":                              "4 E-MAN-034",
+		"domains:\n  production:\n    - " + strings.Repeat("a", 64) + ".casa":    "4 E-MAN-034",
+		"domains:\n  production: [ptdados.casa]\n  preview:\n    - ptdados.casa": "5 E-MAN-034",
+		"domains:\n  production: [a.ptdados.casa, b.ptdados.casa, c.ptdados.casa, d.ptdados.casa, e.ptdados.casa, f.ptdados.casa,\n" +
+			"    g.ptdados.casa, h.ptdados.casa, i.ptdados.casa, j.ptdados.casa, k.ptdados.casa]": "4 E-MAN-034",
+
 		"size: s":          "2 E-MAN-020",
 		"size: XL":         "2 E-MAN-020",
 		"resources: Small": "2 E-MAN-021",
@@ -374,12 +386,29 @@ func TestFieldErrors(t *testing.T) {
 	}
 }
 
+func TestDomains(t *testing.T) {
+	m := load(t, a1("domains: {production: [ptdados.casa, www.ptdados.casa], preview: [beta.ptdados.casa]}"))
+	assert.Equal(t, manifest.Domains{Production: []string{"ptdados.casa", "www.ptdados.casa"}, Preview: []string{"beta.ptdados.casa"}}, m.Domains)
+	assert.True(t, m.HasDomains())
+	assert.Equal(t, []string{"ptdados.casa", "www.ptdados.casa", "beta.ptdados.casa"}, m.Domains.All())
+	assert.True(t, load(t, a1("domains: {preview: [beta.ptdados.casa]}")).HasDomains())
+	assert.False(t, load(t, a1("domains: {production: []}")).HasDomains())
+
+	for _, host := range []string{"xn--80ak6aa92e.com", "xn--e1afmkfd.xn--p1ai", strings.Repeat("a", 63) + ".casa"} {
+		assert.Equal(t, []string{host}, load(t, a1("domains: {production: ["+host+"]}")).Domains.Production, "A-labels in every label")
+	}
+}
+
 func TestFieldMessages(t *testing.T) {
 	for src, want := range map[string]string{
 		"egress: ['https://api.partner.example']":              "egress entry \"https://api.partner.example\" is not a host name",
 		"egress: [localhost]":                                  "egress entry \"localhost\" is a local name, which an app may not reach",
 		"egress: [metadata.google.internal]":                   "egress entry \"metadata.google.internal\" is a local name, which an app may not reach",
 		"egress: [a.example, a.example]":                       "egress entry \"a.example\" is listed twice",
+		"domains: {production: ['*.ptdados.casa']}":            "domains.production entry \"*.ptdados.casa\" is not a host name",
+		"domains: {preview: [x.aicoded.dev]}":                  "domains.preview entry \"x.aicoded.dev\" is a host of the platform",
+		"domains: {production: [printer.local]}":               "domains.production entry \"printer.local\" is a local name",
+		"domains: {production: [a.casa], preview: [a.casa]}":   "domains.preview entry \"a.casa\" is listed twice",
 		"schedule: [{cron: '0 25 * * *', job: daily-summary}]": "schedule job \"daily-summary\": cron \"0 25 * * *\" has hour 25, outside 0-23",
 		"schedule: [{cron: '0 6 * * *'}]":                      "schedule entry with cron \"0 6 * * *\" has no job",
 		"schedule: [{job: daily}]":                             "schedule job \"daily\" has no cron",
@@ -405,13 +434,14 @@ func TestUnknownKeys(t *testing.T) {
 	const generated = "remove it: aicoded generate writes this section from the code, so never edit it"
 	for src, want := range map[string]struct{ pos, msg, fix string }{
 		"owners: x": {":2", `unknown key "owners" in the top level`,
-			"remove it, or correct its name: the keys there are app, class, owner, audience, data, access, services, egress, email, schedule, settings, secrets, modules, size, resources, ttl"},
+			"remove it, or correct its name: the keys there are app, class, owner, audience, data, access, services, egress, domains, email, schedule, settings, secrets, modules, size, resources, ttl"},
 		"audience:\n  internal: [everyone]\n  inside: [everyone]":         {":4", `unknown key "inside" in audience`, "remove it, or correct its name: the keys there are internal, external, public"},
 		"data:\n  - source: sqldb\n    classes: [internal]\n    class: x": {":5", `unknown key "class" in data`, "remove it, or correct its name: the keys there are source, classes"},
 		"access:\n  \"/\":\n    require: [\"*\"]\n    roles: [x]":         {":5", `unknown key "roles" in access "/"`, generated},
 		"services:\n  call: {}": {":3", `unknown key "call" in services`, generated},
 		"services:\n  serves:\n    Get:\n      callers: [shop]\n      apps: true\n      caller: [x]": {":7", `unknown key "caller" in services.serves "Get"`, generated},
 		"email:\n  from: a@acme.example\n  to_domains: [acme.example]\n  cc: x":                      {":5", `unknown key "cc" in email`, "remove it, or correct its name: the keys there are from, to_domains"},
+		"domains:\n  production: [ptdados.casa]\n  staging: [s.ptdados.casa]":                        {":4", `unknown key "staging" in domains`, "remove it, or correct its name: the keys there are production, preview"},
 		"schedule:\n  - cron: '0 6 * * *'\n    job: daily\n    at: x":                                {":5", `unknown key "at" in schedule`, "remove it, or correct its name: the keys there are cron, job"},
 	} {
 		_, err := manifest.Parse(manifest.FileName, []byte(a1(src)))

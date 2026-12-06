@@ -184,3 +184,14 @@ func TestCanonicalPublic(t *testing.T) {
 	m := manifest.Manifest{App: "a1", Audience: manifest.Audience{Public: true}, Access: map[string]manifest.Access{"/": {Public: true}}}
 	assert.JSONEq(t, `{"app":"a1","audience":{"public":true},"access":{"/":{"public":true}}}`, string(manifest.Canonical(m)))
 }
+
+func TestCanonicalDomains(t *testing.T) {
+	m := manifest.Manifest{App: "a1", Domains: manifest.Domains{Production: []string{"www.ptdados.casa", "ptdados.casa"}, Preview: []string{"b.ptdados.casa", "a.ptdados.casa"}}}
+	assert.JSONEq(t, `{"app":"a1","domains":{"production":["ptdados.casa","www.ptdados.casa"],"preview":["a.ptdados.casa","b.ptdados.casa"]}}`, string(manifest.Canonical(m)))
+	other := manifest.Manifest{App: "a1", Domains: manifest.Domains{Production: []string{"ptdados.casa", "www.ptdados.casa"}, Preview: []string{"a.ptdados.casa", "b.ptdados.casa"}}}
+	assert.Equal(t, manifest.Hash(m), manifest.Hash(other), "the order is no change")
+	assert.NotEqual(t, manifest.Hash(m), manifest.Hash(manifest.Manifest{App: "a1", Domains: manifest.Domains{Production: other.Domains.Preview, Preview: other.Domains.Production}}))
+
+	assert.JSONEq(t, `{"app":"a1"}`, string(manifest.Canonical(manifest.Manifest{App: "a1", Domains: manifest.Domains{Production: []string{}}})))
+	assert.Equal(t, "sha256:e0e32e6a80beec0584fbeeddad346e3817de2f85dc38700f3cc16b1f9e8bd6b4", manifest.Hash(load(t, ordered)), "the hash of v0.16.0")
+}

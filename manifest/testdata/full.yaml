@@ -22,6 +22,9 @@ egress:                              # outside services it calls, over HTTPS
     secret: partner_api_key
     header: Authorization
     prefix: "Bearer "
+domains:                             # the app's own addresses, under the organisation's domains
+  production: [rooms.acme.example]
+  preview: [rooms-beta.acme.example]
 email:
   from: ops@acme.example
   to_domains: [acme.example]

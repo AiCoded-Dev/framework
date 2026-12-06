@@ -60,6 +60,8 @@ The permission list uses these codes for what its fields may hold:
   with a `connector:` source, or with calls between apps.
 - E-MAN-033: an app with public pages and a page that is not public, with no one under
   `internal` in `audience`.
+- E-MAN-034: a host in `domains` that is not a lower-case host name, is local or of the
+  platform, is listed twice, or is one more than 10 in its list.
 
 Public pages use these generator codes:
 

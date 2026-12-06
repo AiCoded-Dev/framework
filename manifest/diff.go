@@ -40,6 +40,8 @@ func Diff(before, after Manifest) []Change {
 	c.keyed("services.serves", serveText(before.Services.Serves), serveText(after.Services.Serves))
 	c.set("egress", "", before.EgressHosts(), after.EgressHosts())
 	c.keyed("egress", bindingText(before.Egress), bindingText(after.Egress))
+	c.set("domains.production", "", before.Domains.Production, after.Domains.Production)
+	c.set("domains.preview", "", before.Domains.Preview, after.Domains.Preview)
 	be, ae := emailOf(before.Email), emailOf(after.Email)
 	c.value("email.from", "", be.From, ae.From)
 	c.set("email.to_domains", "", be.ToDomains, ae.ToDomains)

@@ -194,6 +194,9 @@ func TestDescribeReach(t *testing.T) {
 egress:
   - hooks.partner.example
   - {host: api.partner.example, secret: token, header: Authorization, prefix: "Bearer "}
+domains:
+  production: [www.ptdados.casa, ptdados.casa]
+  preview: [beta.ptdados.casa]
 schedule:
   - {cron: "0 6 * * *", job: daily-summary}
 `...), 0o600))
@@ -205,6 +208,7 @@ schedule:
 	assert.JSONEq(t, `{"apps": [{"name": "hello", "dir": `+quote(filepath.Join(root, "hello"))+`, "audience": {"external": ["magic-link"]},
 		"connectors": ["crm"], "egress": ["api.partner.example", "hooks.partner.example"],
 		"bindings": [{"host": "api.partner.example", "secret": "token", "header": "Authorization", "prefix": "Bearer "}],
+		"domains": {"production": ["www.ptdados.casa", "ptdados.casa"], "preview": ["beta.ptdados.casa"]},
 		"schedule": [{"job": "daily-summary", "cron": "0 6 * * *"}], "settings": ["greeting"], "secrets": ["token"],
 		"surface": {"size": 3, "entry_points": 1, "effects": 3}, "local": `+helloLocal+`}]}`, string(data))
 }
@@ -368,6 +372,7 @@ func TestDescribeText(t *testing.T) {
 			Name: "site", Dir: "/w/site",
 			Audience: &Audience{Internal: []string{"group:organisers"}, Public: true},
 			Pages:    []Page{{Path: "/", Public: true}, {Path: "/admin", Require: []string{"organisers"}}},
+			Domains:  &Domains{Production: []string{"ptdados.casa", "www.ptdados.casa"}, Preview: []string{"beta.ptdados.casa"}},
 		},
 		{
 			Name: "ops", Dir: "/w/ops", Class: "internal-tool", Owner: "group:ops-leads",
@@ -420,6 +425,8 @@ app site (/w/site)
   public audience: anyone on the internet
   page /  public
   page /admin  require organisers
+  domains ptdados.casa, www.ptdados.casa
+  preview domains beta.ptdados.casa
   surface 0 (0 entry points, 0 effects)
 app ops (/w/ops)
   class internal-tool

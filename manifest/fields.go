@@ -13,7 +13,9 @@ import (
 var (
 	groupName = regexp.MustCompile(`^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$`)
 	hostName  = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
-	days      = regexp.MustCompile(`^[1-9][0-9]{0,3}d$`)
+	// domainName is a host name whose last label may also be an IDNA A-label.
+	domainName = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{0,58}[a-z0-9])$`)
+	days       = regexp.MustCompile(`^[1-9][0-9]{0,3}d$`)
 )
 
 // platformDomains are the domains of the platform, which no app may reach.
@@ -27,6 +29,9 @@ var reservedHeaders = []string{"connection", "keep-alive", "proxy-authenticate",
 // maxBindingLen is the most bytes of a bound header's name and of its prefix.
 const maxBindingLen = 64
 
+// maxDomains is the most hosts in each list of domains.
+const maxDomains = 10
+
 // localTLDs are the last labels of names that lead to this computer or a private network.
 var localTLDs = []string{"localhost", "local", "internal", "arpa"}
 
@@ -37,6 +42,7 @@ const (
 	fixOwner    = "write the group that owns the app as group:<name>, such as group:hr-leads: lower-case letters, digits, dots, dashes and underscores"
 	fixAudience = "list people of the company as group:<name> or everyone under internal, and outside people as idp:<name> or magic-link under external, each once"
 	fixEgress   = "write the host alone, lower-case, such as api.partner.example: no scheme, port, path, wildcard or IP address, nothing local, each once"
+	fixDomain   = "write each host alone, lower-case, such as www.acme.example: no scheme, port, path, wildcard, IP address or dot at the end, nothing local and nothing of the platform, each once in domains and at most 10 in each list"
 	fixBinding  = `bind a declared secret to a header such as Authorization, with an optional prefix such as "Bearer "`
 	fixSchedule = `write each job as {cron: "<minute> <hour> <day> <month> <weekday>", job: <name>}, such as {cron: "0 6 * * *", job: daily-summary} for 06:00 UTC every day, each job once`
 	fixTTL      = "write a number of days from 1 to 3650 followed by d, such as 180d"
@@ -130,6 +136,33 @@ func (c *checker) checkEgress(entries []Egress, secrets []string, n *yaml.Node) 
 				at = v.Line
 			}
 			c.add(at, "E-MAN-025", fmt.Sprintf("egress entry %q %s", h, p), fixBinding)
+		}
+	}
+}
+
+func (c *checker) checkDomains(d Domains, n *yaml.Node) {
+	seen := map[string]bool{}
+	for _, list := range []struct {
+		key   string
+		hosts []string
+	}{{"production", d.Production}, {"preview", d.Preview}} {
+		hosts := value(n, list.key)
+		for i, h := range list.hosts {
+			at := line(item(hosts, i))
+			what := fmt.Sprintf("domains.%s entry %q", list.key, h)
+			switch {
+			case i == maxDomains:
+				c.add(at, "E-MAN-034", fmt.Sprintf("domains.%s lists more than %d hosts", list.key, maxDomains), fixDomain)
+			case PlatformHost(h):
+				c.add(at, "E-MAN-034", what+" is a host of the platform", fixDomain)
+			case localHost(h):
+				c.add(at, "E-MAN-034", what+" is a local name", fixDomain)
+			case len(h) > 253 || !domainName.MatchString(h):
+				c.add(at, "E-MAN-034", what+" is not a host name", fixDomain)
+			case seen[h]:
+				c.add(at, "E-MAN-034", what+" is listed twice", fixDomain)
+			}
+			seen[h] = true
 		}
 	}
 }

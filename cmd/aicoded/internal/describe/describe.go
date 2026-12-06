@@ -43,6 +43,7 @@ type App struct {
 	Email      *Email              `json:"email,omitempty"`
 	Egress     []string            `json:"egress,omitempty"`
 	Bindings   []Binding           `json:"bindings,omitempty"`
+	Domains    *Domains            `json:"domains,omitempty"`
 	Schedule   []Job               `json:"schedule,omitempty"`
 	Settings   []string            `json:"settings,omitempty"`
 	Secrets    []string            `json:"secrets,omitempty"` // names only
@@ -140,6 +141,12 @@ type Serve struct {
 	Callers []string `json:"callers"`
 	Require []string `json:"require,omitempty"`
 	Apps    bool     `json:"apps,omitempty"`
+}
+
+// Domains are the app's own hosts: those of production and those of its preview.
+type Domains struct {
+	Production []string `json:"production,omitempty"`
+	Preview    []string `json:"preview,omitempty"`
 }
 
 // Email is where the app sends mail from and the domains it may send to.
@@ -282,6 +289,9 @@ func describeApp(ctx context.Context, a workspace.App, names map[string]string) 
 	for _, name := range slices.Sorted(maps.Keys(m.Services.Serves)) {
 		serve := m.Services.Serves[name]
 		d.Serves = append(d.Serves, Serve{Name: name, Callers: serve.Callers, Require: serve.Require, Apps: serve.Apps})
+	}
+	if m.HasDomains() {
+		d.Domains = &Domains{Production: m.Domains.Production, Preview: m.Domains.Preview}
 	}
 	if m.Email != nil {
 		d.Email = &Email{From: m.Email.From, ToDomains: m.Email.ToDomains}

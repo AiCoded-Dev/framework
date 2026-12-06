@@ -44,6 +44,7 @@ func Canonical(m Manifest) []byte {
 		})
 		c.Egress = slices.Compact(c.Egress)
 	}
+	c.Domains = Domains{Production: set(m.Domains.Production), Preview: set(m.Domains.Preview)}
 	if m.Email != nil {
 		c.Email = &Email{From: m.Email.From, ToDomains: set(m.Email.ToDomains)}
 	}

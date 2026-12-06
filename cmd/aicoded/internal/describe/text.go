@@ -75,6 +75,10 @@ func (s Summary) WriteText(w io.Writer) error {
 			}
 			b.WriteString("\n")
 		}
+		if a.Domains != nil {
+			line(&b, "domains", a.Domains.Production)
+			line(&b, "preview domains", a.Domains.Preview)
+		}
 		for _, j := range a.Schedule {
 			fmt.Fprintf(&b, "  schedule %s  cron %s\n", j.Name, j.Cron)
 		}

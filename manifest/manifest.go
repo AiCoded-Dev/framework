@@ -38,6 +38,7 @@ type Manifest struct {
 	Access    map[string]Access `yaml:"access" json:"access,omitzero"`
 	Services  Services          `yaml:"services" json:"services,omitzero"`
 	Egress    []Egress          `yaml:"egress" json:"egress,omitzero"`
+	Domains   Domains           `yaml:"domains" json:"domains,omitzero"`
 	Email     *Email            `yaml:"email" json:"email,omitzero"`
 	Schedule  []Job             `yaml:"schedule" json:"schedule,omitzero"`
 	Settings  []string          `yaml:"settings" json:"settings,omitzero"`
@@ -59,6 +60,23 @@ type Audience struct {
 // HasPublic reports whether the app has public pages, open to anyone on the internet.
 func (m Manifest) HasPublic() bool {
 	return m.Audience.Public
+}
+
+// Domains are the app's own hosts, under the organisation's verified domains: those of its
+// production release and those of its preview.
+type Domains struct {
+	Production []string `yaml:"production" json:"production,omitzero"`
+	Preview    []string `yaml:"preview" json:"preview,omitzero"`
+}
+
+// HasDomains reports whether the app lists any host of its own.
+func (m Manifest) HasDomains() bool {
+	return len(m.Domains.Production) > 0 || len(m.Domains.Preview) > 0
+}
+
+// All returns the hosts of production, then those of preview, as listed.
+func (d Domains) All() []string {
+	return slices.Concat(d.Production, d.Preview)
 }
 
 // Job is one scheduled job: its name and the cron expression, in UTC, of when it runs.
@@ -408,6 +426,7 @@ func (c *checker) unknownKeys() {
 	for _, e := range seq(c.section("egress")) {
 		c.keys(e, keys[Egress](), "egress", "")
 	}
+	c.keys(c.section("domains"), keys[Domains](), "domains", "")
 	c.keys(c.section("email"), keys[Email](), "email", "")
 	for _, j := range seq(c.section("schedule")) {
 		c.keys(j, keys[Job](), "schedule", "")
@@ -466,6 +485,7 @@ func (c *checker) check(m Manifest) {
 	c.checkData(m.Data, c.section("data"))
 	c.checkAccess(m.Access, m.Audience.Public, c.section("access"))
 	c.checkEgress(m.Egress, m.Secrets, c.section("egress"))
+	c.checkDomains(m.Domains, c.section("domains"))
 	c.section("email")
 	c.checkEmail(m.Email)
 	c.checkSchedule(m.Schedule, c.section("schedule"))
