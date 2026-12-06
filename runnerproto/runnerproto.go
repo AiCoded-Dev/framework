@@ -57,9 +57,10 @@ const (
 	OriginRunner = "runner"
 )
 
-// SameOriginHeader names the request header the runner sets to SameOriginValue on a request to a public path
-// that it found to come from the app's own site. The runner drops it from every client request,
-// and the pages handler takes a form post on a public path only with it.
+// SameOriginHeader names the request header the runner sets to SameOriginValue on a request to
+// a public path that it found to come from the app's own site. The runner drops it from every
+// client request, and the pages handler takes a form post or a live connection on a public path
+// only with it.
 const SameOriginHeader = "Aicoded-Same-Origin"
 
 // SameOriginValue is the value of SameOriginHeader on a request the runner marked same-origin.
