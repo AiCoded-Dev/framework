@@ -7,4 +7,4 @@ domains:
   production: [rooms.acme.example, www.rooms.acme.example]   # www.rooms.acme.example is new
 ```
 
-**Fix:** nothing to fix: ask for the release, and the approval card lists the address
+**Fix:** an approver sees each new address on the approval card; once a release with the address has gone live, later releases that keep it in the same list stay Pre-approved
