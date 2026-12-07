@@ -13,8 +13,8 @@ sends, only those whose name starts with `__Host-` reach the app; cookies whose 
 `__Host-aicoded`, in any case, are the runner's own and never reach it.
 
 A runner, and `aicoded dev`, also drop, and log, a cookie the app sets whose name starts with
-`__Host-aicoded`, in any case, and every cookie in an interim (1xx) answer, such as 103 Early
-Hints. A runner also drops, and logs, a cookie the app sets without `Secure`, and takes `Domain`
+`__Host-aicoded`, in any case. Both drop every cookie in an interim (1xx) answer, such as 103
+Early Hints, without a log entry. A runner also drops, and logs, a cookie the app sets without `Secure`, and takes `Domain`
 out of the cookies it keeps.
 
 See [the request pipeline](../guides/request-pipeline.md), and [E-LINT-012](E-LINT-012.md), the rule
