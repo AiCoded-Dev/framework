@@ -12,6 +12,9 @@ value: `aicoded dev` in its dev UI's log, a runner in its own log. Of the cookie
 sends, only those whose name starts with `__Host-` reach the app; cookies whose name starts with
 `__Host-aicoded`, in any case, are the runner's own and never reach it.
 
+A runner also drops, and logs, a cookie the app sets without `Secure`, and one whose name starts
+with `__Host-aicoded`, in any case; it takes `Domain` out of the cookies it keeps.
+
 See [the request pipeline](../guides/request-pipeline.md), and [E-LINT-012](E-LINT-012.md), the rule
 that finds such a cookie in the code.
 
