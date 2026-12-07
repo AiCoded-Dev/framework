@@ -8,7 +8,9 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/http/httputil"
+	"net/textproto"
 	"net/url"
 	"slices"
 	"strconv"
@@ -78,8 +80,8 @@ var crossSite = refusal{Title: "Request refused",
 // every other request with a fresh viewer token for the persona chosen on /_aicoded/persona, or
 // none for the persona anonymous. Client headers that start with Aicoded- or Aicoded_ never reach
 // the app, and of the client's cookies only those whose name starts with __Host- and not
-// __Host-aicoded do; a cookie the app sets whose name does not start with __Host- never reaches
-// the browser. An app that is starting, failed or stopped gets a page that says so instead.
+// __Host-aicoded do; a cookie the app sets reaches the browser by the same rule, and never in an
+// interim (1xx) answer. An app that is starting, failed or stopped gets a page that says so instead.
 type Gateway struct {
 	port     string
 	signer   *Signer
@@ -357,7 +359,7 @@ func newProxy(socketPath string, m manifest.Manifest, st *store, errLog *log.Log
 		},
 	}
 	return &gatewayApp{transport: t, routes: manifest.NewRoutes(m.Access), public: m.HasPublic(), proxy: &httputil.ReverseProxy{
-		Transport:    t,
+		Transport:    interimFilter{t},
 		ErrorLog:     errLog,
 		ErrorHandler: unanswered,
 		ModifyResponse: func(resp *http.Response) error {
@@ -409,29 +411,49 @@ func keepAppCookies(h http.Header) {
 }
 
 // dropAppCookies removes from h each Set-Cookie whose cookie's name does not start with __Host-,
-// byte for byte, and keeps an E-RUN-023 runner WARN entry, unprinted, for each in st. A cookie
-// with no name, or no "=", has its value where its name would be, so its name is empty.
+// byte for byte, or starts with __Host-aicoded, in any case, and keeps an E-RUN-023 runner WARN
+// entry, unprinted, for each in st. A cookie with no name, or no "=", has its value where its name
+// would be, so its name is empty.
 func dropAppCookies(h http.Header, st *store) {
 	values := h.Values("Set-Cookie")
 	h.Del("Set-Cookie")
 	for _, v := range values {
 		pair, _, _ := strings.Cut(v, ";")
 		name, _, named := strings.Cut(strings.Trim(pair, " \t"), "=")
-		if named && strings.HasPrefix(name, hostPrefix) {
+		reason := "its name does not start with __Host-, so the browser would send it to every site under the domain"
+		fix := "name the cookie `__Host-…`, with `Path=/` and `Secure`, and no `Domain`"
+		switch {
+		case !named:
+			name = ""
+		case !strings.HasPrefix(name, hostPrefix):
+		case strings.HasPrefix(strings.ToLower(name), ownCookies):
+			reason = "its name starts with __Host-aicoded, which names the runner's own cookies"
+			fix = "name the cookie `__Host-…`, but not `__Host-aicoded…`, with `Path=/` and `Secure`, and no `Domain`"
+		default:
 			h.Add("Set-Cookie", v)
 			continue
-		}
-		if !named {
-			name = ""
 		}
 		if len(name) > 64 {
 			name = name[:64] + "…"
 		}
-		err := errs.New("E-RUN-023", fmt.Sprintf("the app set the cookie %q, which aicoded dev dropped: "+
-			"its name does not start with __Host-, so the browser would send it to every site under the domain", name),
-			"name the cookie `__Host-…`, with `Path=/` and `Secure`, and no `Domain`")
+		err := errs.New("E-RUN-023", fmt.Sprintf("the app set the cookie %q, which aicoded dev dropped: %s", name, reason), fix)
 		st.add(sourceRunner, "WARN", "gateway: "+err.Error(), false)
 	}
+}
+
+// interimFilter takes every Set-Cookie, Strict-Transport-Security and Clear-Site-Data out of the
+// interim (1xx) answers of an app, such as 103 Early Hints, which the proxy passes on as they come,
+// before ModifyResponse sees them.
+type interimFilter struct{ http.RoundTripper }
+
+func (t interimFilter) RoundTrip(r *http.Request) (*http.Response, error) {
+	trace := &httptrace.ClientTrace{Got1xxResponse: func(_ int, h textproto.MIMEHeader) error {
+		delete(h, "Set-Cookie")
+		delete(h, "Strict-Transport-Security")
+		delete(h, "Clear-Site-Data")
+		return nil
+	}}
+	return t.RoundTripper.RoundTrip(r.WithContext(httptrace.WithClientTrace(r.Context(), trace)))
 }
 
 // entryLog is the output of a logger whose lines st keeps as runner WARN entries, unprinted.

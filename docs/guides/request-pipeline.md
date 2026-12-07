@@ -34,7 +34,8 @@ browser ──► company login ──► runner ──► the app's pages
 - Only cookies whose name starts with `__Host-`, in exactly that case, reach the app: the runner
   removes every other cookie the browser sends, and its own, whose names start with
   `__Host-aicoded` in any case. It drops each cookie the app sets whose name does not start with
-  `__Host-`, and logs the drop ([E-RUN-023](../errors/E-RUN-023.md)). `aicoded dev` does the same.
+  `__Host-`, or starts with `__Host-aicoded`, and logs the drop ([E-RUN-023](../errors/E-RUN-023.md)),
+  and every cookie in an interim (1xx) answer. `aicoded dev` does the same.
 - Each request is one span, `HTTP <method>` with the attribute `http.path`, and a panic in a
   hook answers 500 and is logged while the app keeps serving.
 - Every answer of the pages carries the security headers: the Content-Security-Policy,

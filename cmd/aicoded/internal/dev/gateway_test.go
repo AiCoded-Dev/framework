@@ -9,6 +9,8 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
+	"net/textproto"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -350,7 +352,8 @@ func TestDevCookieNames(t *testing.T) {
 	assert.Equal(t, "subject=alice anonymous=false mark= cookie=__Host-x=2 other=", w.Body.String())
 
 	app := func(w http.ResponseWriter, _ *http.Request) {
-		for _, c := range []string{"a=1; Secure", "__HOST-a=1; Secure", "__Host-a=1; Path=/; Secure", "=__Host-b=1; Secure"} {
+		for _, c := range []string{"a=1; Secure", "__HOST-a=1; Secure", "__Host-a=1; Path=/; Secure", "=__Host-b=1; Secure",
+			"__Host-aicoded_session=x; Path=/; Secure", "__Host-AICODED_x=y; Path=/; Secure", "__HOST-AICODED_x=y"} {
 			w.Header().Add("Set-Cookie", c)
 		}
 	}
@@ -370,12 +373,52 @@ func TestDevCookieNames(t *testing.T) {
 			assert.Equal(t, "WARN", e.Level, name)
 			logged = append(logged, e.Message)
 		}
-		require.Len(t, logged, 3, name)
+		require.Len(t, logged, 6, name)
 		assert.Contains(t, logged[0], `E-RUN-023: the app set the cookie "a", which aicoded dev dropped`, name)
 		assert.Contains(t, logged[1], `"__HOST-a"`, name)
 		assert.Contains(t, logged[2], `the cookie ""`, name)
 		assert.Contains(t, logged[0], "fix: name the cookie `__Host-…`, with `Path=/` and `Secure`, and no `Domain`", name)
+		assert.Contains(t, logged[3], `E-RUN-023: the app set the cookie "__Host-aicoded_session", which aicoded dev dropped: `+
+			"its name starts with __Host-aicoded", name)
+		assert.Contains(t, logged[3], "fix: name the cookie `__Host-…`, but not `__Host-aicoded…`", name)
+		assert.Contains(t, logged[4], `"__Host-AICODED_x", which aicoded dev dropped: its name starts with __Host-aicoded`, name)
+		assert.Contains(t, logged[5], `"__HOST-AICODED_x", which aicoded dev dropped: its name does not start with __Host-`, name)
 	}
+}
+
+func TestDevInterimAnswerCookies(t *testing.T) {
+	g := newTestGateway(t, 8080)
+	g.Add("hints", serveAt(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		h := w.Header()
+		h.Set("Link", "</app.css>; rel=preload")
+		h.Set("Set-Cookie", "__Host-x=1; Path=/; Secure")
+		h.Set("Strict-Transport-Security", "max-age=60")
+		h.Set("Clear-Site-Data", `"cookies"`)
+		w.WriteHeader(http.StatusEarlyHints)
+		clear(h)
+		_, _ = io.WriteString(w, "ok")
+	})), manifest.Manifest{}, newStore("hints", io.Discard))
+	srv := httptest.NewServer(g)
+	t.Cleanup(srv.Close)
+
+	var interim []textproto.MIMEHeader
+	trace := &httptrace.ClientTrace{Got1xxResponse: func(code int, h textproto.MIMEHeader) error {
+		assert.Equal(t, http.StatusEarlyHints, code)
+		interim = append(interim, h)
+		return nil
+	}}
+	r, err := http.NewRequestWithContext(httptrace.WithClientTrace(t.Context(), trace), http.MethodGet, srv.URL, nil)
+	require.NoError(t, err)
+	r.Host = "hints.localhost:8080"
+	resp, err := srv.Client().Do(r)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Len(t, interim, 1)
+	assert.Equal(t, "</app.css>; rel=preload", interim[0].Get("Link"))
+	assert.Empty(t, interim[0].Values("Set-Cookie"))
+	assert.Empty(t, interim[0].Values("Strict-Transport-Security"))
+	assert.Empty(t, interim[0].Values("Clear-Site-Data"))
 }
 
 func TestDevCrossSitePost(t *testing.T) {
