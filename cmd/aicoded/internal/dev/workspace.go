@@ -92,6 +92,10 @@ type Workspace struct {
 
 	// control stops the control socket that Host serves; nil when there is none.
 	control func()
+	// shutdown ends the context Host runs the workspace on, and done is that context's Done
+	// channel; both nil without Host.
+	shutdown context.CancelFunc
+	done     <-chan struct{}
 	// session asks the platform for the apps' published migrations; nil without Config.Platform.
 	session *session
 }
@@ -201,13 +205,10 @@ func newWorkspace(ctx context.Context, cfg Config, apps []workspace.App, l net.L
 	return w, nil
 }
 
-// Close stops the control socket, then watching, then the gateway and then the apps, the last
-// started first.
+// Close stops watching, then the gateway, then the apps, the last started first, and then the
+// control socket, which answers until aicoded dev has stopped.
 func (w *Workspace) Close() {
 	w.closing.Do(func() {
-		if w.control != nil {
-			w.control()
-		}
 		// ask starts background work only under w.mu, and only before the cancel.
 		w.mu.Lock()
 		w.cancel()
@@ -232,6 +233,9 @@ func (w *Workspace) Close() {
 		}
 		w.exits.Wait()
 		_ = os.RemoveAll(filepath.Join(w.cfg.State, "bin"))
+		if w.control != nil {
+			w.control()
+		}
 	})
 }
 
@@ -268,6 +272,16 @@ func (w *Workspace) Restart(_ context.Context, app string) (devapi.App, error) {
 	w.runCycle(w.ctx, s, false)
 	s.cycling.Unlock()
 	return w.appStatus(s), nil
+}
+
+// Shutdown ends the context Host runs the workspace on, which closes it, and returns at once.
+// It refuses a workspace that Host did not start.
+func (w *Workspace) Shutdown(context.Context) error {
+	if w.shutdown == nil {
+		return errors.New("this aicoded dev is not stopped through its control socket")
+	}
+	w.shutdown()
+	return nil
 }
 
 // Stop stops the app named app until Start or Restart. The app is not rebuilt when its files

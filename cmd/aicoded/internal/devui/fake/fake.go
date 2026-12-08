@@ -201,6 +201,12 @@ func (b *Backend) WhatBroke(_ context.Context, app string) (devapi.Broken, error
 	})
 }
 
+// Shutdown records the call.
+func (b *Backend) Shutdown(context.Context) error {
+	_, err := answer(b, Call{Method: "Shutdown"}, none)
+	return err
+}
+
 // Stop records the call.
 func (b *Backend) Stop(app string) error {
 	_, err := answer(b, Call{Method: "Stop", App: app}, none)

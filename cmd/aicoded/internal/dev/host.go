@@ -39,17 +39,17 @@ func Run(ctx context.Context, dir string, out io.Writer, opts Options) error {
 	if err != nil {
 		return unlessStopped(ctx, err)
 	}
-	<-ctx.Done()
+	<-w.done
 	w.Close()
 	return nil
 }
 
 // Host starts aicoded dev for dir with the settings in dev.yaml, watching, and serves its
-// control socket. Close on the workspace also closes the socket. It refuses a dir with no app
-// before it reads dev.yaml, and, with E-DEV-012, a dir that an aicoded dev runs for already,
-// directly or through a folder above it, or that holds a folder an aicoded dev runs for. It
-// claims the control socket before it starts any app, so that two starts never both build.
-// dev.yaml is read again at every start of an app, for its values.
+// control socket until Close, which comes by itself when ctx is done or Shutdown is called. It
+// refuses a dir with no app before it reads dev.yaml, and, with E-DEV-012, a dir that an aicoded
+// dev runs for already, directly or through a folder above it, or that holds a folder an aicoded
+// dev runs for. It claims the control socket before it starts any app, so that two starts never
+// both build. dev.yaml is read again at every start of an app, for its values.
 func Host(ctx context.Context, dir string, out io.Writer, opts Options) (*Workspace, error) {
 	root, err := filepath.Abs(dir)
 	if err != nil {
@@ -84,6 +84,7 @@ func Host(ctx context.Context, dir string, out io.Writer, opts Options) (*Worksp
 	if err != nil {
 		return nil, err
 	}
+	ctx, shutdown := context.WithCancel(ctx)
 	w, err := Open(ctx, Config{Root: root, State: state, Dev: ws, Out: out, Watch: true, Manual: opts.Manual, Login: opts.Login,
 		Platform: PlatformFor,
 		Values: func(app string) (devconfig.AppValues, error) {
@@ -94,10 +95,11 @@ func Host(ctx context.Context, dir string, out io.Writer, opts Options) (*Worksp
 			return ws.Apps[app], nil
 		}})
 	if err != nil {
+		shutdown()
 		_ = l.Close()
 		return nil, err
 	}
-	sctx, cancel := context.WithCancel(ctx)
+	sctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -110,6 +112,8 @@ func Host(ctx context.Context, dir string, out io.Writer, opts Options) (*Worksp
 		<-done
 		_ = os.Remove(sock)
 	})
+	w.shutdown, w.done = shutdown, ctx.Done()
+	context.AfterFunc(ctx, w.Close)
 	return w, nil
 }
 

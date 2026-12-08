@@ -45,6 +45,7 @@ Workspaces use these codes:
   else is at its path or the path is too long.
 - E-DEV-018 and E-DEV-019: the dev UI's token file, and a request to the dev UI from a browser
   that did not log in.
+- E-DEV-022: `aicoded dev status`, `restart` or `stop` in a folder no `aicoded dev` runs for.
 
 The permission list uses these codes for what its fields may hold:
 

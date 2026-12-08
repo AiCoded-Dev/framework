@@ -98,6 +98,13 @@ func handler(b devapi.Backend) http.Handler {
 		return idReply{ID: id}, err
 	})
 	route(mux, "/v1/what-broke", func(ctx context.Context, in appRequest) (devapi.Broken, error) { return b.WhatBroke(ctx, in.App) })
+	mux.HandleFunc("POST /v1/stop", func(w http.ResponseWriter, r *http.Request) {
+		if err := b.Shutdown(r.Context()); err != nil {
+			fail(w, http.StatusUnprocessableEntity, err)
+			return
+		}
+		write(w, http.StatusAccepted, struct{}{})
+	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set(header, Protocol)
 		if got := r.Header.Get(header); got != Protocol {

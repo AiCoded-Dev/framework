@@ -10,6 +10,10 @@ apps' logs, traces and mail.
 ```sh
 aicoded dev [dir]
 aicoded dev --manual <app> [dir]
+aicoded dev --detach [--manual <app>] [dir]
+aicoded dev status [dir]
+aicoded dev restart <app> [dir]
+aicoded dev stop [dir]
 ```
 
 `dir` is the workspace, the current folder by default. `aicoded dev` takes every app below it:
@@ -28,6 +32,23 @@ aicoded dev --manual <app> [dir]
   (E-RPC-011).
 - It serves every app a viewer can open at `http://<app>.localhost:8080/`, and prints
   `aicoded dev: contacts (calls only)` for an app that has no pages and serves calls.
+
+`aicoded dev --detach` runs `aicoded dev` in the background, as an AI assistant does from its
+own shell. It writes the output of `aicoded dev` to `dev.log` in the workspace's state folder
+under `~/.local/state/aicoded`, never in the workspace, with mode 600 since it holds the dev UI's
+login link, and empties it at each start. It waits until no app is `starting`, at most 10
+minutes, then prints the state of every app, as `aicoded dev status` does, and exits with 1 when
+an app failed; `aicoded dev` keeps running and rebuilds the app when its files change. When
+`aicoded dev` stops before that, it prints the last 40 lines of `dev.log` and exits with 1. When
+one already runs for the folder, it prints the state of its apps and exits with 0. It runs on
+Linux and macOS only.
+
+`aicoded dev status` prints one line per app, `<name>  <state>  <address>`, followed by each of
+its problems with code, `file:line` and fix. `aicoded dev restart <app>` builds and starts the
+app again, prints its line and problems, and exits with 1 when it failed. `aicoded dev stop`
+stops every app and `aicoded dev`, and returns once it has stopped. All three work with any
+`aicoded dev` that runs for the folder or a folder above it, started in the background or in a
+terminal; without one they fail with E-DEV-022.
 
 Open the apps in Chrome. Firefox should work but is not tested. Safari does not work: it drops
 the persona cookie on plain http, and macOS does not resolve `*.localhost`.
@@ -206,7 +227,7 @@ codes, such as `MySQL error 1062 (23000)`; see [telemetry](telemetry.md).
 One `aicoded dev` runs per workspace. A second one for the same folder, a folder below it or a
 folder above it refuses and names the running one's address (E-DEV-012), then prints
 `aicoded dev: log in to the running one at <link>`, the login link of the running one's dev UI.
-See [tools](tools.md) for the control socket they talk through.
+`aicoded dev stop` stops the running one. See [tools](tools.md) for the control socket they talk through.
 
 ## The dev UI
 

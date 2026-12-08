@@ -4,6 +4,13 @@ Changes to the API that AI assistants build apps with. Newest first.
 
 ## Unreleased
 
+- `aicoded dev --detach` runs `aicoded dev` in the background, waits until no app is `starting`
+  and prints `<name>  <state>  <address>` for each app, with its problems; it exits with 1 when
+  an app failed, and `aicoded dev` keeps running. Its output goes to `dev.log` in the
+  workspace's state folder, never in the workspace. `aicoded dev status` prints the same lines,
+  `aicoded dev restart <app>` builds and starts one app again, and `aicoded dev stop` stops
+  `aicoded dev`. Without a running `aicoded dev` they fail with E-DEV-022; run
+  `aicoded dev --detach`.
 - `aicoded login --begin` prints `challenge: <challenge>`; give it and the organisation to
   `cli_login` of the aicoded.cloud MCP, then run `aicoded login --code <code>` with the code it
   gives, within a minute. It prints `Signed in to <organisation> as <email>.` and keeps the

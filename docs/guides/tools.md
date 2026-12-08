@@ -15,6 +15,10 @@ aicoded describe [--json] [--app <name>] [dir]
 aicoded explain [topic]
 aicoded rpc add <app>
 aicoded dev [--manual <app>] [dir]
+aicoded dev --detach [--manual <app>] [dir]
+aicoded dev status [dir]
+aicoded dev restart <app> [dir]
+aicoded dev stop [dir]
 aicoded mcp [dir]
 aicoded login --org <organisation> [--device]
 aicoded logout [--org <organisation> | --all]
@@ -435,8 +439,9 @@ outside service  api.example.com  4         —       25.0%
 ## The control socket
 
 One `aicoded dev` runs per workspace. It serves a control socket, `control.sock` with mode 600,
-in the workspace's private state folder under `~/.local/state/aicoded`. `aicoded mcp` and a
-second `aicoded dev` talk to the running one through it: the second one refuses (E-DEV-012) and
+in the workspace's private state folder under `~/.local/state/aicoded`. `aicoded mcp`,
+`aicoded dev status`, `restart` and `stop` and a second `aicoded dev` talk to the running one
+through it: the second one refuses (E-DEV-012) and
 prints the login link of the running one's dev UI, and an `aicoded` of another version gets
 E-DEV-013. A file there that is not a socket (E-DEV-016), or a path too long for a Unix socket
 (E-DEV-017), stops `aicoded dev`.

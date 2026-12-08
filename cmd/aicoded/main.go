@@ -15,7 +15,6 @@ import (
 
 	"aicoded.dev/framework/cmd/aicoded/internal/check"
 	"aicoded.dev/framework/cmd/aicoded/internal/describe"
-	"aicoded.dev/framework/cmd/aicoded/internal/dev"
 	"aicoded.dev/framework/cmd/aicoded/internal/explain"
 	"aicoded.dev/framework/cmd/aicoded/internal/generate"
 	"aicoded.dev/framework/cmd/aicoded/internal/l7runner"
@@ -23,7 +22,6 @@ import (
 	"aicoded.dev/framework/cmd/aicoded/internal/rpcadd"
 	"aicoded.dev/framework/cmd/aicoded/internal/scaffold"
 	"aicoded.dev/framework/docs"
-	"aicoded.dev/framework/internal/errs"
 )
 
 const usage = `usage: aicoded <command> [arguments]
@@ -31,7 +29,8 @@ const usage = `usage: aicoded <command> [arguments]
 commands:
   check [dir]     generate, build, vet, lint and test every app in dir or below it (--frozen, --no-tests, --json, --app <name>)
   describe [dir]  summarise what every app in dir or below it serves, calls and reaches (--json, --app <name>)
-  dev [dir]       run every app in dir or below it (default: current directory) on a local runner (--manual <app>)
+  dev [dir]       run every app in dir or below it (default: current directory) on a local runner (--manual <app>; --detach runs it in the background, with its output in dev.log in its state folder, and prints the state of the apps once they have started)
+  dev status [dir] print the state, address and problems of each app of the aicoded dev that runs for dir; dev restart <app> [dir] builds and starts the app again; dev stop [dir] stops aicoded dev
   explain [topic] print a page of the docs, such as guides/overview, changelog or E-DEV-001, or list them all
   generate [dir]  generate the code of the app in dir from pages/, rpc/ and .aicoded/services/
   health [dir]    print the requests, latency and failures of the app in dir on the platform, by page and outside service (--env preview|production, production by default, --app, --since, --until, --json, --org)
@@ -77,25 +76,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "describe":
 		return runDescribe(args, stdout, stderr)
 	case "dev":
-		fs := newFlags("dev", stderr)
-		var manual names
-		fs.Var(&manual, "manual", "run the `app` by hand, as under a debugger: aicoded dev keeps its runner up and prints the command; repeat it for more apps")
-		rest, code, ok := parseArgs(fs, args, 0, 1)
-		if !ok {
-			return code
-		}
-		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		defer stop()
-		if err := dev.Run(ctx, dirArg(rest), stdout, dev.Options{Manual: manual, Login: true}); err != nil {
-			code := fail(stderr, err)
-			if errs.Code(err) == "E-DEV-012" {
-				if link, ok := dev.RunningLogin(ctx, dirArg(rest)); ok {
-					fmt.Fprintf(stderr, "aicoded dev: log in to the running one at %s\n", link)
-				}
-			}
-			return code
-		}
-		return exitOK
+		return runDev(args, stdout, stderr)
 	case "explain":
 		rest, code, ok := parseArgs(newFlags("explain", stderr), args, 0, 1)
 		if !ok {
