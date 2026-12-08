@@ -51,10 +51,10 @@ func devLogs(ctx context.Context, dir string, q platform.TelemetryQuery, contain
 }
 
 // devSpans returns the spans of the app q.App in the aicoded dev that runs for dir, newest first,
-// as the platform's spans are: those of the trace q.Trace, of every app when q.App is "", at most
-// q.Limit or 1000, or else those of its newest traces, at most q.Limit or 100. It reads nothing of
-// the platform.
-func devSpans(ctx context.Context, dir string, q platform.TelemetryQuery) ([]platform.Span, error) {
+// as the platform's spans are, each with its app: those of the trace q.Trace, of every app when
+// q.App is "", at most q.Limit or 1000, or else those of its newest traces, at most q.Limit or 100.
+// It reads nothing of the platform.
+func devSpans(ctx context.Context, dir string, q platform.TelemetryQuery) ([]appSpan, error) {
 	if q.Limit < 0 || q.Limit > platform.MaxRows {
 		return nil, fmt.Errorf("limit %d is not between 1 and %d", q.Limit, platform.MaxRows)
 	}
@@ -73,7 +73,7 @@ func devSpans(ctx context.Context, dir string, q platform.TelemetryQuery) ([]pla
 			ids = append(ids, t.TraceID)
 		}
 	}
-	out := []platform.Span{}
+	var out []devapi.Span
 	for _, id := range ids {
 		t, err := c.Trace(ctx, id)
 		if err != nil {
@@ -81,12 +81,21 @@ func devSpans(ctx context.Context, dir string, q platform.TelemetryQuery) ([]pla
 		}
 		for _, sp := range t.Spans {
 			if q.App == "" || sp.App == q.App {
-				out = append(out, devSpan(sp))
+				out = append(out, sp)
 			}
 		}
 	}
-	slices.SortStableFunc(out, func(a, b platform.Span) int { return b.Time.Compare(a.Time) })
-	return platform.CleanSpans(out[:min(limit, len(out))]), nil
+	slices.SortStableFunc(out, func(a, b devapi.Span) int { return b.Start.Compare(a.Start) })
+	spans := []appSpan{}
+	for _, sp := range out[:min(limit, len(out))] {
+		spans = append(spans, cleanSpan(sp))
+	}
+	return spans, nil
+}
+
+// cleanSpan is sp as a span of the platform, with its app, every text fit to print.
+func cleanSpan(sp devapi.Span) appSpan {
+	return appSpan{App: platform.Clean(sp.App, 63), Span: platform.CleanSpans([]platform.Span{devSpan(sp)})[0]}
 }
 
 // devLine is e, a line of a log in aicoded dev, as a line of the platform's logs. A line that
@@ -182,7 +191,7 @@ func brokenOf(b devapi.Broken) broken {
 		out.Errors = append(out.Errors, appLine{App: platform.Clean(e.App, 63), LogLine: platform.CleanLogs([]platform.LogLine{devLine(e)})[0]})
 	}
 	for _, sp := range b.Failed {
-		out.Failed = append(out.Failed, appSpan{App: platform.Clean(sp.App, 63), Span: platform.CleanSpans([]platform.Span{devSpan(sp)})[0]})
+		out.Failed = append(out.Failed, cleanSpan(sp))
 	}
 	return out
 }

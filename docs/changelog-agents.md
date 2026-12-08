@@ -9,7 +9,8 @@ Changes to the API that AI assistants build apps with. Newest first.
   `mail get <app> <id>` and `mail receive <app> --from <address> --subject <subject> --text <text>`
   read and fill its mail catcher. `aicoded logs --env dev` and `aicoded traces --env dev` read its
   logs and spans of one app, as `--env preview` and `--env production` read the platform's; with
-  `--trace <id>` and no `--app`, `traces --env dev` shows every app's spans of the trace. `--contains`
+  `--trace <id>` and no `--app`, `traces --env dev` shows every app's spans of the trace, each after
+  its app, and `--json` gives each span's `app`. `--contains`
   is for logs in dev only; `--since`, `--until` and `--org` are for the platform only.
   `--env` is now `dev`, `preview` or `production`, and any other value is a usage error. Without a
   running `aicoded dev` they fail with E-DEV-022; run `aicoded dev --detach`.

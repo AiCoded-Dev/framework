@@ -30,13 +30,16 @@ type telemetryFlags struct {
 	json                               *bool
 }
 
+// traceNote is what --trace reads in aicoded dev, by what the command reads.
+var traceNote = map[string]string{"spans": "; in aicoded dev, the spans of every app, each after its app, unless --app is given"}
+
 func addTelemetryFlags(fs *flag.FlagSet, what string) telemetryFlags {
 	return telemetryFlags{
 		app:   fs.String("app", "", "read the app with this `name`, instead of the app in the folder"),
 		env:   fs.String("env", "", "the `environment` to read: dev, the aicoded dev that runs for the folder, or preview or production on the platform; it must be given"),
 		since: fs.String("since", "", "on the platform, read from this `time` on: RFC 3339, such as 2026-10-24T09:00:00Z, or a while ago, such as 30m, 6h or 2d; an hour before --until by default"),
 		until: fs.String("until", "", "on the platform, read up to this `time`, as --since takes it; now by default"),
-		trace: fs.String("trace", "", "only the "+what+" of this trace `id`"),
+		trace: fs.String("trace", "", "only the "+what+" of this trace `id`"+traceNote[what]),
 		limit: fs.Int("limit", 0, "the newest `rows` to read, 1 to 1000; 100 by default, and every span of a trace up to 1000 with --trace"),
 		json:  fs.Bool("json", false, "print the "+what+" as JSON, newest first"),
 		org:   fs.String("org", "", orgUsage),
@@ -154,8 +157,22 @@ func runTraces(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var spans []platform.Span
+	var apps []string // the app of each span, for a trace of every app in aicoded dev
 	if q.Env == localEnv {
-		spans, err = devSpans(ctx, dirArg(rest), q)
+		var as []appSpan
+		if as, err = devSpans(ctx, dirArg(rest), q); err == nil && q.App == "" {
+			if *f.json {
+				return printJSON(as, stdout, stderr)
+			}
+			apps = make([]string, 0, len(as))
+		}
+		spans = make([]platform.Span, 0, len(as))
+		for _, a := range as {
+			spans = append(spans, a.Span)
+			if apps != nil {
+				apps = append(apps, a.App)
+			}
+		}
 	} else if c, cerr := orgClient(dirArg(rest), *f.org, stdout); cerr != nil {
 		err = cerr
 	} else if q.Trace != "" {
@@ -174,8 +191,12 @@ func runTraces(args []string, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 	depth := depths(spans)
-	for _, s := range slices.Backward(spans) {
-		fmt.Fprintln(stdout, spanLine(s, depth[s.SpanID], q.Trace == ""))
+	for i, s := range slices.Backward(spans) {
+		line := spanLine(s, depth[s.SpanID], q.Trace == "")
+		if apps != nil {
+			line = apps[i] + " " + line
+		}
+		fmt.Fprintln(stdout, line)
 	}
 	return exitOK
 }

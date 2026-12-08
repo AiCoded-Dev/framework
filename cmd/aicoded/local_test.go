@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -195,18 +196,27 @@ func TestTracesEnvDev(t *testing.T) {
 
 	code, out, errOut := aicoded("traces", "--env", "dev", "--trace", traceID, noApp)
 	require.Equal(t, 0, code, errOut)
-	assert.Equal(t, "2026-09-29T12:00:00.000Z GET /  3ms  failed: E-SQL-001\n2026-09-29T12:00:00.001Z   sql.query?[2J  1.5ms\n"+
-		"2026-09-29T12:00:00.002Z     rpc  0s\n", out, "the spans of every app, in a folder with no app")
+	every := "demo 2026-09-29T12:00:00.000Z GET /  3ms  failed: E-SQL-001\ndemo 2026-09-29T12:00:00.001Z   sql.query?[2J  1.5ms\n" +
+		"billing 2026-09-29T12:00:00.002Z     rpc  0s\n"
+	assert.Equal(t, every, out, "the spans of every app, each after its app, in a folder with no app")
+	code, out, errOut = aicoded("traces", "--env", "dev", "--trace", traceID)
+	require.Equal(t, 0, code, errOut)
+	assert.Equal(t, every, out, "the spans of every app in an app's folder too")
+	code, out, errOut = aicoded("traces", "--env", "dev", "--trace", traceID, "--json")
+	require.Equal(t, 0, code, errOut)
+	var got []struct{ App, Name string }
+	require.NoError(t, json.Unmarshal([]byte(out), &got))
+	assert.Equal(t, []struct{ App, Name string }{{"billing", "rpc"}, {"demo", "sql.query?[2J"}, {"demo", "GET /"}}, got)
 	code, out, errOut = aicoded("traces", "--env", "dev", "--trace", traceID, "--app", "demo")
 	require.Equal(t, 0, code, errOut)
 	assert.Equal(t, "2026-09-29T12:00:00.000Z GET /  3ms  failed: E-SQL-001\n2026-09-29T12:00:00.001Z   sql.query?[2J  1.5ms\n", out,
 		"the spans of the app only")
-	assert.Equal(t, [][]any{{"trace", traceID}, {"trace", traceID}}, f.calls())
+	assert.Equal(t, slices.Repeat([][]any{{"trace", traceID}}, 4), f.calls())
 
 	code, out, errOut = aicoded("traces", "--env", "dev", "--limit", "1")
 	require.Equal(t, 0, code, errOut)
 	assert.Equal(t, "2026-09-29T12:00:00.001Z sql.query?[2J  1.5ms  trace "+traceID+"\n", out)
-	assert.Equal(t, devapi.TraceQuery{App: "demo", Limit: 200}, f.calls()[2][1])
+	assert.Equal(t, devapi.TraceQuery{App: "demo", Limit: 200}, f.calls()[4][1])
 }
 
 func TestLocalCommandsWithoutDev(t *testing.T) {
