@@ -24,6 +24,6 @@
 // auth.Viewer(ctx): the calling app's checks are not its own.
 //
 // Read more in the guide docs/guides/calls-between-apps.md and the task
-// docs/tasks/call-another-app.md, which aicoded explain and the MCP tool howto print as
+// docs/tasks/call-another-app.md, which aicoded explain and the aicoded.cloud MCP's howto print as
 // guides/calls-between-apps and tasks/call-another-app.
 package rpc

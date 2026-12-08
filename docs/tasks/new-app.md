@@ -7,12 +7,14 @@ app with no pages.
 
 ## Steps
 
-1. In the folder that holds your apps, run `aicoded init people`. It makes the folder `people/`
-   with `go.mod`, the permission list `aicoded.yaml`, `main.go`, one page, `pages/index.html`,
-   `AGENTS.md`, the rules for AI assistants that build the app, and a `.gitignore` that keeps the
-   draft of schema changes, `.aicoded/migration.sql`, out of git. It then runs `aicoded generate`
-   and `go mod tidy`. The name is 2 to 63 lowercase letters, digits and dashes, starting with a
-   letter and ending with a letter or digit (E-CLI-002).
+1. In the folder that holds your apps, run `aicoded init --org <organisation> people`. It makes
+   the folder `people/` with `go.mod`, the permission list `aicoded.yaml`, `main.go`, one page,
+   `pages/index.html`, `AGENTS.md`, the rules for AI assistants that build the app,
+   `.aicoded/platform.json`, which names the organisation the app is published to, and a
+   `.gitignore` that keeps the draft of schema changes, `.aicoded/migration.sql`, out of git.
+   Without `--org` there is no `.aicoded/platform.json` until `aicoded org` writes it. It then
+   runs `aicoded generate` and `go mod tidy`. The name is 2 to 63 lowercase letters, digits and
+   dashes, starting with a letter and ending with a letter or digit (E-CLI-002).
 2. Write in `aicoded.yaml` what the app reaches. The finished people app has its own SQL
    database, a file store named `photos`, mail to its company's domain, and one setting, the
    team's address:

@@ -28,8 +28,8 @@ const (
 	llmsSummary = "The open Go framework for company web apps that AI assistants build: type-checked " +
 		"server-rendered pages, building blocks for data, files and mail, and calls between apps, " +
 		"each app held to what its permission list allows."
-	llmsIntro = "Start with the overview. `aicoded explain <topic>` and the `howto` tool of " +
-		"`aicoded mcp` serve the same pages offline."
+	llmsIntro = "Start with the overview. `aicoded explain <topic>` serves the same pages offline, " +
+		"and the `howto` tool of the aicoded.cloud MCP serves them to your AI assistant."
 )
 
 var (

@@ -78,7 +78,7 @@ workspaces:
 - An app that declares a setting or secret with no value there does not start, and its address
   shows E-DEV-003 with the missing names.
 - `dev.yaml` is read again at every start of an app: after adding a value, change a file of the
-  app, press Restart on the dev UI, or call the `preview` tool.
+  app, press Restart on the dev UI, or run `aicoded dev restart <app>`.
 - Use test values, never production secrets.
 - `aicoded dev` hides every value of an app's secrets that is 4 bytes or longer as
   `[secret <name>]` in the log lines, spans and mail it keeps or prints, and warns about a

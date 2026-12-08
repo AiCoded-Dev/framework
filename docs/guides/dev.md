@@ -10,6 +10,10 @@ apps' logs, traces and mail.
 ```sh
 aicoded dev [dir]
 aicoded dev --manual <app> [dir]
+aicoded dev --detach [--manual <app>] [dir]
+aicoded dev status [dir]
+aicoded dev restart <app> [dir]
+aicoded dev stop [dir]
 ```
 
 `dir` is the workspace, the current folder by default. `aicoded dev` takes every app below it:
@@ -28,6 +32,33 @@ aicoded dev --manual <app> [dir]
   (E-RPC-011).
 - It serves every app a viewer can open at `http://<app>.localhost:8080/`, and prints
   `aicoded dev: contacts (calls only)` for an app that has no pages and serves calls.
+
+`aicoded dev --detach` runs `aicoded dev` in the background, as an AI assistant does from its
+own shell. It writes the output of `aicoded dev` to `dev.log` in the workspace's state folder
+under `~/.local/state/aicoded`, never in the workspace, with mode 600 since it holds the dev UI's
+login link, and empties it at each start. It waits until no app is `starting`, at most 10
+minutes, then prints the state of every app, as `aicoded dev status` does, and exits with 1 when
+an app failed; `aicoded dev` keeps running and rebuilds the app when its files change. When
+`aicoded dev` stops before that, it prints the last 40 lines of `dev.log` and exits with 1. When
+one already runs for the folder, also one that is still starting, it starts no other: it waits
+for that one's apps in the same way, prints their state and exits with 0. When it stops waiting,
+after 10 minutes or at Ctrl+C, `aicoded dev` goes on in the background, and it says so. It runs
+on Linux and macOS only.
+
+`aicoded dev status` prints one line per app, `<name>  <state>  <address>`, followed by each of
+its problems with code, `file:line` and fix. `aicoded dev restart <app>` builds and starts the
+app again, prints its line and problems, and exits with 1 when it failed. `aicoded dev stop`
+stops every app and `aicoded dev`, also while its apps start, and returns once it has stopped.
+All three work with any `aicoded dev` that runs for the folder or a folder above it, started in
+the background or in a terminal, also while its apps start; without one they fail with
+E-DEV-022.
+
+The same running `aicoded dev` answers the commands that show what the dev UI shows, so an AI
+assistant reads it from its shell: `aicoded what-broke` lists the problems of failed apps, the
+last error log lines and the last failed spans; `aicoded logs --env dev` and
+`aicoded traces --env dev` read an app's log lines and spans; and `aicoded mail list <app>`,
+`mail get <app> <id>` and `mail receive <app>` read the caught mail and deliver a test message.
+See [tools](tools.md).
 
 Open the apps in Chrome. Firefox should work but is not tested. Safari does not work: it drops
 the persona cookie on plain http, and macOS does not resolve `*.localhost`.
@@ -66,10 +97,10 @@ workspaces:
 - An app whose settings or secrets have no value here fails with E-DEV-003. See
   [settings and secrets](settings-and-secrets.md).
 - `dev.yaml` is read again at every start of an app, so after adding a value, change a file of the
-  app, press Restart on the dev UI or call the `preview` tool.
+  app, press Restart on the dev UI or run `aicoded dev restart <app>`.
 - Your AI assistant never opens `dev.yaml`, nor `credentials.json` or any other file of
-  `aicoded`'s config folder, as they hold passwords and keys. `aicoded describe` and the
-  `describe` tool tell it what it needs, never a value: whether `dev.yaml` holds a workspace for
+  `aicoded`'s config folder, as they hold passwords and keys. `aicoded describe` tells it what it
+  needs, never a value: whether `dev.yaml` holds a workspace for
   the folder they describe; for an app that declares `sqldb`, whether `mysql:` is set; the
   personas with their roles and groups; and each setting and secret of the app's permission list
   with whether it has a local value. They report what `aicoded dev` run in that folder uses, so a
@@ -126,7 +157,7 @@ declares `sqldb`, `aicoded dev` applies to the app's database, as the owner:
 
 1. the migrations the app published, which it asks the platform for with your sign-in and keeps
    in `.aicoded/migrations.json`. It asks at the app's first start, and again at a Start or
-   Restart on the dev UI or the `preview` tool once its last answer is a minute old; a rebuild
+   Restart on the dev UI or `aicoded dev restart` once its last answer is a minute old; a rebuild
    after a change takes the kept ones. When you are not signed in, or your sign-in cannot be
    read, it does not ask the platform: it prints one warning line,
    `E-CLI-004: not signed in to the platform at <address>; only the draft is applied`, or, with
@@ -143,18 +174,17 @@ database, makes it again and applies everything: its data is test data. A list o
 E-MIG-004 and leaves the database as it is. It never touches another app's database. A
 destructive statement of the draft (E-MIG-003) is applied like any other. A draft that
 `aicoded check` refuses (E-MIG-001, E-MIG-002, E-MIG-006) or a step that fails (E-MIG-005) stops
-the app, and its problems show at its address, on the dev UI and in `what_broke`.
+the app, and its problems show at its address, on the dev UI and in `aicoded what-broke`.
 
 The draft and `.aicoded/migrations.json` stay out of git: a new app's `.gitignore` lists both, and
 `aicoded publish` refuses a commit that holds the draft (E-MIG-001). `aicoded publish` sends the
 draft with the commit, and once that publish passed, deletes it and refreshes
 `.aicoded/migrations.json`; a publish that failed leaves the draft as it was. When you publish with
-`--no-wait`, or with the `publish` tool, `aicoded status`, `release_status` or the next publish
-does that once the publish has ended; `release_status` and the `publish` tool say what became of
-the draft in `draft` (`sent`, `settled` or `none`) and `draft_note`. A draft you changed after the
-publish was sent stays, to be cut down to what is still to publish. While the publish that carried
-the draft has not ended, `aicoded publish` and the `publish` tool refuse to send the draft again
-(E-MIG-001): wait for its outcome first.
+`--no-wait`, `aicoded status <id>` in the app's folder or the next publish does that once the
+publish has ended; the aicoded.cloud MCP's `release_status` reads the platform only and leaves the
+draft as it is. A draft you changed after the publish was sent stays, to be cut down to what is
+still to publish. While the publish that carried the draft has not ended, `aicoded publish`
+refuses to send the draft again (E-MIG-001): wait for its outcome first.
 
 `aicoded check`, when the workspace's `dev.yaml` (or that of a folder above it) names `mysql:`,
 makes a new test database for each app that declares `sqldb`; it reads `dev.yaml` only for the
@@ -173,8 +203,8 @@ is not rebuilt, and an app you run by hand is only generated.
 ## When an app fails
 
 An app that fails stops alone, and its address shows its problems, with code, `file:line` and
-fix, until a change builds or you start it again: Start or Restart on the dev UI, or the
-`preview` tool. It fails when it does not generate, holds a broken snapshot, does not build,
+fix, until a change builds or you start it again: Start or Restart on the dev UI, or
+`aicoded dev restart <app>`. It fails when it does not generate, holds a broken snapshot, does not build,
 lacks values in `dev.yaml` (E-DEV-003), has a draft that is refused or a migration that fails
 (E-MIG-001 to E-MIG-006), exits or is not ready within 30 seconds of starting (E-DEV-004), or
 gets a new name on its `app:` line while `aicoded dev` runs (E-DEV-015).
@@ -206,7 +236,7 @@ codes, such as `MySQL error 1062 (23000)`; see [telemetry](telemetry.md).
 One `aicoded dev` runs per workspace. A second one for the same folder, a folder below it or a
 folder above it refuses and names the running one's address (E-DEV-012), then prints
 `aicoded dev: log in to the running one at <link>`, the login link of the running one's dev UI.
-See [tools](tools.md) for the control socket they talk through.
+`aicoded dev stop` stops the running one. See [tools](tools.md) for the control socket they talk through.
 
 ## The dev UI
 
@@ -237,15 +267,16 @@ port, without an app name). Once it listens, before the apps build, it prints th
   app's inbox.
 - **Personas** lists the personas with their roles and groups, and links to each app's persona
   page.
-- **MCP setup** shows the commands that add `aicoded mcp` for this workspace to Claude Code,
-  Codex and Cursor.
+- **Connect your assistant** shows the command or the configuration that adds the aicoded.cloud
+  MCP, at the address of the platform `aicoded` uses, to Claude Code, Codex and Cursor, as
+  [connect your AI assistant](assistant-setup.md) does.
 - The lists and an app's state follow the workspace live. The dev UI updates at most 8 open pages
   at a time, across all your tabs and browsers; a ninth shows its page but does not update it.
 - Secret values show as `[secret <name>]`, as in the logs, and the dev UI shows no setting
   values.
 
-Stop keeps an app stopped, also when its files change, until you press Start or Restart or call
-`preview`. Its address then answers 503: `<app> is stopped. Start it on the dev UI at
+Stop keeps an app stopped, also when its files change, until you press Start or Restart or run
+`aicoded dev restart <app>`. Its address then answers 503: `<app> is stopped. Start it on the dev UI at
 http://localhost:8080/apps/<app>`, and the terminal shows `aicoded dev: <app> stopped`. Start
 restarts an app that runs. A new `aicoded dev` starts every app.
 
@@ -262,8 +293,8 @@ line the first time, then the command that starts the app:
   `aicoded dev: hello is ready (run by hand)`. In a debugger, run the app in its folder with
   `AICODED_RUNNER_DIR` set to the run folder the app's page shows. An app started without it
   stops with E-RUN-001.
-- The run folder stays the same while the app runs by hand. A change to the app's files and the
-  `preview` tool only generate it and keep its runner, unless its permission list or its
+- The run folder stays the same while the app runs by hand. A change to the app's files and
+  `aicoded dev restart` only generate it and keep its runner, unless its permission list or its
   `dev.yaml` values changed: then `aicoded dev` brings up a new runner in the same folder, and you
   start the app again. Start and Restart on the dev UI always bring up a new runner.
 - While the app is not running, its address answers 503 with the command, and calls from other
@@ -278,5 +309,5 @@ line the first time, then the command that starts the app:
 
 - [Quick start](quickstart.md): the first run of a new app.
 - [Tools](tools.md): the other `aicoded` commands.
-- [MCP](mcp.md): the same workspace for your AI assistant.
+- [The aicoded.cloud MCP](remote-mcp.md): what your AI assistant does next to these commands.
 - [The examples' README](../../examples/README.md): a `dev.yaml` for the example apps.

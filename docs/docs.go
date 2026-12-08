@@ -1,5 +1,5 @@
 // Package docs holds the pages aicoded shows: the guides, the task recipes, the error catalogue
-// and the changelog for agents.
+// and the changelog for agents. Lookup answers aicoded explain and the howto tool.
 package docs
 
 import (
@@ -33,6 +33,8 @@ const changelog = "changelog"
 
 var (
 	slug = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	// codeName matches an error code written in any case, in ASCII only.
+	codeName = regexp.MustCompile(`^[Ee]-[A-Za-z]+-[0-9]{3}$`)
 	// notProse matches the start of a heading, a code block, a list, a table, a quote or HTML.
 	notProse = regexp.MustCompile("^(#|```|[-*+] |[0-9]+[.)] |[|><])")
 )
@@ -57,6 +59,64 @@ func Read(path string) (string, error) {
 	}
 	return "", errs.New("E-CLI-001", fmt.Sprintf("there is no topic %q", path),
 		"copy the topic from the list that aicoded explain or howto gives with no topic, such as guides/overview")
+}
+
+// ErrorEntry is one page of the error catalogue.
+type ErrorEntry struct {
+	Code, Title string
+}
+
+// ErrorPages returns every page of the error catalogue, sorted by code. Title is the text after
+// "# CODE: " on the page's first line.
+func ErrorPages() ([]ErrorEntry, error) {
+	return errorPages(FS)
+}
+
+// ErrorPage returns the page of the error code, written in any case. It refuses, with E-CLI-001,
+// a code that is not written like one or has no page.
+func ErrorPage(code string) (string, error) {
+	if codeName.MatchString(code) {
+		if data, err := fs.ReadFile(FS, "errors/"+strings.ToUpper(code)+".md"); err == nil {
+			return string(data), nil
+		}
+	}
+	return "", errs.New("E-CLI-001", fmt.Sprintf("there is no error page for %q", code),
+		"copy the code from the error, such as E-DEV-001; aicoded explain with no code lists them all")
+}
+
+// Lookup returns the page of the error code, for a topic that starts with E- in any case, and
+// otherwise the guide, task or changelog that Read returns. It refuses, with E-CLI-001, a topic
+// that has no page.
+func Lookup(topic string) (string, error) {
+	if strings.HasPrefix(topic, "E-") || strings.HasPrefix(topic, "e-") {
+		return ErrorPage(topic)
+	}
+	return Read(topic)
+}
+
+func errorPages(fsys fs.FS) ([]ErrorEntry, error) {
+	files, err := fs.ReadDir(fsys, "errors")
+	if err != nil {
+		return nil, err
+	}
+	var out []ErrorEntry
+	for _, f := range files {
+		if f.Name() == "README.md" {
+			continue
+		}
+		code := strings.TrimSuffix(f.Name(), ".md")
+		data, err := fs.ReadFile(fsys, "errors/"+f.Name())
+		if err != nil {
+			return nil, err
+		}
+		first, _, _ := strings.Cut(string(data), "\n")
+		title, ok := strings.CutPrefix(first, "# "+code+": ")
+		if !ok || !codeName.MatchString(code) || code != strings.ToUpper(code) {
+			return nil, fmt.Errorf("docs/errors/%s does not start with # %s: <title>", f.Name(), code)
+		}
+		out = append(out, ErrorEntry{Code: code, Title: title})
+	}
+	return out, nil
 }
 
 func file(path string) string {

@@ -1,5 +1,4 @@
-// Package devapi holds what aicoded dev tells about the apps it runs, on its control socket and
-// to aicoded mcp.
+// Package devapi holds what aicoded dev tells about the apps it runs, on its control socket.
 package devapi
 
 import (
@@ -176,4 +175,7 @@ type Backend interface {
 	MailGet(ctx context.Context, app, id string) (Mail, error)
 	MailReceive(ctx context.Context, app string, m InboundMail) (string, error)
 	WhatBroke(ctx context.Context, app string) (Broken, error)
+	// Shutdown has aicoded dev stop every app and exit, as Ctrl+C does. It returns before
+	// aicoded dev has stopped.
+	Shutdown(ctx context.Context) error
 }

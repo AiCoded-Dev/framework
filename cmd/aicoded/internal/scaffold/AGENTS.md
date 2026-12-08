@@ -97,12 +97,16 @@ not for changing the framework itself. Follow them in every change.
 
 ## The loop
 
-1. `aicoded init <name>` creates an app in a new folder, with this file in it.
-2. `aicoded dev`, in the app's folder or a folder above several apps, generates, builds and runs
-   every app on a local runner, and rebuilds an app when its files change. Each app is at
-   `http://<app>.localhost:8080/`; switch test personas at `/_aicoded/persona`.
-3. `aicoded dev` prints a login link to its dev UI at `http://localhost:8080`. The dev UI shows
-   each app's state and problems, its logs, traces and caught mail: mail is caught, never sent.
+1. `aicoded init --org <org> <name>` creates an app in a new folder, with this file in it and
+   `.aicoded/platform.json`, which names its organisation: commit it with the app.
+2. `aicoded dev --detach`, in the app's folder or a folder above several apps, runs every app in
+   the background, rebuilds an app when its files change, and prints each app's state and address,
+   `http://<app>.localhost:8080/`; switch test personas at `/_aicoded/persona`. `aicoded dev status`
+   prints them again, `aicoded dev restart <app>` restarts one, and `aicoded dev stop` stops all.
+3. When something fails, `aicoded what-broke` lists the failed apps' problems, error log lines and
+   failed spans; `aicoded logs --env dev` and `aicoded traces --env dev` read an app's. Mail is
+   caught, never sent: `aicoded mail list <app>`, `mail get <app> <id>`,
+   `mail receive <app> --from <address>`.
 4. `aicoded check` generates, builds, vets, lints and tests every app, and lists each problem with
    its code, `file:line` and fix. `aicoded check --frozen` writes nothing and reports every
    generated file that is out of date: run it before you commit.
@@ -111,31 +115,27 @@ not for changing the framework itself. Follow them in every change.
 Local values live outside the repository, in the developer's `dev.yaml`. Never open, print or
 copy it, `credentials.json` or any file of `aicoded`'s config folder: they hold passwords and keys.
 `aicoded describe` tells which values, `mysql:` and personas are set; `aicoded whoami` tells the
-organisation and sign-in. Ask the developer to add a missing value (E-DEV-003; format: E-DEV-002).
+organisations and sign-ins. Ask the developer to add a missing value (E-DEV-003; format: E-DEV-002).
 
-With MCP, the same loop is a set of tools that take app names, never paths. Add the server with
-`claude mcp add aicoded -- aicoded mcp` in the workspace folder, or as the dev UI shows:
-
-- `app_create` creates an app; `check` is `aicoded check`; `howto` reads the docs;
-- `preview` builds and starts an app and returns its address, or the problems that stop it;
-- `what_broke` lists the failed apps, error log lines and failed spans; `describe` sums up apps;
-- `logs`, `traces`, `trace`, `mail_list` and `mail_get` show what `aicoded dev` saw; `mail_receive`
-  delivers a test mail. With `env` `preview` or `production`, `logs`, `traces` and `trace` read the
-  platform only when asked, as they hold real data; `health` reads an app's latency and failures.
+The aicoded.cloud MCP has no shell: run every `aicoded` command yourself. Start with its `orgs`;
+name one marked `new` to the developer before using it; with several, ask which one, never guess; an
+existing app's is in `.aicoded/platform.json`. `app_create` and `howto` name the platform's version:
+install it when `aicoded version` differs (E-CLI-011); upgrade older apps first (E-GATE-007). Sign
+in at once: `aicoded login --begin`, `cli_login`, `aicoded login --code <code>` (E-CLI-013).
 
 ## Publishing
 
 Publish only when the developer asks, and commit everything first: a publish sends the commit `HEAD`
-names, never what is not committed. Run `aicoded publish` in the app's folder, or MCP `publish` with
-the app and a summary: it runs `aicoded check --frozen` without the tests and gives a publish id.
-`aicoded status <id>`, or `release_status`, shows the steps, problems, notes (which never stop a
-publish) and outcome. Tell the developer the outcome and, once live, the address `Live at` or
-`release.url` gives; never guess one. Fix problems as with `aicoded check`. On E-CLI-004, ask the
-developer to run `aicoded login`. A publish is held for its owner's preview: once it passed, start
-the preview (`aicoded publish` does; with MCP do what `release_status`'s `next` says) and give its
-address. It is not live. Only when the developer asks: release it (`aicoded release <id>`,
-`release`), or publish straight to production (`--release`, MCP `release: true`); end a preview
-(`preview_end`). Invite no one. A new publish replaces one waiting for approval, whose card goes.
+names, never what is not committed. `aicoded publish -m <summary>`, in the app's folder, runs
+`aicoded check --frozen` without the tests, gives a publish id, waits and starts the preview; if
+your shell stops it, the publish goes on. `aicoded status <id>`, or MCP `release_status`, shows the
+steps, problems, notes (which never stop a publish) and outcome. Tell the developer the outcome
+and, once live, the address `Live at` or `release.url` gives; never guess one. Fix problems as
+with `aicoded check`. Without a sign-in to the app's organisation (E-CLI-004, E-PUB-023), sign in
+with a code as above. A publish is held for its owner's preview: give its address; it is not live.
+Only when the developer asks: release it (`aicoded release <id>`, MCP `release`), publish straight
+to production (`--release`), start or end a preview (`preview_start`, `preview_end`), or read
+production logs (MCP `logs`). Invite no one. A new publish replaces one waiting for approval.
 
 ## Where to read
 

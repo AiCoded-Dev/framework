@@ -16,9 +16,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"aicoded.dev/framework/cmd/aicoded/internal/dev"
 	"aicoded.dev/framework/cmd/aicoded/internal/generate"
+	"aicoded.dev/framework/cmd/aicoded/internal/platform"
+	"aicoded.dev/framework/cmd/aicoded/internal/platform/platformtest"
 	"aicoded.dev/framework/cmd/aicoded/internal/problem"
 	"aicoded.dev/framework/cmd/aicoded/internal/surface"
+	"aicoded.dev/framework/cmd/aicoded/internal/testhome"
 	"aicoded.dev/framework/internal/errs"
 	"aicoded.dev/framework/internal/testmysql"
 	"aicoded.dev/framework/lint"
@@ -840,4 +844,30 @@ func TestCheckManifestOutsideTheApp(t *testing.T) {
 	require.Len(t, r.Apps, 1)
 	assert.False(t, r.OK())
 	assert.Equal(t, []brief{{"calc", "", ""}}, briefs(r.Apps[0].Problems), "the app is refused, not the whole check")
+}
+
+// Each app of a workspace asks for the migrations it published with the sign-in of the
+// organisation its own organisation file names.
+func TestCheckUsesFileOrg(t *testing.T) {
+	requireGo(t)
+	dsn := mysqlDSN(t)
+	testhome.Set(t)
+	p := platformtest.New(t)
+	t.Setenv("AICODED_PLATFORM", p.URL)
+	root := tempRoot(t)
+	for _, org := range []string{"acme", "beta"} {
+		app := "ledger-" + org + "-" + strings.ToLower(rand.Text()[:6])
+		dir := ledger(t, root, app, "CREATE TABLE entries (id BIGINT AUTO_INCREMENT PRIMARY KEY, amount INT NOT NULL);\n")
+		require.NoError(t, platform.WriteAppFile(dir, platform.AppFile{Platform: p.URL, Org: org}))
+		p.AddApp(app, platformtest.Email)
+	}
+	p.SignInOrg(t, "acme")
+	p.SignInOrg(t, "beta")
+	r, err := Run(t.Context(), root, Options{MySQL: dsn, Platform: dev.PlatformFor, FrameworkDir: checkout(t)})
+	require.NoError(t, err)
+	require.True(t, r.OK(), "%+v", r.Apps)
+	for _, a := range r.Apps {
+		assert.Empty(t, a.Warnings, a.Name)
+	}
+	assert.ElementsMatch(t, []string{"acme", "beta"}, p.Orgs("/v1/apps/migrations"))
 }

@@ -18,7 +18,6 @@ import (
 	"aicoded.dev/framework/cmd/aicoded/internal/check"
 	"aicoded.dev/framework/cmd/aicoded/internal/describe"
 	"aicoded.dev/framework/cmd/aicoded/internal/dev"
-	"aicoded.dev/framework/cmd/aicoded/internal/explain"
 	"aicoded.dev/framework/cmd/aicoded/internal/testhome"
 	"aicoded.dev/framework/docs"
 )
@@ -26,11 +25,33 @@ import (
 func TestRun(t *testing.T) {
 	var out, errOut bytes.Buffer
 	assert.Equal(t, 0, run([]string{"version"}, &out, &errOut))
-	assert.Equal(t, "aicoded devel\n", out.String())
+	assert.Equal(t, "aicoded (devel)\n", out.String())
 
 	assert.Equal(t, 2, run(nil, &out, &errOut))
 	assert.Equal(t, 2, run([]string{"nope"}, &out, &errOut))
 	assert.Contains(t, errOut.String(), `unknown command "nope"`)
+}
+
+func TestMCPGone(t *testing.T) {
+	var out, errOut bytes.Buffer
+	assert.Equal(t, 1, run([]string{"mcp", t.TempDir()}, &out, &errOut))
+	assert.Contains(t, errOut.String(), "E-CLI-012")
+	assert.Contains(t, errOut.String(), "https://aicoded.dev/docs/errors/E-CLI-012")
+	assert.Empty(t, out.String())
+	assert.NotContains(t, usage, "mcp [dir]")
+}
+
+func TestMCPGoneNamesThePlatform(t *testing.T) {
+	for env, mcp := range map[string]string{
+		"":                          "https://api.aicoded.cloud/mcp",
+		"https://api.acme.example/": "https://api.acme.example/mcp",
+		"ftp://api.acme.example":    "https://api.aicoded.cloud/mcp",
+	} {
+		t.Setenv("AICODED_PLATFORM", env)
+		var out, errOut bytes.Buffer
+		assert.Equal(t, 1, run([]string{"mcp"}, &out, &errOut))
+		assert.Contains(t, errOut.String(), "E-CLI-012: the local MCP is gone; connect your assistant to "+mcp+" and use", env)
+	}
 }
 
 func TestRunL7RunnerIsHidden(t *testing.T) {
@@ -150,7 +171,7 @@ func TestExplainList(t *testing.T) {
 	assert.Equal(t, 0, run([]string{"explain"}, &out, &errOut))
 	topics, err := docs.Topics()
 	require.NoError(t, err)
-	entries, err := explain.List()
+	entries, err := docs.ErrorPages()
 	require.NoError(t, err)
 	lines := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
 	assert.Len(t, lines, len(topics)+len(entries))

@@ -1,12 +1,12 @@
 # E-REL-037: this publish is not held for its owner's preview
 
-`aicoded release <id>`, the `release` tool or the **Release** button of the console asked the
-platform to release a publish that it does not release on that request. The message says which
-case it is:
+`aicoded release <id>`, the aicoded.cloud MCP's `release` or the **Release** button of the
+console asked the platform to release a publish that it does not release on that request. The
+message says which case it is:
 
 - `publish <id> is not held for its owner's preview: it was published with --release, so its
-  release was asked for at once`: the publish was sent with `aicoded publish --release`, or the
-  `publish` tool with `release` set, and it went live, waits for an approver or was not released.
+  release was asked for at once`: the publish was sent with `aicoded publish --release`, and it
+  went live, waits for an approver or was not released.
 - `publish <id> is not held for its owner's preview: it has not passed its checks`: it is still
   being checked, or it failed.
 - `publish <id> is held for its owner's preview, and only its app's owner asks for its release`:

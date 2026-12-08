@@ -17,5 +17,5 @@
 // read an uploaded file with the Open method of its [FileHeader].
 //
 // Read more in the guide docs/guides/forms.md and the task docs/tasks/add-form.md, which aicoded
-// explain and the MCP tool howto print as guides/forms and tasks/add-form.
+// explain and the aicoded.cloud MCP's howto print as guides/forms and tasks/add-form.
 package form

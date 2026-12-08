@@ -24,9 +24,6 @@ import (
 	"aicoded.dev/framework/internal/runner"
 )
 
-// executable is the path of aicoded the pages are given; it holds a space.
-const executable = "/opt/dev tools/aicoded"
-
 // session and developer are what the dev UI's front gives every request with a valid cookie.
 var (
 	session   = &runner.Session{App: "aicoded-dev", Env: "dev", Version: "dev", CSRFKey: bytes.Repeat([]byte{7}, 32)}
@@ -41,7 +38,7 @@ func as(ctx context.Context, v identity.Identity) context.Context {
 // serve serves the pages over b on a test server, as the front does for the developer.
 func serve(t *testing.T, b *fake.Backend) *httptest.Server {
 	t.Helper()
-	h := pages.NewHandler(deps.New(b, executable))
+	h := pages.NewHandler(deps.New(b))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h.ServeHTTP(w, r.WithContext(as(r.Context(), developer)))
 	}))

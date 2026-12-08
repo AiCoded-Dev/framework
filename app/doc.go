@@ -23,5 +23,6 @@
 // [Name], [Env] and [Version] tell the app its name, the environment it runs in and its release.
 //
 // Read more in the guides docs/guides/overview.md and docs/guides/project-structure.md, which
-// aicoded explain and the MCP tool howto print as guides/overview and guides/project-structure.
+// aicoded explain and the aicoded.cloud MCP's howto print as guides/overview and
+// guides/project-structure.
 package app

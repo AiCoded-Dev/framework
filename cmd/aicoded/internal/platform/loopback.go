@@ -41,26 +41,26 @@ func (c *Client) browserLogin(ctx context.Context, org string) (*oauth2.Token, e
 	verifier := oauth2.GenerateVerifier()
 	authURL := cfg.AuthCodeURL(cb.state, oauth2.S256ChallengeOption(verifier), oauth2.SetAuthURLParam("org", org))
 	_, _ = fmt.Fprintf(c.out, "To sign in to %s, open this address in a browser on this computer, "+
-		"or run aicoded login --device on a computer without one:\n\n    %s\n", org, authURL)
+		"or run aicoded login --org %s --device on a computer without one:\n\n    %s\n", org, org, authURL)
 	timeout := time.NewTimer(c.Timeout)
 	defer timeout.Stop()
 	select {
 	case q := <-cb.done:
 		shutdown(srv)
-		return c.exchange(ctx, cfg, q, verifier)
+		return c.exchange(ctx, cfg, org, q, verifier)
 	case <-timeout.C:
 		return nil, errs.New("E-CLI-008", "the sign-in was not finished in the browser in time",
-			"run aicoded login again and finish the sign-in in the browser within 5 minutes, or run aicoded login --device")
+			"run aicoded login --org "+org+" again and finish the sign-in in the browser within 5 minutes, or run aicoded login --org "+org+" --device")
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
 }
 
-// exchange exchanges the code of the browser's answer q for tokens. An answer with an error is
-// E-CLI-006.
-func (c *Client) exchange(ctx context.Context, cfg *oauth2.Config, q url.Values, verifier string) (*oauth2.Token, error) {
+// exchange exchanges the code of the browser's answer q, to a sign-in to org, for tokens. An
+// answer with an error is E-CLI-006.
+func (c *Client) exchange(ctx context.Context, cfg *oauth2.Config, org string, q url.Values, verifier string) (*oauth2.Token, error) {
 	if q.Has("error") {
-		return nil, refused(q.Get("error"), q.Get("error_description"))
+		return nil, refused(org, q.Get("error"), q.Get("error_description"))
 	}
 	code := q["code"]
 	if len(code) != 1 || !visible(code[0], 4096) {
@@ -68,7 +68,7 @@ func (c *Client) exchange(ctx context.Context, cfg *oauth2.Config, q url.Values,
 	}
 	tok, err := cfg.Exchange(c.ctx(ctx), code[0], oauth2.VerifierOption(verifier))
 	if err != nil {
-		return nil, failed("finish the sign-in", err)
+		return nil, failed("finish the sign-in", org, err)
 	}
 	return tok, nil
 }

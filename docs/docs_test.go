@@ -110,6 +110,68 @@ func TestErrorPages(t *testing.T) {
 	}
 }
 
+func TestErrorPageList(t *testing.T) {
+	pages, err := fs.Glob(FS, "errors/*.md")
+	require.NoError(t, err)
+	entries, err := ErrorPages()
+	require.NoError(t, err)
+	assert.Len(t, entries, len(pages)-1, "every page but README.md")
+	codes := make([]string, len(entries))
+	for i, e := range entries {
+		codes[i] = e.Code
+	}
+	assert.IsIncreasing(t, codes)
+	assert.Contains(t, entries, ErrorEntry{Code: "E-DEV-001", Title: "dev.yaml is readable by other users"})
+
+	for _, text := range []string{"E-DEV-001: x\n", "# E-DEV-002: x\n", "# E-DEV-001 x\n"} {
+		_, err := errorPages(fstest.MapFS{"errors/E-DEV-001.md": {Data: []byte(text)}})
+		require.EqualError(t, err, "docs/errors/E-DEV-001.md does not start with # E-DEV-001: <title>", text)
+	}
+	_, err = errorPages(fstest.MapFS{"errors/e-dev-001.md": {Data: []byte("# e-dev-001: x\n")}})
+	require.EqualError(t, err, "docs/errors/e-dev-001.md does not start with # e-dev-001: <title>")
+}
+
+func TestErrorPageRead(t *testing.T) {
+	page, err := ErrorPage("e-dev-001")
+	require.NoError(t, err)
+	assert.True(t, strings.HasPrefix(page, "# E-DEV-001: "), page)
+
+	for _, code := range []string{"E-NOPE-001", "E-DEV-1", "../README", "", "README", "E-DEV-001.md", "E-L\u0131NT-001"} {
+		_, err := ErrorPage(code)
+		assert.Equal(t, "E-CLI-001", errs.Code(err), code)
+	}
+}
+
+func TestLookup(t *testing.T) {
+	page, err := Lookup("e-cli-013")
+	require.NoError(t, err)
+	assert.True(t, strings.HasPrefix(page, "# E-CLI-013: "), page)
+
+	guide, err := Lookup("guides/overview")
+	require.NoError(t, err)
+	want, err := Read("guides/overview")
+	require.NoError(t, err)
+	assert.Equal(t, want, guide)
+
+	for _, topic := range []string{
+		"E-NOPE-001", "guides/nope", "README", "", "../README", "../go.mod", "/etc/passwd", "errors/E-DEV-001",
+		"errors/README", "E-DEV-001/../README", "e-dev-001/../../go.mod", "E-../../go.mod", "E-DEV-001\x00",
+		"E-DEV-001\n", "E-DEV-001/", "E-DEV-0011", "./E-DEV-001", "E-L\u0131NT-001", "guides\\overview",
+	} {
+		_, err := Lookup(topic)
+		assert.Equal(t, "E-CLI-001", errs.Code(err), topic)
+	}
+}
+
+func TestMCPErrorPages(t *testing.T) {
+	for i := 1; i <= 8; i++ {
+		code := fmt.Sprintf("E-MCP-%03d", i)
+		page, err := ErrorPage(code)
+		require.NoError(t, err, code)
+		assert.Contains(t, page, "\n**Fix:** ", code)
+	}
+}
+
 var update = flag.Bool("update", false, "rewrite the code blocks of the docs and llms.txt")
 
 func TestDocsAreCurrent(t *testing.T) {

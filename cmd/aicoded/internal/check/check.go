@@ -50,9 +50,9 @@ type Options struct {
 	// database and drops after the tests; the tests find the data user's DSN in AICODED_TEST_DB.
 	// An error of MySQL, or a DSN that is not valid (E-DEV-007), stops the whole check.
 	MySQL func() (string, error)
-	// Platform gives the migrations each app published, applied to its test database before its
-	// draft; with nil, they come from the app's cache.
-	Platform migrations.Platform
+	// Platform gives the migrations that the app in a folder published, applied to its test
+	// database before its draft; with nil, they come from the app's cache.
+	Platform func(dir string) migrations.Platform
 }
 
 // EnvTestDB is the variable that holds, for an app's tests, the DSN of the data user of its test
@@ -78,7 +78,7 @@ func WithDatabase(dir string, opts Options) (Options, error) {
 		}
 		return devconfig.MySQL(path, root)
 	}
-	opts.Platform = dev.Platform()
+	opts.Platform = dev.PlatformFor
 	return opts, nil
 }
 
@@ -290,12 +290,17 @@ func checkApp(ctx context.Context, a workspace.App, names map[string]string, opt
 
 // testDatabase makes, on the server of admin, the test database of the app in dir whose
 // permission list is m, when it declares sqldb and admin is not nil, with the steps aicoded dev
-// would apply with the migrations of p, and returns the DSN of its data user and a function that
-// drops it. A warning about the published steps goes to out's warnings. With no test database,
-// the DSN is "".
-func testDatabase(ctx context.Context, dir string, m manifest.Manifest, admin *dev.MySQLAdmin, p migrations.Platform, out *App) (string, func(), error) {
+// would apply with the migrations that platformFor(dir) gives, and returns the DSN of its data user
+// and a function that drops it. A warning about the published steps goes to out's warnings. With
+// no test database, the DSN is "".
+func testDatabase(ctx context.Context, dir string, m manifest.Manifest, admin *dev.MySQLAdmin, platformFor func(string) migrations.Platform,
+	out *App) (string, func(), error) {
 	if !m.SQLDB() || admin == nil {
 		return "", func() {}, nil
+	}
+	var p migrations.Platform
+	if platformFor != nil {
+		p = platformFor(dir)
 	}
 	steps, warning, err := migrations.Steps(ctx, dir, m, p)
 	if err != nil {

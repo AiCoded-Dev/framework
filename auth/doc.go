@@ -26,5 +26,6 @@
 //   - A function of rpc/ that returns records checks the same rule again.
 //
 // Read more in the guide docs/guides/access.md and the task docs/tasks/ownership-check.md, which
-// aicoded explain and the MCP tool howto print as guides/access and tasks/ownership-check.
+// aicoded explain and the aicoded.cloud MCP's howto print as guides/access and
+// tasks/ownership-check.
 package auth

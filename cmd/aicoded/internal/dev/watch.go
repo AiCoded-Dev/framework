@@ -290,10 +290,17 @@ func (w *Workspace) add(ctx context.Context, s *slot) {
 
 // start runs the first cycle of s, which joins the apps started.
 func (w *Workspace) start(ctx context.Context, s *slot) {
-	w.mu.Lock()
-	w.started = append(w.started, s)
-	w.mu.Unlock()
+	w.track(s)
 	w.cycle(ctx, s)
+}
+
+// track adds s to the slots whose apps Close stops, once.
+func (w *Workspace) track(s *slot) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !slices.Contains(w.started, s) {
+		w.started = append(w.started, s)
+	}
 }
 
 // taken returns the slot, other than s, that runs an app with the name of s.

@@ -66,7 +66,7 @@ type front struct {
 	out     io.Writer
 }
 
-// New returns the dev UI over b, for the access token token and the aicoded at executable.
+// New returns the dev UI over b, for the access token token.
 // Its login link, LoginPath?token=<token>, gives the browser a cookie that holds a MAC of the
 // token; any other request without that cookie is refused with E-DEV-019. It also serves the
 // HTML part of a caught mail at /_aicoded/mail/<app>/<id>, which can run and load nothing.
@@ -75,7 +75,7 @@ type front struct {
 //
 // The dev UI accepts any Host, so the caller must pass it only requests whose Host it checked,
 // as the gateway does: localhost on its own port, which stops DNS rebinding.
-func New(b deps.Backend, token, executable string, out io.Writer) http.Handler {
+func New(b deps.Backend, token string, out io.Writer) http.Handler {
 	if !ValidToken(token) {
 		panic("devui: the token is not 64 lowercase hex characters")
 	}
@@ -88,7 +88,7 @@ func New(b deps.Backend, token, executable string, out io.Writer) http.Handler {
 		cookie:  hex.EncodeToString(mac.Sum(nil)),
 		session: &runner.Session{App: "aicoded-dev", Env: "dev", Version: "dev", CSRFKey: key},
 		backend: b,
-		pages:   pages.NewHandler(deps.New(b, executable)),
+		pages:   pages.NewHandler(deps.New(b)),
 		out:     out,
 	}
 }

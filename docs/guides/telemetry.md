@@ -19,7 +19,7 @@ slog.InfoContext(ctx, "report sent", "rows", len(rows))
   error's kinds and codes, never its text; see "No personal data" below. So return an error
   instead of logging it.
 - `aicoded dev` keeps each app's last 5000 log lines and shows them on the Logs page of the dev UI
-  and through the `logs` tool of `aicoded mcp`. A line that is not JSON counts as `INFO`.
+  and through `aicoded logs --env dev`. A line that is not JSON counts as `INFO`.
 
 ## Spans
 
@@ -62,8 +62,7 @@ defer func() {
 ```
 
 `aicoded dev` keeps each app's last 10000 spans and shows them on the Traces page of the dev UI,
-as a tree with their timing, attributes and errors, and through the `traces` and `trace` tools of
-`aicoded mcp`.
+as a tree with their timing, attributes and errors, and through `aicoded traces --env dev`.
 
 ## On the platform
 
@@ -75,8 +74,9 @@ other line counts as `INFO`. You read them with your sign-in, for an app you own
 - `aicoded logs --env production` prints the newest log lines, and `aicoded traces --env
   production` the newest spans, or with `--trace <id>` those of one trace; see
   [the tools](tools.md);
-- the `logs`, `traces` and `trace` tools of `aicoded mcp` read the same with `env` set to
-  `preview` or `production`; see [MCP](mcp.md).
+- the `logs`, `traces` and `trace` tools of the aicoded.cloud MCP read the same for your AI
+  assistant, with `env` set to `preview` or `production`; see
+  [the aicoded.cloud MCP](remote-mcp.md).
 
 One read covers at most 7 days and 1000 rows, and the platform writes it to its audit log: who read
 which app, the range and the filters, never the rows. On the platform, secret values are not
@@ -106,7 +106,7 @@ connection: a page whose work is done by calls shows no latency or failures of i
 
 From these records the platform shows each app's health: requests per second, latency and
 failures, by page and outside service. You read it with your sign-in, for an app you own, with
-`aicoded health` or the `health` tool of `aicoded mcp`; see [the tools](tools.md). In the console,
+`aicoded health` or the `health` tool of the aicoded.cloud MCP; see [the tools](tools.md). In the console,
 the app's owner, the organisation's admins and security admins, and the platform's operator, whose
 reads as operator are written to the audit log, see its health; the app's owner and the organisation's
 admins and security admins also see its usage: how many people opened it and which pages, as
@@ -159,7 +159,7 @@ texts, and no secret.
 ## See also
 
 - [aicoded dev](dev.md): the Logs and Traces pages.
-- [MCP](mcp.md): the `logs`, `traces`, `trace` and `health` tools.
+- [The aicoded.cloud MCP](remote-mcp.md): the `logs`, `traces`, `trace` and `health` tools.
 - [The tools](tools.md): `aicoded logs`, `aicoded traces` and `aicoded health`.
 - [people/deps/users.go](../../examples/people/deps/users.go): a span of its own, with no personal
   data.

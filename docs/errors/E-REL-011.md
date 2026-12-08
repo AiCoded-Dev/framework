@@ -8,9 +8,8 @@ would miss a building block, the platform refuses the release. Nothing was relea
 
 A read of an app's spans or traces In your own cloud is refused with this code too: there, the
 app's logs can be read, and its traces come later. So is a read of an app's usage or health In
-your own cloud, in the console, with `aicoded health`, the `health` tool of `aicoded mcp` or the
-builder API's `/v1/apps/<app>/health`: they are not
-available In your own cloud yet. So is an app that sends mail In your own cloud
+your own cloud, in the console, with `aicoded health`, the `health` tool of the aicoded.cloud MCP
+or the builder API's `/v1/apps/<app>/health`: they are not available In your own cloud yet. So is an app that sends mail In your own cloud
 when the customer's guest zone is set to receive the apps' mail (`Inbox`) while another of the
 account's SES rule sets than `aicoded` is active: the platform does not change the customer's own
 rule set. So is an app In your own cloud whose file stores, or whose domains in

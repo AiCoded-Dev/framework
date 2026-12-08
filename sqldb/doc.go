@@ -30,6 +30,6 @@
 // package aicoded.dev/framework/sqldb/sqltest.
 //
 // Read more in the guides docs/guides/sql-database.md and docs/guides/schema-changes.md and the
-// task docs/tasks/list-from-database.md, which aicoded explain and the MCP tool howto print as
-// guides/sql-database, guides/schema-changes and tasks/list-from-database.
+// task docs/tasks/list-from-database.md, which aicoded explain and the aicoded.cloud MCP's howto
+// print as guides/sql-database, guides/schema-changes and tasks/list-from-database.
 package sqldb

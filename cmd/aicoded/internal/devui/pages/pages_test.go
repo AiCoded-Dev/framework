@@ -65,7 +65,7 @@ func TestAppsPageFollowsTheWorkspace(t *testing.T) {
 
 // The pages refuse a request without the developer, although the front never sends one.
 func TestPagesNeedTheDeveloper(t *testing.T) {
-	h := pages.NewHandler(deps.New(apps(), executable))
+	h := pages.NewHandler(deps.New(apps()))
 	for want, v := range map[int]identity.Identity{
 		http.StatusUnauthorized: {},
 		http.StatusForbidden:    {Subject: "alice", Name: "Alice", Roles: []string{"admin"}},
@@ -175,26 +175,31 @@ func TestPersonasPage(t *testing.T) {
 	assert.NotContains(t, page, "<b>")
 }
 
-func TestMCPPage(t *testing.T) {
-	for root, args := range map[string]string{
-		"/home/me/work":               ` -- '/opt/dev tools/aicoded' mcp /home/me/work`,
-		`/home/me/<b>it's "ours"</b>`: ` -- '/opt/dev tools/aicoded' mcp '/home/me/<b>it'\''s "ours"</b>'`,
+func TestConnectPage(t *testing.T) {
+	for address, mcp := range map[string]string{
+		"":                       "https://api.aicoded.cloud/mcp",
+		"https://cp.example.com": "https://cp.example.com/mcp",
 	} {
-		srv := serve(t, &fake.Backend{Data: fake.Data{Status: devapi.Status{Root: root}}})
-		status, page := get(t, srv, "/mcp")
+		t.Setenv("AICODED_PLATFORM", address)
+		status, page := get(t, serve(t, &fake.Backend{Data: fake.Data{Status: devapi.Status{Root: "/home/me/work"}}}), "/mcp")
 		assert.Equal(t, http.StatusOK, status)
-		assert.Contains(t, page, `<a href="/mcp">MCP setup</a>`)
-		assert.Equal(t, "claude mcp add aicoded"+args, elementText(t, page, "claude"))
-		assert.Equal(t, "codex mcp add aicoded"+args, elementText(t, page, "codex"))
+		assert.Contains(t, page, `<a href="/mcp">Connect your assistant</a>`)
+		assert.Equal(t, "claude mcp add --transport http aicoded "+mcp, elementText(t, page, "claude"))
+		assert.Equal(t, "[mcp_servers.aicoded]\nurl = \""+mcp+"\"", elementText(t, page, "codex"))
 		var cursor struct {
-			Servers map[string]struct {
-				Command string   `json:"command"`
-				Args    []string `json:"args"`
-			} `json:"mcpServers"`
+			Servers map[string]map[string]string `json:"mcpServers"`
 		}
 		require.NoError(t, json.Unmarshal([]byte(elementText(t, page, "cursor")), &cursor))
-		assert.Equal(t, executable, cursor.Servers["aicoded"].Command)
-		assert.Equal(t, []string{"mcp", root}, cursor.Servers["aicoded"].Args)
-		assert.NotContains(t, page, "<b>")
+		assert.Equal(t, map[string]string{"url": mcp}, cursor.Servers["aicoded"])
+		assert.Contains(t, page, `<a href="https://aicoded.dev/docs/guides/assistant-setup">`)
+		assert.NotContains(t, page, " mcp /home/me/work")
+		assert.NotContains(t, page, "aicoded mcp")
 	}
+}
+
+func TestConnectPageInvalidPlatform(t *testing.T) {
+	t.Setenv("AICODED_PLATFORM", "ftp://cp.example.com")
+	status, page := get(t, serve(t, &fake.Backend{}), "/mcp")
+	assert.Equal(t, http.StatusInternalServerError, status)
+	assert.NotContains(t, page, "ftp://cp.example.com")
 }

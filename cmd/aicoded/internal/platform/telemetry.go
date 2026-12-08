@@ -97,13 +97,18 @@ func When(name, s string, now time.Time) (time.Time, error) {
 // Logs returns the log lines of the app that q selects, newest first.
 func (c *Client) Logs(ctx context.Context, q TelemetryQuery) ([]LogLine, error) {
 	lines, err := readTelemetry[LogLine](ctx, c, q, "logs", url.PathEscape(q.App)+"/logs", true)
+	return CleanLogs(lines), err
+}
+
+// CleanLogs makes the text of each line fit to print, as Logs returns it, and returns lines.
+func CleanLogs(lines []LogLine) []LogLine {
 	for i := range lines {
 		l := &lines[i]
 		l.Level, l.Body, l.Release, l.Env = clean(l.Level, 16), clean(l.Body, 16<<10), clean(l.Release, 64), clean(l.Env, 16)
 		l.TraceID, l.SpanID = hexID(TraceID, l.TraceID), hexID(spanID, l.SpanID)
 		l.Attributes = cleanAttributes(l.Attributes)
 	}
-	return lines, err
+	return lines
 }
 
 // Spans returns the spans of the app that q selects, newest first. It takes no Level or Trace.
@@ -111,7 +116,8 @@ func (c *Client) Spans(ctx context.Context, q TelemetryQuery) ([]Span, error) {
 	if q.Level != "" || q.Trace != "" {
 		return nil, errs.New("E-PUB-017", "a level or a trace keeps only some log lines, not spans", Fix("E-PUB-017"))
 	}
-	return spans(readTelemetry[Span](ctx, c, q, "traces", url.PathEscape(q.App)+"/spans", true))
+	spans, err := readTelemetry[Span](ctx, c, q, "traces", url.PathEscape(q.App)+"/spans", true)
+	return CleanSpans(spans), err
 }
 
 // Trace returns the spans of the trace q.Trace of the app, newest first: at most q.Limit, or 1000
@@ -123,10 +129,12 @@ func (c *Client) Trace(ctx context.Context, q TelemetryQuery) ([]Span, error) {
 	if q.Level != "" {
 		return nil, errs.New("E-PUB-017", "a level keeps only some log lines, not the spans of a trace", Fix("E-PUB-017"))
 	}
-	return spans(readTelemetry[Span](ctx, c, q, "traces", url.PathEscape(q.App)+"/traces/"+q.Trace, false))
+	spans, err := readTelemetry[Span](ctx, c, q, "traces", url.PathEscape(q.App)+"/traces/"+q.Trace, false)
+	return CleanSpans(spans), err
 }
 
-func spans(out []Span, err error) ([]Span, error) {
+// CleanSpans makes the text of each span fit to print, as Spans returns it, and returns out.
+func CleanSpans(out []Span) []Span {
 	for i := range out {
 		s := &out[i]
 		s.TraceID, s.SpanID, s.ParentSpanID = hexID(TraceID, s.TraceID), hexID(spanID, s.SpanID), hexID(spanID, s.ParentSpanID)
@@ -134,7 +142,7 @@ func spans(out []Span, err error) ([]Span, error) {
 		s.Release, s.Env = clean(s.Release, 64), clean(s.Env, 16)
 		s.Attributes = cleanAttributes(s.Attributes)
 	}
-	return out, err
+	return out
 }
 
 // readTelemetry reads the list of T at /v1/apps/<path> for q; filters is whether the path takes

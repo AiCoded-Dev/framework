@@ -28,6 +28,6 @@
 // refused with 403.
 //
 // Read more in the guides docs/guides/web-api.md, docs/guides/request-pipeline.md,
-// docs/guides/routing.md and docs/guides/access.md, which aicoded explain and the MCP tool howto
-// print as guides/web-api, guides/request-pipeline, guides/routing and guides/access.
+// docs/guides/routing.md and docs/guides/access.md, which aicoded explain and the aicoded.cloud
+// MCP's howto print as guides/web-api, guides/request-pipeline, guides/routing and guides/access.
 package web

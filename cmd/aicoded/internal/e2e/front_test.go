@@ -39,7 +39,7 @@ func serveFront(t *testing.T) string {
 		Status: devapi.Status{Apps: []devapi.App{{Name: "shop", State: devapi.Running}}},
 		Mail:   map[string][]devapi.Mail{"shop": {{MailSummary: devapi.MailSummary{ID: "sent-1"}, HTML: scriptedMail}}},
 	}}
-	front := devui.New(b, frontToken, "/opt/aicoded", io.Discard)
+	front := devui.New(b, frontToken, io.Discard)
 	l, err := listenLocal()
 	require.NoError(t, err)
 	srv := &http.Server{ReadHeaderTimeout: 10 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

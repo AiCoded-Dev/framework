@@ -23,5 +23,6 @@
 // In aicoded dev, mail is caught and shown on the dev UI, never sent.
 //
 // Read more in the guide docs/guides/mail.md and the task docs/tasks/email-after-a-write.md, which
-// aicoded explain and the MCP tool howto print as guides/mail and tasks/email-after-a-write.
+// aicoded explain and the aicoded.cloud MCP's howto print as guides/mail and
+// tasks/email-after-a-write.
 package mailer

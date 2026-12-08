@@ -28,6 +28,6 @@
 // and opens again at least every 10 minutes.
 //
 // Read more in the guide docs/guides/live-values.md and the task docs/tasks/add-live-value.md,
-// which aicoded explain and the MCP tool howto print as guides/live-values and
+// which aicoded explain and the aicoded.cloud MCP's howto print as guides/live-values and
 // tasks/add-live-value.
 package reactive

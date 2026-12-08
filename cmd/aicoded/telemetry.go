@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"flag"
@@ -19,40 +20,60 @@ import (
 	"aicoded.dev/framework/manifest"
 )
 
+// localEnv is the environment of the aicoded dev on this computer, which --env dev reads.
+const localEnv = "dev"
+
 // telemetryFlags are the flags aicoded logs and aicoded traces share.
 type telemetryFlags struct {
-	app, env, since, until, trace *string
-	limit                         *int
-	json                          *bool
+	app, env, since, until, trace, org *string
+	limit                              *int
+	json                               *bool
 }
+
+// traceNote is what --trace reads in aicoded dev, by what the command reads.
+var traceNote = map[string]string{"spans": "; in aicoded dev, the spans of every app, each after its app, unless --app is given"}
 
 func addTelemetryFlags(fs *flag.FlagSet, what string) telemetryFlags {
 	return telemetryFlags{
 		app:   fs.String("app", "", "read the app with this `name`, instead of the app in the folder"),
-		env:   fs.String("env", "", "the `environment` to read, preview or production; it must be given"),
-		since: fs.String("since", "", "read from this `time` on: RFC 3339, such as 2026-10-24T09:00:00Z, or a while ago, such as 30m, 6h or 2d; an hour before --until by default"),
-		until: fs.String("until", "", "read up to this `time`, as --since takes it; now by default"),
-		trace: fs.String("trace", "", "only the "+what+" of this trace `id`"),
+		env:   fs.String("env", "", "the `environment` to read: dev, the aicoded dev that runs for the folder, or preview or production on the platform; it must be given"),
+		since: fs.String("since", "", "on the platform, read from this `time` on: RFC 3339, such as 2026-10-24T09:00:00Z, or a while ago, such as 30m, 6h or 2d; an hour before --until by default"),
+		until: fs.String("until", "", "on the platform, read up to this `time`, as --since takes it; now by default"),
+		trace: fs.String("trace", "", "only the "+what+" of this trace `id`"+traceNote[what]),
 		limit: fs.Int("limit", 0, "the newest `rows` to read, 1 to 1000; 100 by default, and every span of a trace up to 1000 with --trace"),
 		json:  fs.Bool("json", false, "print the "+what+" as JSON, newest first"),
+		org:   fs.String("org", "", orgUsage),
 	}
 }
 
 // query returns the query the flags give, of the app in dir when --app is not given, with times
-// relative to now. A missing --env is a usage error, which ok false reports.
-func (f telemetryFlags) query(fs *flag.FlagSet, dir string, now time.Time) (q platform.TelemetryQuery, ok bool, err error) {
-	if *f.env == "" {
-		fmt.Fprintf(fs.Output(), "%s: give --env preview or --env production\n\n", fs.Name())
-		fs.Usage()
+// relative to now on the platform. With every true, a trace in aicoded dev without --app is read
+// of every app, with App "". Flags that are not valid together are a usage error, which ok false
+// reports.
+func (f telemetryFlags) query(fs *flag.FlagSet, dir string, now time.Time, every bool) (q platform.TelemetryQuery, ok bool, err error) {
+	bad := ""
+	switch {
+	case *f.env == "":
+		bad = "give --env dev, preview or production"
+	case *f.env != localEnv && !slices.Contains(platform.Envs, *f.env):
+		bad = "--env is dev, preview or production"
+	case *f.env == localEnv && (*f.since != "" || *f.until != "" || *f.org != ""):
+		bad = "--since, --until and --org read the platform; aicoded dev keeps the newest rows of its apps"
+	}
+	if bad != "" {
+		usageError(fs, fs.Output(), bad)
 		return q, false, nil
 	}
 	q = platform.TelemetryQuery{App: *f.app, Env: *f.env, Trace: *f.trace, Limit: *f.limit}
-	if q.App == "" {
+	if everyApp := every && q.Env == localEnv && q.Trace != ""; q.App == "" && !everyApp {
 		m, err := manifest.Load(filepath.Join(dir, manifest.FileName))
 		if err != nil {
 			return q, true, err
 		}
 		q.App = m.App
+	}
+	if q.Env == localEnv {
+		return q, true, nil
 	}
 	if q.Since, err = platform.When("--since", *f.since, now); err != nil {
 		return q, true, err
@@ -66,11 +87,15 @@ func runLogs(args []string, stdout, stderr io.Writer) int {
 	fs := newFlags("logs", stderr)
 	f := addTelemetryFlags(fs, "log lines")
 	level := fs.String("level", "", "only lines of this `level` or higher: DEBUG, INFO, WARN or ERROR")
+	contains := fs.String("contains", "", "in aicoded dev, only lines whose text holds this `text`, in any case")
 	rest, code, ok := parseArgs(fs, args, 0, 1)
 	if !ok {
 		return code
 	}
-	q, ok, err := f.query(fs, dirArg(rest), time.Now())
+	if *contains != "" && slices.Contains(platform.Envs, *f.env) {
+		return usageError(fs, stderr, "--contains reads aicoded dev only; on the platform, narrow the lines with --level, --trace, --since and --until")
+	}
+	q, ok, err := f.query(fs, dirArg(rest), time.Now(), false)
 	switch {
 	case !ok:
 		return exitUsage
@@ -78,13 +103,17 @@ func runLogs(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	q.Level = strings.ToUpper(*level)
-	c, err := platformClient(stdout)
-	if err != nil {
-		return fail(stderr, err)
-	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	lines, err := c.Logs(ctx, q)
+	var lines []platform.LogLine
+	if q.Env == localEnv {
+		lines, err = devLogs(ctx, dirArg(rest), q, *contains)
+	} else {
+		var c *platform.Client
+		if c, err = orgClient(dirArg(rest), *f.org, stdout); err == nil {
+			lines, err = c.Logs(ctx, q)
+		}
+	}
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -96,13 +125,18 @@ func runLogs(args []string, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 	for _, l := range slices.Backward(lines) {
-		line := fmt.Sprintf("%s %-5s %s", stamp(l.Time), l.Level, l.Body)
-		if l.TraceID != "" {
-			line += "  trace " + l.TraceID
-		}
-		fmt.Fprintln(stdout, line)
+		fmt.Fprintln(stdout, logLine(l))
 	}
 	return exitOK
+}
+
+// logLine is the line aicoded logs prints for l.
+func logLine(l platform.LogLine) string {
+	line := fmt.Sprintf("%s %-5s %s", stamp(l.Time), l.Level, l.Body)
+	if l.TraceID != "" {
+		line += "  trace " + l.TraceID
+	}
+	return line
 }
 
 // runTraces runs aicoded traces with the arguments after the command.
@@ -113,21 +147,35 @@ func runTraces(args []string, stdout, stderr io.Writer) int {
 	if !ok {
 		return code
 	}
-	q, ok, err := f.query(fs, dirArg(rest), time.Now())
+	q, ok, err := f.query(fs, dirArg(rest), time.Now(), true)
 	switch {
 	case !ok:
 		return exitUsage
 	case err != nil:
 		return fail(stderr, err)
 	}
-	c, err := platformClient(stdout)
-	if err != nil {
-		return fail(stderr, err)
-	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var spans []platform.Span
-	if q.Trace != "" {
+	var apps []string // the app of each span, for a trace of every app in aicoded dev
+	if q.Env == localEnv {
+		var as []appSpan
+		if as, err = devSpans(ctx, dirArg(rest), q); err == nil && q.App == "" {
+			if *f.json {
+				return printJSON(as, stdout, stderr)
+			}
+			apps = make([]string, 0, len(as))
+		}
+		spans = make([]platform.Span, 0, len(as))
+		for _, a := range as {
+			spans = append(spans, a.Span)
+			if apps != nil {
+				apps = append(apps, a.App)
+			}
+		}
+	} else if c, cerr := orgClient(dirArg(rest), *f.org, stdout); cerr != nil {
+		err = cerr
+	} else if q.Trace != "" {
 		spans, err = c.Trace(ctx, q)
 	} else {
 		spans, err = c.Spans(ctx, q)
@@ -139,24 +187,34 @@ func runTraces(args []string, stdout, stderr io.Writer) int {
 		return printJSON(spans, stdout, stderr)
 	}
 	if len(spans) == 0 {
-		fmt.Fprintf(stdout, "No spans of %s in %s.\n", q.App, q.Env)
+		fmt.Fprintf(stdout, "No spans of %s in %s.\n", cmp.Or(q.App, "the trace"), q.Env)
 		return exitOK
 	}
 	depth := depths(spans)
-	for _, s := range slices.Backward(spans) {
-		line := fmt.Sprintf("%s %s%s  %s", stamp(s.Time), strings.Repeat("  ", depth[s.SpanID]), s.Name, time.Duration(s.DurationNS))
-		if s.Status == "Error" {
-			line += "  failed"
-			if s.StatusMessage != "" {
-				line += ": " + s.StatusMessage
-			}
-		}
-		if q.Trace == "" {
-			line += "  trace " + s.TraceID
+	for i, s := range slices.Backward(spans) {
+		line := spanLine(s, depth[s.SpanID], q.Trace == "")
+		if apps != nil {
+			line = apps[i] + " " + line
 		}
 		fmt.Fprintln(stdout, line)
 	}
 	return exitOK
+}
+
+// spanLine is the line aicoded traces prints for s, depth spans below its root, with its trace
+// when withTrace.
+func spanLine(s platform.Span, depth int, withTrace bool) string {
+	line := fmt.Sprintf("%s %s%s  %s", stamp(s.Time), strings.Repeat("  ", depth), s.Name, time.Duration(s.DurationNS))
+	if s.Status == "Error" {
+		line += "  failed"
+		if s.StatusMessage != "" {
+			line += ": " + s.StatusMessage
+		}
+	}
+	if withTrace {
+		line += "  trace " + s.TraceID
+	}
+	return line
 }
 
 // depths returns how deep each span is below the spans of the list that hold it.
@@ -199,6 +257,7 @@ func runHealth(args []string, stdout, stderr io.Writer) int {
 	since := fs.String("since", "", "read from this `time` on: RFC 3339, such as 2026-10-24T09:00:00Z, or a while ago, such as 30m, 6h or 2d; an hour before --until by default")
 	until := fs.String("until", "", "read up to this `time`, as --since takes it; now by default")
 	asJSON := fs.Bool("json", false, "print the health as JSON, as the platform answers it")
+	org := fs.String("org", "", orgUsage)
 	rest, code, ok := parseArgs(fs, args, 0, 1)
 	if !ok {
 		return code
@@ -220,7 +279,7 @@ func runHealth(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, platform.HealthError(err))
 	}
-	c, err := platformClient(stdout)
+	c, err := orgClient(dirArg(rest), *org, stdout)
 	if err != nil {
 		return fail(stderr, err)
 	}

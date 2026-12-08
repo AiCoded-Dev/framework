@@ -45,7 +45,7 @@ func backend() *fake.Backend {
 
 // serve serves the dev UI over b on a test server.
 func serve(t *testing.T, b deps.Backend) *httptest.Server {
-	srv := httptest.NewServer(devui.New(b, token, "/opt/aicoded", io.Discard))
+	srv := httptest.NewServer(devui.New(b, token, io.Discard))
 	t.Cleanup(srv.Close)
 	return srv
 }
@@ -212,7 +212,7 @@ func TestPanicGoesToTheTerminal(t *testing.T) {
 	w := httptest.NewRecorder()
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/apps", nil)
 	r.Header = loggedIn("")
-	devui.New(panicky{backend()}, token, "/opt/aicoded", &out).ServeHTTP(w, r)
+	devui.New(panicky{backend()}, token, &out).ServeHTTP(w, r)
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
 	assert.Contains(t, w.Body.String(), "aicoded dev could not show this page.")
 	assert.NotContains(t, w.Body.String(), "the panic's own text")
@@ -222,6 +222,6 @@ func TestPanicGoesToTheTerminal(t *testing.T) {
 
 func TestNewNeedsAToken(t *testing.T) {
 	for _, bad := range []string{"", "short", strings.ToUpper(token)} {
-		assert.Panics(t, func() { devui.New(backend(), bad, "/opt/aicoded", io.Discard) }, bad)
+		assert.Panics(t, func() { devui.New(backend(), bad, io.Discard) }, bad)
 	}
 }

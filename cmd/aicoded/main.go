@@ -15,10 +15,9 @@ import (
 
 	"aicoded.dev/framework/cmd/aicoded/internal/check"
 	"aicoded.dev/framework/cmd/aicoded/internal/describe"
-	"aicoded.dev/framework/cmd/aicoded/internal/dev"
-	"aicoded.dev/framework/cmd/aicoded/internal/explain"
 	"aicoded.dev/framework/cmd/aicoded/internal/generate"
 	"aicoded.dev/framework/cmd/aicoded/internal/l7runner"
+	"aicoded.dev/framework/cmd/aicoded/internal/platform"
 	"aicoded.dev/framework/cmd/aicoded/internal/rpcadd"
 	"aicoded.dev/framework/cmd/aicoded/internal/scaffold"
 	"aicoded.dev/framework/docs"
@@ -30,23 +29,30 @@ const usage = `usage: aicoded <command> [arguments]
 commands:
   check [dir]     generate, build, vet, lint and test every app in dir or below it (--frozen, --no-tests, --json, --app <name>)
   describe [dir]  summarise what every app in dir or below it serves, calls and reaches (--json, --app <name>)
-  dev [dir]       run every app in dir or below it (default: current directory) on a local runner (--manual <app>)
+  dev [dir]       run every app in dir or below it (default: current directory) on a local runner (--manual <app>; --detach runs it in the background, with its output in dev.log in its state folder, and prints the state of the apps once they have started)
+  dev status [dir]          print the state, address and problems of each app of the aicoded dev that runs for dir
+  dev restart <app> [dir]   build and start the app <app> of the aicoded dev that runs for dir again
+  dev stop [dir]            stop the aicoded dev that runs for dir
   explain [topic] print a page of the docs, such as guides/overview, changelog or E-DEV-001, or list them all
   generate [dir]  generate the code of the app in dir from pages/, rpc/ and .aicoded/services/
-  health [dir]    print the requests, latency and failures of the app in dir on the platform, by page and outside service (--env preview|production, production by default, --app, --since, --until, --json)
-  init <name>     create the app <name> in a new folder of that name in the current directory
-  login           sign in to the platform, in the browser or with a code (--org <organisation>, --device)
-  logout          revoke the sign-in to the platform and forget it
-  logs [dir]      print the log lines of the app in dir on the platform (--env preview|production, --app, --since, --until, --level, --trace, --limit, --json)
-  mcp [dir]       serve the AI assistant's tools for the apps in dir over MCP on stdin and stdout
-  preview <id>    run the publish <id> as its app's preview on the platform; preview end [dir] ends the preview of the app in dir and deletes its data
-  publish [dir]   send the commit of the app in dir to the platform's delivery pipeline, wait for the outcome and start its preview, where it is held until you release it (--app <name>, -m <summary>, --release to skip the preview, --no-wait)
-  release <id>    ask for the release of the publish <id>, held for its preview, and wait until it goes live or waits for an approver (--no-wait)
+  health [dir]    print the requests, latency and failures of the app in dir on the platform, by page and outside service (--env preview|production, production by default, --app, --since, --until, --json, --org)
+  init <name>     create the app <name> in a new folder of that name in the current directory (--org <organisation> also writes .aicoded/platform.json, which names the app's organisation)
+  login           sign in to an organisation on the platform, in the browser or with a code (--org <organisation>, the folder's by default; --device); or with a one-time code from your assistant (--begin, then --code <code>)
+  logout          revoke a sign-in to the platform and forget it (--org <organisation>, the folder's by default; --all)
+  logs [dir]      print the log lines of the app in dir, in the aicoded dev that runs for dir or on the platform (--env dev|preview|production, --app, --level, --trace, --limit, --json; --contains in dev; --since, --until, --org on the platform)
+  mail list <app>           list the mail that the app <app> sent and received in the aicoded dev that runs for the current folder, newest first (--limit, --json)
+  mail get <app> <id>       print the message <id> of the app <app> in the aicoded dev that runs for the current folder (--json)
+  mail receive <app>        deliver a test message to the inbox of the app <app> in the aicoded dev that runs for the current folder (--from, --subject, --text)
+  org <org> [dir] write .aicoded/platform.json in the app in dir, which names the organisation <org> whose sign-in its commands use; commit it with the app
+  preview <id>    run the publish <id> as its app's preview on the platform; preview end [dir] ends the preview of the app in dir and deletes its data (--org)
+  publish [dir]   send the commit of the app in dir to the platform's delivery pipeline, wait for the outcome and start its preview, where it is held until you release it (--app <name>, -m <summary>, --release to skip the preview, --no-wait, --org <organisation>)
+  release <id>    ask for the release of the publish <id>, held for its preview, and wait until it goes live or waits for an approver (--no-wait, --org)
   rpc add <app>   let the app in the current directory call the functions of the app named <app>
-  status <id>     print the steps, problems and outcome of a publish (--json)
-  traces [dir]    print the spans of the app in dir on the platform, or of one trace (--env preview|production, --app, --since, --until, --trace, --limit, --json)
+  status <id>     print the steps, problems and outcome of a publish (--json, --org)
+  traces [dir]    print the spans of the app in dir, in the aicoded dev that runs for dir or on the platform, or of one trace (--env dev|preview|production, --app, --trace, --limit, --json; --since, --until, --org on the platform)
   version         print the aicoded version
-  whoami          print the organisation, email and scopes of the sign-in to the platform (--json)
+  what-broke [dir]          print the problems of the failed apps, the last error log lines and the last failed spans in the aicoded dev that runs for dir (--app, --json)
+  whoami          print the organisation, email and scopes of each sign-in to the platform (--json)
 `
 
 // Exit codes: success, a failure the command reports, and a command line that is not valid.
@@ -55,8 +61,6 @@ const (
 	exitFail  = 1
 	exitUsage = 2
 )
-
-var version = "devel"
 
 // frameworkDir is the framework checkout this aicoded was installed from by make install, or "".
 var frameworkDir string
@@ -77,25 +81,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "describe":
 		return runDescribe(args, stdout, stderr)
 	case "dev":
-		fs := newFlags("dev", stderr)
-		var manual names
-		fs.Var(&manual, "manual", "run the `app` by hand, as under a debugger: aicoded dev keeps its runner up and prints the command; repeat it for more apps")
-		rest, code, ok := parseArgs(fs, args, 0, 1)
-		if !ok {
-			return code
-		}
-		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		defer stop()
-		if err := dev.Run(ctx, dirArg(rest), stdout, dev.Options{Manual: manual, Login: true}); err != nil {
-			code := fail(stderr, err)
-			if errs.Code(err) == "E-DEV-012" {
-				if link, ok := dev.RunningLogin(ctx, dirArg(rest)); ok {
-					fmt.Fprintf(stderr, "aicoded dev: log in to the running one at %s\n", link)
-				}
-			}
-			return code
-		}
-		return exitOK
+		return runDev(args, stdout, stderr)
 	case "explain":
 		rest, code, ok := parseArgs(newFlags("explain", stderr), args, 0, 1)
 		if !ok {
@@ -106,7 +92,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			if err != nil {
 				return fail(stderr, err)
 			}
-			entries, err := explain.List()
+			entries, err := docs.ErrorPages()
 			if err != nil {
 				return fail(stderr, err)
 			}
@@ -118,7 +104,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			}
 			return exitOK
 		}
-		page, err := explain.Read(rest[0])
+		page, err := docs.Lookup(rest[0])
 		if err != nil {
 			return fail(stderr, err)
 		}
@@ -138,20 +124,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return exitOK
 	case "init":
-		rest, code, ok := parseArgs(newFlags("init", stderr), args, 1, 1)
-		if !ok {
-			return code
-		}
-		fw, err := scaffold.Detect(frameworkDir)
-		if err != nil {
-			return fail(stderr, err)
-		}
-		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		defer stop()
-		if _, err := scaffold.Create(ctx, ".", rest[0], fw, stdout); err != nil {
-			return fail(stderr, err)
-		}
-		return exitOK
+		return runInit(args, stdout, stderr)
 	case "l7-runner":
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
@@ -164,8 +137,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runLogout(args, stdout, stderr)
 	case "logs":
 		return runLogs(args, stdout, stderr)
+	case "mail":
+		return runMail(args, stdout, stderr)
 	case "mcp":
-		return runMCP(args, stdout, stderr)
+		address, err := platform.Address()
+		if err != nil {
+			address = platform.DefaultAddress
+		}
+		return fail(stderr, errs.New("E-CLI-012", "the local MCP is gone; connect your assistant to "+address+"/mcp and use the aicoded CLI",
+			"add the aicoded.cloud MCP to your assistant, as guides/assistant-setup shows, and run the aicoded commands in its shell"))
+	case "org":
+		return runOrg(args, stdout, stderr)
 	case "preview":
 		return runPreview(args, stdout, stderr)
 	case "publish":
@@ -193,8 +175,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if _, code, ok := parseArgs(newFlags("version", stderr), args, 0, 0); !ok {
 			return code
 		}
-		fmt.Fprintln(stdout, "aicoded", version)
+		fmt.Fprintln(stdout, "aicoded", platform.Version())
 		return exitOK
+	case "what-broke":
+		return runWhatBroke(args, stdout, stderr)
 	case "whoami":
 		return runWhoami(args, stdout, stderr)
 	default:
@@ -264,6 +248,37 @@ func dirArg(rest []string) string {
 func fail(stderr io.Writer, err error) int {
 	fmt.Fprintln(stderr, err)
 	return exitFail
+}
+
+// runInit runs aicoded init with the arguments after the command.
+func runInit(args []string, stdout, stderr io.Writer) int {
+	fs := newFlags("init", stderr)
+	org := fs.String("org", "", "the `organisation` the app is built for, written to its .aicoded/platform.json")
+	rest, code, ok := parseArgs(fs, args, 1, 1)
+	if !ok {
+		return code
+	}
+	if *org != "" && !platform.ValidOrg(*org) {
+		return usageError(fs, stderr, "--org must name an organisation: "+orgRule)
+	}
+	fw, err := scaffold.Detect(frameworkDir)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	var file platform.AppFile
+	if *org != "" {
+		address, err := platform.Address()
+		if err != nil {
+			return fail(stderr, err)
+		}
+		file = platform.AppFile{Platform: address, Org: *org}
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if _, err := scaffold.Create(ctx, ".", rest[0], fw, stdout, file); err != nil {
+		return fail(stderr, err)
+	}
+	return exitOK
 }
 
 // runCheck runs aicoded check with the arguments after the command.

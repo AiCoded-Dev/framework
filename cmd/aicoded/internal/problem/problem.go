@@ -1,5 +1,5 @@
-// Package problem is the form in which aicoded check, describe, dev and mcp show coded errors,
-// in text and in JSON.
+// Package problem is the form in which aicoded check, describe and dev show coded errors, in text
+// and in JSON.
 package problem
 
 import (

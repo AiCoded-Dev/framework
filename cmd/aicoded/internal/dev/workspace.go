@@ -55,11 +55,11 @@ type Config struct {
 	// Login prints the login link of the dev UI, which holds its access token. Without it, the
 	// line names only the dev UI's address.
 	Login bool
-	// Platform gives the migrations each app published, which aicoded dev applies to the app's
-	// database before its draft. It is asked at the app's first start, and at an explicit start or
-	// restart once its last answer is a minute old; otherwise, and with nil, they come from the
-	// app's cache.
-	Platform migrations.Platform
+	// Platform gives the migrations that the app in a folder published, which aicoded dev applies
+	// to the app's database before its draft. It is asked at the app's first start, and at an
+	// explicit start or restart once its last answer is a minute old; otherwise, and with nil,
+	// they come from the app's cache.
+	Platform func(dir string) migrations.Platform
 }
 
 // Workspace runs the apps under a folder on the local runner. Each app has a slot that
@@ -92,6 +92,10 @@ type Workspace struct {
 
 	// control stops the control socket that Host serves; nil when there is none.
 	control func()
+	// shutdown ends the context Host runs the workspace on, and done is that context's Done
+	// channel; both nil without Host.
+	shutdown context.CancelFunc
+	done     <-chan struct{}
 	// session asks the platform for the apps' published migrations; nil without Config.Platform.
 	session *session
 }
@@ -102,6 +106,18 @@ type Workspace struct {
 // apps with one name, a name in cfg.Manual that no app has, a token file that is not valid, the
 // gateway port in use or a MySQL server dev.yaml cannot name.
 func Open(ctx context.Context, cfg Config) (*Workspace, error) {
+	w, err := prepare(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	if err := w.startApps(ctx); err != nil {
+		return nil, err
+	}
+	return w, nil
+}
+
+// prepare is Open up to the start of the apps: it serves the dev UI, and every app is starting.
+func prepare(ctx context.Context, cfg Config) (*Workspace, error) {
 	if !filepath.IsAbs(cfg.Root) || !filepath.IsAbs(cfg.State) {
 		return nil, errors.New("dev: Config.Root and Config.State must be absolute paths")
 	}
@@ -139,7 +155,13 @@ func Open(ctx context.Context, cfg Config) (*Workspace, error) {
 	} else {
 		fmt.Fprintf(w.out, "aicoded dev: the dev UI is at %s; run aicoded dev in %s to get its login link\n", gateway, cfg.Root)
 	}
+	return w, nil
+}
 
+// startApps starts the apps, each after the apps it calls, and returns once each is running,
+// runs by hand or has failed; then it watches when Config.Watch says so. When ctx is done first,
+// it closes the workspace and returns ctx's error.
+func (w *Workspace) startApps(ctx context.Context) error {
 	start, cancel := context.WithCancel(w.ctx)
 	defer cancel()
 	stop := context.AfterFunc(ctx, cancel)
@@ -149,12 +171,12 @@ func Open(ctx context.Context, cfg Config) (*Workspace, error) {
 	}
 	if err := ctx.Err(); err != nil {
 		w.Close()
-		return nil, err
+		return err
 	}
-	if cfg.Watch {
+	if w.cfg.Watch {
 		w.startWatching()
 	}
-	return w, nil
+	return nil
 }
 
 // newWorkspace makes the workspace of apps with the gateway on l and the dev UI for token,
@@ -168,7 +190,7 @@ func newWorkspace(ctx context.Context, cfg Config, apps []workspace.App, l net.L
 	w.svc = Services{StateDir: cfg.State, Router: server.NewRouter(signer), Env: cfg.Dev.Env}
 	if cfg.Platform != nil {
 		w.session = newSession(cfg.Platform)
-		w.svc.Platform = w.session
+		w.svc.Platform = w.session.forDir
 	}
 	if cfg.Dev.MySQL != "" {
 		if w.svc.MySQL, err = NewMySQLAdmin(cfg.Dev.MySQL); err != nil {
@@ -187,11 +209,7 @@ func newWorkspace(ctx context.Context, cfg Config, apps []workspace.App, l net.L
 		}
 		w.slots = append(w.slots, s)
 	}
-	exe, err := os.Executable()
-	if err != nil {
-		exe = "aicoded"
-	}
-	w.gateway = NewGateway(w.port, cfg.Dev.Personas, signer, devui.New(w, token, exe, w.out))
+	w.gateway = NewGateway(w.port, cfg.Dev.Personas, signer, devui.New(w, token, w.out))
 	if w.personas = len(cfg.Dev.Personas) == 0; w.personas {
 		w.gateway.setPersonas(DefaultPersonas(w.manifests()...))
 	}
@@ -201,13 +219,10 @@ func newWorkspace(ctx context.Context, cfg Config, apps []workspace.App, l net.L
 	return w, nil
 }
 
-// Close stops the control socket, then watching, then the gateway and then the apps, the last
-// started first.
+// Close stops watching, then the gateway, then the apps, the last started first, and then the
+// control socket, which answers until aicoded dev has stopped.
 func (w *Workspace) Close() {
 	w.closing.Do(func() {
-		if w.control != nil {
-			w.control()
-		}
 		// ask starts background work only under w.mu, and only before the cancel.
 		w.mu.Lock()
 		w.cancel()
@@ -232,6 +247,9 @@ func (w *Workspace) Close() {
 		}
 		w.exits.Wait()
 		_ = os.RemoveAll(filepath.Join(w.cfg.State, "bin"))
+		if w.control != nil {
+			w.control()
+		}
 	})
 }
 
@@ -264,10 +282,21 @@ func (w *Workspace) Restart(_ context.Context, app string) (devapi.App, error) {
 	s.stopped = false
 	s.mu.Unlock()
 	w.refresh(app)
+	w.track(s)
 	s.cycling.Lock()
 	w.runCycle(w.ctx, s, false)
 	s.cycling.Unlock()
 	return w.appStatus(s), nil
+}
+
+// Shutdown ends the context Host runs the workspace on, which closes it, and returns at once.
+// It refuses a workspace that Host did not start.
+func (w *Workspace) Shutdown(context.Context) error {
+	if w.shutdown == nil {
+		return errors.New("this aicoded dev is not stopped through its control socket")
+	}
+	w.shutdown()
+	return nil
 }
 
 // Stop stops the app named app until Start or Restart. The app is not rebuilt when its files

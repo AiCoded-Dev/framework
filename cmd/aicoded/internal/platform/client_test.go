@@ -43,38 +43,54 @@ func clientActing(t *testing.T, p *platformtest.Platform, act func(address strin
 	return c, out
 }
 
-// signIn signs in to p in the browser.
+// signIn signs in to acme at p in the browser.
 func signIn(t *testing.T, c *platform.Client, pages <-chan string) {
-	_, err := c.Login(t.Context(), "acme", false)
+	signInTo(t, c, pages, "acme")
+}
+
+// signInTo signs in to org at p in the browser, and returns the sign-in.
+func signInTo(t *testing.T, c *platform.Client, pages <-chan string, org string) platform.Credentials {
+	cr, err := c.Login(t.Context(), org, false)
 	require.NoError(t, err)
 	<-pages
+	return cr
 }
 
 func TestLoginInTheBrowser(t *testing.T) {
 	p := platformtest.New(t)
 	c, out, pages := newClient(t, p)
-	who, err := c.Login(t.Context(), "acme", false)
+	got, err := c.Login(t.Context(), "acme", false)
 	require.NoError(t, err)
-	assert.Equal(t, ana, who)
 	assert.Equal(t, "You can close this window and go back to the terminal.\n", <-pages)
 	assert.True(t, strings.HasPrefix(out.String(), "To sign in to acme, open this address in a browser on this computer, "+
-		"or run aicoded login --device on a computer without one:\n\n    "+p.URL+"/oauth/authorize?"), out.String())
+		"or run aicoded login --org acme --device on a computer without one:\n\n    "+p.URL+"/oauth/authorize?"), out.String())
 
-	cr, err := platform.Load(p.URL)
+	cr, err := platform.Load(p.URL, "acme")
 	require.NoError(t, err)
+	assert.Equal(t, got, cr)
 	assert.Equal(t, "acme", cr.Org)
 	assert.Regexp(t, `^aicoded_at_`, cr.AccessToken)
 	assert.Regexp(t, `^aicoded_rt_`, cr.RefreshToken)
 	assert.WithinDuration(t, time.Now().Add(15*time.Minute), cr.Expires, time.Minute)
 }
 
-func TestLoginAgainRevokesTheOldSignIn(t *testing.T) {
+func TestLoginKeepsOtherOrgs(t *testing.T) {
 	p := platformtest.New(t)
 	c, _, pages := newClient(t, p)
-	signIn(t, c, pages)
-	old, err := platform.Load(p.URL)
+	acme := signInTo(t, c, pages, "acme")
+	beta := signInTo(t, c, pages, "beta")
+	all, err := platform.LoadAll(p.URL)
 	require.NoError(t, err)
-	signIn(t, c, pages)
+	assert.Equal(t, []platform.Credentials{acme, beta}, all)
+	assert.Empty(t, p.Revoked())
+}
+
+func TestLoginRevokesReplaced(t *testing.T) {
+	p := platformtest.New(t)
+	c, _, pages := newClient(t, p)
+	old := signInTo(t, c, pages, "acme")
+	signInTo(t, c, pages, "beta")
+	signInTo(t, c, pages, "acme")
 	assert.Equal(t, []string{old.RefreshToken}, p.Revoked())
 }
 
@@ -87,7 +103,7 @@ func TestLoginRefusesAWrongState(t *testing.T) {
 	assert.Equal(t, "E-CLI-008", errs.Code(err), "a wrong state neither signs in nor ends the sign-in")
 	assert.Equal(t, []int{http.StatusBadRequest, http.StatusBadRequest, http.StatusNotFound}, <-statuses)
 	assert.Zero(t, p.TokenRequests(), "the code that came with a wrong state is never used")
-	cr, err := platform.Load(p.URL)
+	cr, err := platform.Load(p.URL, "acme")
 	require.NoError(t, err)
 	assert.Empty(t, cr)
 }
@@ -142,7 +158,7 @@ func TestLoginRefused(t *testing.T) {
 		{"access_denied", "not invited to acme", "access_denied: not invited to acme",
 			"ask your administrator to add you to the builder group"},
 		{"server_error", "the sign-in failed\x1b[2J on the server", "server_error: the sign-in failed?[2J on the server",
-			"run aicoded login again"},
+			"run aicoded login --org acme again"},
 	} {
 		p := platformtest.New(t)
 		c, _, pages := newClient(t, p)
@@ -184,14 +200,14 @@ func TestLoginWithACode(t *testing.T) {
 	p := platformtest.New(t)
 	c, out, _ := newClient(t, p)
 	p.Pending(1)
-	who, err := c.Login(t.Context(), "acme", true)
+	got, err := c.Login(t.Context(), "acme", true)
 	require.NoError(t, err)
-	assert.Equal(t, ana, who)
 	assert.Equal(t, "To sign in to acme, open\n\n    "+p.URL+"/device\n\nin a browser on any device, and enter the code BCDF-GHJK\n",
 		out.String())
 	assert.Equal(t, 2, p.TokenRequests(), "it polls until the sign-in ends")
-	cr, err := platform.Load(p.URL)
+	cr, err := platform.Load(p.URL, "acme")
 	require.NoError(t, err)
+	assert.Equal(t, got, cr)
 	assert.Equal(t, "acme", cr.Org)
 }
 
@@ -202,7 +218,7 @@ func TestLoginWithACodeEnds(t *testing.T) {
 		p.DeviceError(code)
 		_, err := c.Login(t.Context(), "acme", true)
 		assert.Equal(t, want, errs.Code(err), code)
-		cr, err := platform.Load(p.URL)
+		cr, err := platform.Load(p.URL, "acme")
 		require.NoError(t, err)
 		assert.Empty(t, cr, code)
 	}
@@ -233,16 +249,11 @@ func TestLoginChecksTheCodeAnswer(t *testing.T) {
 func TestLoginOrganisation(t *testing.T) {
 	p := platformtest.New(t)
 	c, _, pages := newClient(t, p)
+	signIn(t, c, pages)
 	_, err := c.Login(t.Context(), "", true)
-	require.ErrorIs(t, err, platform.ErrNoOrg, "the first login needs one")
+	require.ErrorIs(t, err, platform.ErrNoOrg, "every login needs one")
 	_, err = c.Login(t.Context(), "Acme Corp", true)
 	require.ErrorContains(t, err, "not an organisation's name")
-
-	signIn(t, c, pages)
-	who, err := c.Login(t.Context(), "", false)
-	require.NoError(t, err, "it is remembered")
-	assert.Equal(t, ana, who)
-	<-pages
 }
 
 func TestWhoamiRefreshes(t *testing.T) {
@@ -250,14 +261,14 @@ func TestWhoamiRefreshes(t *testing.T) {
 	c, _, pages := newClient(t, p)
 	p.ExpiresIn(20)
 	signIn(t, c, pages)
-	before, err := platform.Load(p.URL)
+	before, err := platform.Load(p.URL, "acme")
 	require.NoError(t, err)
 
 	p.ExpiresIn(900)
 	who, err := c.Whoami(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, ana, who)
-	after, err := platform.Load(p.URL)
+	after, err := platform.Load(p.URL, "acme")
 	require.NoError(t, err)
 	assert.NotEqual(t, before.AccessToken, after.AccessToken, "a token that expires within 30 s is refreshed")
 	assert.NotEqual(t, before.RefreshToken, after.RefreshToken)
@@ -286,10 +297,28 @@ func TestRefreshRefused(t *testing.T) {
 		RefreshToken: "aicoded_rt_revoked", Expires: time.Now()}))
 	_, err := c.Token(t.Context())
 	assert.Equal(t, "E-CLI-004", errs.Code(err))
-	require.ErrorContains(t, err, "the refresh token is not valid")
-	cr, err := platform.Load(p.URL)
+	require.ErrorContains(t, err, "your sign-in to acme at the platform at "+p.URL+" has ended: the refresh token is not valid")
+	all, err := platform.LoadAll(p.URL)
 	require.NoError(t, err)
-	assert.Equal(t, platform.Credentials{Org: "acme"}, cr, "the tokens are gone, the organisation is remembered")
+	assert.Empty(t, all, "the sign-in is deleted")
+}
+
+func TestSeveralSignInsNeedOrg(t *testing.T) {
+	p := platformtest.New(t)
+	c, _, _ := newClient(t, p)
+	p.SignInOrg(t, "acme")
+	p.SignInOrg(t, "beta")
+	_, err := c.Token(t.Context())
+	require.ErrorIs(t, err, platform.ErrSeveralSignIns)
+	_, err = c.Whoami(t.Context())
+	require.ErrorIs(t, err, platform.ErrSeveralSignIns)
+
+	who, err := c.WithOrg("beta").Whoami(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "beta", who.Org)
+	_, err = c.WithOrg("gamma").Token(t.Context())
+	assert.Equal(t, "E-CLI-004", errs.Code(err))
+	require.ErrorContains(t, err, "not signed in to gamma at the platform at "+p.URL)
 }
 
 // saveExpired keeps a sign-in to the platform at address whose access token has expired, and
@@ -359,25 +388,71 @@ func TestWhoamiRefusedToken(t *testing.T) {
 	assert.Equal(t, "E-CLI-004", errs.Code(err))
 }
 
+func TestWhoamiAllKeepsEndedSignIns(t *testing.T) {
+	p := platformtest.New(t)
+	c, _, _ := newClient(t, p)
+	p.SignInOrg(t, "acme")
+	require.NoError(t, platform.Save(p.URL, platform.Credentials{Org: "beta", AccessToken: "aicoded_at_revoked",
+		RefreshToken: "aicoded_rt_revoked", Expires: time.Now().Add(time.Hour)}))
+	all, err := c.WhoamiAll(t.Context())
+	require.NoError(t, err)
+	require.Len(t, all, 2)
+	assert.Equal(t, ana, all[0])
+	assert.Equal(t, "beta", all[1].Org)
+	assert.Equal(t, "E-CLI-004", errs.Code(all[1].Err))
+}
+
+func TestWhoamiAllStopsWhenCancelled(t *testing.T) {
+	p := platformtest.New(t)
+	c, _, _ := newClient(t, p)
+	p.SignInOrg(t, "acme")
+	p.SignInOrg(t, "beta")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := c.WhoamiAll(ctx)
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Empty(t, p.CLIVersions(), "the platform got no request")
+}
+
 func TestLogout(t *testing.T) {
 	p := platformtest.New(t)
 	c, _, pages := newClient(t, p)
-	signIn(t, c, pages)
-	cr, err := platform.Load(p.URL)
-	require.NoError(t, err)
+	cr := signInTo(t, c, pages, "acme")
 
-	signedIn, revoked, err := c.Logout(t.Context())
-	require.NoError(t, err)
-	assert.True(t, signedIn)
-	assert.True(t, revoked)
+	require.NoError(t, c.Logout(t.Context(), ""))
 	assert.Equal(t, []string{cr.RefreshToken}, p.Revoked())
-	cr, err = platform.Load(p.URL)
+	all, err := platform.LoadAll(p.URL)
 	require.NoError(t, err)
-	assert.Equal(t, platform.Credentials{Org: "acme"}, cr)
+	assert.Empty(t, all)
+	assert.Equal(t, "E-CLI-004", errs.Code(c.Logout(t.Context(), "")))
+}
 
-	signedIn, _, err = c.Logout(t.Context())
+func TestLogoutOrg(t *testing.T) {
+	p := platformtest.New(t)
+	c, _, pages := newClient(t, p)
+	acme := signInTo(t, c, pages, "acme")
+	beta := signInTo(t, c, pages, "beta")
+	require.ErrorIs(t, c.Logout(t.Context(), ""), platform.ErrSeveralSignIns)
+
+	require.NoError(t, c.Logout(t.Context(), "beta"))
+	assert.Equal(t, []string{beta.RefreshToken}, p.Revoked())
+	all, err := platform.LoadAll(p.URL)
 	require.NoError(t, err)
-	assert.False(t, signedIn)
+	assert.Equal(t, []platform.Credentials{acme}, all)
+	assert.Equal(t, "E-CLI-004", errs.Code(c.Logout(t.Context(), "beta")))
+}
+
+func TestLogoutAll(t *testing.T) {
+	p := platformtest.New(t)
+	c, _, pages := newClient(t, p)
+	acme := signInTo(t, c, pages, "acme")
+	beta := signInTo(t, c, pages, "beta")
+	require.NoError(t, c.LogoutAll(t.Context()))
+	assert.ElementsMatch(t, []string{acme.RefreshToken, beta.RefreshToken}, p.Revoked())
+	dir, err := os.UserConfigDir()
+	require.NoError(t, err)
+	assert.NoFileExists(t, filepath.Join(dir, "aicoded", "credentials.json"))
+	assert.Equal(t, "E-CLI-004", errs.Code(c.LogoutAll(t.Context())))
 }
 
 func TestLogoutWithoutThePlatform(t *testing.T) {
@@ -385,13 +460,12 @@ func TestLogoutWithoutThePlatform(t *testing.T) {
 	c, _, pages := newClient(t, p)
 	signIn(t, c, pages)
 	p.Close()
-	signedIn, revoked, err := c.Logout(t.Context())
+	err := c.Logout(t.Context(), "acme")
+	require.ErrorIs(t, err, platform.ErrNotRevoked)
+	require.EqualError(t, err, "the platform did not revoke the sign-in to acme")
+	all, err := platform.LoadAll(p.URL)
 	require.NoError(t, err)
-	assert.True(t, signedIn)
-	assert.False(t, revoked)
-	cr, err := platform.Load(p.URL)
-	require.NoError(t, err)
-	assert.Equal(t, platform.Credentials{Org: "acme"}, cr, "the tokens are deleted all the same")
+	assert.Empty(t, all, "the sign-in is deleted all the same")
 }
 
 func TestNoRedirects(t *testing.T) {
@@ -415,8 +489,6 @@ func TestNoRedirects(t *testing.T) {
 	require.ErrorContains(t, err, "307")
 
 	require.NoError(t, platform.Save(moved.URL, cr))
-	_, revoked, err := c.Logout(t.Context())
-	require.NoError(t, err)
-	assert.False(t, revoked)
+	require.ErrorIs(t, c.Logout(t.Context(), ""), platform.ErrNotRevoked)
 	assert.Zero(t, reached.Load(), "no token followed a redirect")
 }

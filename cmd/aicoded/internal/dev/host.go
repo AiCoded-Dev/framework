@@ -27,8 +27,8 @@ const pingTimeout = 2 * time.Second
 type Options struct {
 	// Manual names the apps the developer runs by hand, as aicoded dev --manual does.
 	Manual []string
-	// Login prints the login link of the dev UI, as aicoded dev does. Without it, as in aicoded
-	// mcp, the line names only the dev UI's address.
+	// Login prints the login link of the dev UI, as aicoded dev does. Without it, the line names
+	// only the dev UI's address.
 	Login bool
 }
 
@@ -39,16 +39,18 @@ func Run(ctx context.Context, dir string, out io.Writer, opts Options) error {
 	if err != nil {
 		return unlessStopped(ctx, err)
 	}
-	<-ctx.Done()
+	<-w.done
 	w.Close()
 	return nil
 }
 
 // Host starts aicoded dev for dir with the settings in dev.yaml, watching, and serves its
-// control socket. Close on the workspace also closes the socket. It refuses a dir with no app
-// before it reads dev.yaml, and, with E-DEV-012, a dir that an aicoded dev runs for already,
-// directly or through a folder above it, or that holds a folder an aicoded dev runs for. It
-// claims the control socket before it starts any app, so that two starts never both build.
+// control socket until Close, which comes by itself when ctx is done or Shutdown is called. It
+// refuses a dir with no app before it reads dev.yaml, and, with E-DEV-012, a dir that an aicoded
+// dev runs for already, directly or through a folder above it, or that holds a folder an aicoded
+// dev runs for. It claims the control socket before it starts any app, so that two starts never
+// both build, and serves it while the apps start, each in state starting. A Shutdown then ends
+// the start, and Host returns the closed workspace; when ctx ends it, Host returns ctx's error.
 // dev.yaml is read again at every start of an app, for its values.
 func Host(ctx context.Context, dir string, out io.Writer, opts Options) (*Workspace, error) {
 	root, err := filepath.Abs(dir)
@@ -84,8 +86,9 @@ func Host(ctx context.Context, dir string, out io.Writer, opts Options) (*Worksp
 	if err != nil {
 		return nil, err
 	}
-	w, err := Open(ctx, Config{Root: root, State: state, Dev: ws, Out: out, Watch: true, Manual: opts.Manual, Login: opts.Login,
-		Platform: Platform(),
+	run, shutdown := context.WithCancel(ctx)
+	w, err := prepare(run, Config{Root: root, State: state, Dev: ws, Out: out, Watch: true, Manual: opts.Manual, Login: opts.Login,
+		Platform: PlatformFor,
 		Values: func(app string) (devconfig.AppValues, error) {
 			ws, err := devconfig.Load(cfg, root)
 			if err != nil {
@@ -94,34 +97,49 @@ func Host(ctx context.Context, dir string, out io.Writer, opts Options) (*Worksp
 			return ws.Apps[app], nil
 		}})
 	if err != nil {
+		shutdown()
 		_ = l.Close()
 		return nil, err
 	}
-	sctx, cancel := context.WithCancel(ctx)
+	sctx, cancel := context.WithCancel(context.WithoutCancel(run))
 	done := make(chan struct{})
+	w.control = sync.OnceFunc(func() {
+		cancel()
+		<-done
+		_ = os.Remove(sock)
+	})
+	w.shutdown, w.done = shutdown, run.Done()
 	go func() {
 		defer close(done)
 		if err := control.Serve(sctx, l, w); err != nil {
 			fmt.Fprintf(w.out, "aicoded dev: the control socket stopped: %v\n", err)
 		}
 	}()
-	w.control = sync.OnceFunc(func() {
-		cancel()
-		<-done
-		_ = os.Remove(sock)
-	})
+	if err := w.startApps(run); err != nil {
+		if ctx.Err() != nil {
+			return nil, err
+		}
+		return w, nil
+	}
+	context.AfterFunc(run, w.Close)
 	return w, nil
 }
 
-// Platform returns the client of the platform that AICODED_PLATFORM names, which gives the
-// migrations the apps published with the builder's sign-in. When AICODED_PLATFORM is not valid,
-// asking it fails with that error.
-func Platform() migrations.Platform {
+// PlatformFor returns the client of the platform that AICODED_PLATFORM names, which gives the
+// migrations that the app in dir published, with the sign-in that its commands use, as
+// platform.SignedIn picks it. When there is no such sign-in, such as with a .aicoded/platform.json
+// that names another platform, or when AICODED_PLATFORM is not valid, asking it fails with that
+// error, and sends nothing.
+func PlatformFor(dir string) migrations.Platform {
 	address, err := platform.Address()
 	if err != nil {
 		return unreachable{err}
 	}
-	return platform.New(address, io.Discard)
+	c, err := platform.SignedIn(address, dir, "", io.Discard)
+	if err != nil {
+		return unreachable{err}
+	}
+	return c
 }
 
 // unreachable is a platform that cannot be asked, for err.

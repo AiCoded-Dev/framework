@@ -153,14 +153,15 @@ writes rows only: a `CREATE TABLE` from the app gets MySQL's access-denied error
 
 ## At publish
 
-`aicoded publish`, or the `publish` tool, sends the draft with the commit. The delivery pipeline
+`aicoded publish` sends the draft with the commit. The delivery pipeline
 checks it (*Safe data changes*). A publish that passes adds the draft's statements, as steps, to
 the app's migrations: those of the publish it builds on, then these. A publish without a draft
 keeps the migrations of the one before it, so a change that is not released yet is never lost.
 
 Once the publish passed, `aicoded publish` deletes the draft and refreshes
-`.aicoded/migrations.json`; after `--no-wait` or the `publish` tool, `aicoded status`, the
-`release_status` tool or the next publish does it. A publish that failed leaves the draft as it
+`.aicoded/migrations.json`; after `--no-wait`, `aicoded status <id>` in the app's folder or the
+next publish does it. The aicoded.cloud MCP's `release_status` reads the platform only, and leaves
+the draft on your computer as it is. A publish that failed leaves the draft as it
 was, to fix and publish again. A draft you changed after it was sent stays. While the publish
 that carried the draft has not ended, a new publish that still carries a draft is refused
 (E-MIG-001).

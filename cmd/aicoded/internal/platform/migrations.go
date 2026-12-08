@@ -73,18 +73,15 @@ func validSteps(steps []migrate.Step) bool {
 	return true
 }
 
-// signedIn returns nil when the credentials file keeps a sign-in to the platform, which it reads
+// signedIn returns nil when the credentials file keeps the client's sign-in, which it reads
 // without the lock on the file. Without one, or when the file cannot be read, it returns E-CLI-004,
-// and E-CLI-007 when others can read the file.
+// E-CLI-007 when others can read the file, and ErrSeveralSignIns when the client has no
+// organisation and the file keeps sign-ins to several.
 func (c *Client) signedIn() error {
-	cr, err := Load(c.address)
+	_, err := c.chosen()
 	switch {
-	case errs.Code(err) != "":
+	case err == nil, errs.Code(err) != "", errors.Is(err, ErrSeveralSignIns):
 		return err
-	case err != nil:
-		return signedOut("not signed in to the platform at " + c.address + ": " + clean(err.Error(), 300))
-	case cr.AccessToken == "" || cr.RefreshToken == "":
-		return signedOut("not signed in to the platform at " + c.address)
 	}
-	return nil
+	return signedOut("not signed in to " + c.where(c.org) + ": " + clean(err.Error(), 300))
 }

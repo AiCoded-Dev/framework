@@ -72,6 +72,13 @@ func clean(s string, limit int) string {
 	return s
 }
 
+// Clean returns text that an app or the platform wrote fit to print, as the platform's answers
+// are cleaned: on one line, without control and format characters, and at most limit runes long.
+func Clean(s string, limit int) string { return clean(s, limit) }
+
+// CleanLines is Clean for text of several lines: it keeps the line breaks and cleans each line.
+func CleanLines(s string, limit int) string { return cleanLines(s, limit) }
+
 // visible reports whether s is 1 to limit visible ASCII characters, as tokens and codes are.
 func visible(s string, limit int) bool {
 	if s == "" || len(s) > limit {

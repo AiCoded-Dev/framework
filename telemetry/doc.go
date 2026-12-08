@@ -12,6 +12,6 @@
 // who must not see the app's data read spans: record ids, counts and codes, never a form value,
 // a name, an email address or any other personal data.
 //
-// Read more in the guide docs/guides/telemetry.md, which aicoded explain and the MCP tool howto
-// print as guides/telemetry.
+// Read more in the guide docs/guides/telemetry.md, which aicoded explain and the aicoded.cloud
+// MCP's howto print as guides/telemetry.
 package telemetry

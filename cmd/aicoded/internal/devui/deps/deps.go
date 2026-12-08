@@ -27,13 +27,11 @@ type Backend interface {
 // Deps is passed to every page's data provider.
 type Deps struct {
 	Backend Backend
-	// Executable is the absolute path of this aicoded, for the MCP setup commands.
-	Executable string
 }
 
 // New returns the Deps of the pages.
-func New(b Backend, executable string) *Deps {
-	return &Deps{Backend: b, Executable: executable}
+func New(b Backend) *Deps {
+	return &Deps{Backend: b}
 }
 
 // Settle is how long Follow waits after a change before it updates, so that a burst of

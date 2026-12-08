@@ -1,13 +1,15 @@
-<ssr:var name="root" type="string"/>
 <ssr:var name="claude" type="string"/>
 <ssr:var name="codex" type="string"/>
 <ssr:var name="cursor" type="string"/>
-<h1>MCP setup</h1>
-<p>Your AI assistant builds and checks the apps of <code>{{ root }}</code> through <code>aicoded mcp</code>. Set it up once in the assistant you use.</p>
+<ssr:var name="guide" type="string"/>
+<h1>Connect your assistant</h1>
+<p>Your AI assistant works through the aicoded.cloud MCP, which signs you in. The assistant installs the <code>aicoded</code> CLI and runs it in its own shell. Add the MCP once in the assistant you use.</p>
 <h2>Claude Code</h2>
 <pre id="claude">{{ claude }}</pre>
 <h2>Codex</h2>
+<p>Add to <code>~/.codex/config.toml</code>:</p>
 <pre id="codex">{{ codex }}</pre>
 <h2>Cursor</h2>
-<p>Put this in <code>.cursor/mcp.json</code> in that folder:</p>
+<p>Add to <code>~/.cursor/mcp.json</code>, next to any servers it lists already:</p>
 <pre id="cursor">{{ cursor }}</pre>
+<p>The sign-in and what your computer needs: <a href="{{ guide }}">Connect your AI assistant</a>.</p>

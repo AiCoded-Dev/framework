@@ -21,6 +21,7 @@ func runPreview(args []string, stdout, stderr io.Writer) int {
 		return runPreviewEnd(args[1:], stdout, stderr)
 	}
 	fs := newFlags("preview", stderr)
+	org := fs.String("org", "", orgUsage)
 	rest, code, ok := parseArgs(fs, args, 1, 1)
 	if !ok {
 		return code
@@ -31,7 +32,7 @@ func runPreview(args []string, stdout, stderr io.Writer) int {
 		fs.Usage()
 		return exitUsage
 	}
-	c, err := platformClient(stdout)
+	c, err := orgClient(".", *org, stdout)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -57,7 +58,9 @@ func printPreview(stdout io.Writer, pv platform.Preview) {
 
 // runPreviewEnd runs aicoded preview end with the arguments after it.
 func runPreviewEnd(args []string, stdout, stderr io.Writer) int {
-	rest, code, ok := parseArgs(newFlags("preview end", stderr), args, 0, 1)
+	fs := newFlags("preview end", stderr)
+	org := fs.String("org", "", orgUsage)
+	rest, code, ok := parseArgs(fs, args, 0, 1)
 	if !ok {
 		return code
 	}
@@ -65,7 +68,7 @@ func runPreviewEnd(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
-	c, err := platformClient(stdout)
+	c, err := orgClient(dirArg(rest), *org, stdout)
 	if err != nil {
 		return fail(stderr, err)
 	}

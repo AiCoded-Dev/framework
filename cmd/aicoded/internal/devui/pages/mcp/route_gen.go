@@ -17,7 +17,7 @@ type RouteData struct {
 	Claude string
 	Codex  string
 	Cursor string
-	Root   string
+	Guide  string
 }
 
 // RouteDataProvider is what this page's DP implements.
@@ -64,44 +64,44 @@ func (s *state) Data(ctx context.Context, r *web.Request, w web.ResponseWriter) 
 func (s *state) DefaultRoute(context.Context, *web.Request) (string, error) { return "", nil }
 
 func (s *state) Write(w io.Writer) error {
-//line index.html:2
+//line index.html:1
 	claude := s.RouteData.Claude
 	_ = claude
-//line index.html:3
+//line index.html:2
 	codex := s.RouteData.Codex
 	_ = codex
-//line index.html:4
+//line index.html:3
 	cursor := s.RouteData.Cursor
 	_ = cursor
-//line index.html:1
-	root := s.RouteData.Root
-	_ = root
+//line index.html:4
+	guide := s.RouteData.Guide
+	_ = guide
 	if _, err := io.WriteString(w, _html0); err != nil {
-		return err
-	}
-//line index.html:6
-	if err := render.Text(w, root); err != nil {
-		return err
-	}
-	if _, err := io.WriteString(w, _html1); err != nil {
 		return err
 	}
 //line index.html:8
 	if err := render.Text(w, claude); err != nil {
 		return err
 	}
+	if _, err := io.WriteString(w, _html1); err != nil {
+		return err
+	}
+//line index.html:11
+	if err := render.Text(w, codex); err != nil {
+		return err
+	}
 	if _, err := io.WriteString(w, _html2); err != nil {
 		return err
 	}
-//line index.html:10
-	if err := render.Text(w, codex); err != nil {
+//line index.html:14
+	if err := render.Text(w, cursor); err != nil {
 		return err
 	}
 	if _, err := io.WriteString(w, _html3); err != nil {
 		return err
 	}
-//line index.html:13
-	if err := render.Text(w, cursor); err != nil {
+//line index.html:15
+	if err := render.URL(w, guide); err != nil {
 		return err
 	}
 //line route_gen.go:108
@@ -112,9 +112,9 @@ func (s *state) Write(w io.Writer) error {
 }
 
 const (
-	_html0 = "<h1>MCP setup</h1> <p>Your AI assistant builds and checks the apps of <code>"
-	_html1 = "</code> through <code>aicoded mcp</code>. Set it up once in the assistant you use.</p> <h2>Claude Code</h2> <pre id=\"claude\">"
-	_html2 = "</pre> <h2>Codex</h2> <pre id=\"codex\">"
-	_html3 = "</pre> <h2>Cursor</h2> <p>Put this in <code>.cursor/mcp.json</code> in that folder:</p> <pre id=\"cursor\">"
-	_html4 = "</pre>"
+	_html0 = "<h1>Connect your assistant</h1> <p>Your AI assistant works through the aicoded.cloud MCP, which signs you in. The assistant installs the <code>aicoded</code> CLI and runs it in its own shell. Add the MCP once in the assistant you use.</p> <h2>Claude Code</h2> <pre id=\"claude\">"
+	_html1 = "</pre> <h2>Codex</h2> <p>Add to <code>~/.codex/config.toml</code>:</p> <pre id=\"codex\">"
+	_html2 = "</pre> <h2>Cursor</h2> <p>Add to <code>~/.cursor/mcp.json</code>, next to any servers it lists already:</p> <pre id=\"cursor\">"
+	_html3 = "</pre> <p>The sign-in and what your computer needs: <a href=\""
+	_html4 = "\">Connect your AI assistant</a>.</p>"
 )

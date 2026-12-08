@@ -1,6 +1,6 @@
 // Package control is the control socket of aicoded dev: JSON over HTTP/1.1 on a Unix socket in
-// the workspace's private state folder, through which aicoded mcp and a second aicoded dev
-// reach the running one.
+// the workspace's private state folder, through which the other aicoded commands, such as aicoded
+// dev status, what-broke and mail, reach the running aicoded dev.
 package control
 
 import (

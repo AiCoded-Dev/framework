@@ -95,6 +95,8 @@ func (f *fake) WhatBroke(_ context.Context, app string) (devapi.Broken, error) {
 	return broken, f.got("what-broke", app)
 }
 
+func (f *fake) Shutdown(context.Context) error { return f.got("shutdown") }
+
 // tempSocket returns a path for a control socket in a new short temp folder.
 func tempSocket(t *testing.T) string {
 	dir, err := os.MkdirTemp("", "aicd-")
@@ -171,6 +173,7 @@ func TestRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, broken, b)
 	require.NoError(t, c.Ping(ctx))
+	require.NoError(t, c.Shutdown(ctx))
 
 	assert.Equal(t, [][]any{
 		{"status"},
@@ -183,6 +186,7 @@ func TestRoundTrip(t *testing.T) {
 		{"mail/receive", "shop", devapi.InboundMail{From: "a@b.example", Subject: "Order", Text: "Two towels"}},
 		{"what-broke", "billing"},
 		{"status"},
+		{"shutdown"},
 	}, f.calls())
 }
 
@@ -207,17 +211,60 @@ func TestErrorsCrossTheSocket(t *testing.T) {
 func TestServerChecksTheProtocol(t *testing.T) {
 	f, path := &fake{}, tempSocket(t)
 	serve(t, path, f)
-	for _, value := range []string{"", "2"} {
-		req := request(t, http.MethodGet, "/v1/status", "")
-		if value != "" {
-			req.Header.Set(header, value)
+	for _, c := range []struct{ method, path, value string }{
+		{http.MethodGet, "/v1/status", ""},
+		{http.MethodGet, "/v1/status", "2"},
+		{http.MethodPost, "/v1/stop", ""},
+		{http.MethodPost, "/v1/stop", "2"},
+	} {
+		req := request(t, c.method, c.path, "")
+		if c.value != "" {
+			req.Header.Set(header, c.value)
 		}
 		code, proto, body := raw(t, path, req)
-		assert.Equal(t, http.StatusBadRequest, code, value)
+		assert.Equal(t, http.StatusBadRequest, code, c)
 		assert.Equal(t, Protocol, proto, "the answer names the server's protocol")
 		assert.Contains(t, body, `"code":"E-DEV-013"`)
 	}
 	assert.Empty(t, f.calls(), "the backend never ran")
+}
+
+func TestStop(t *testing.T) {
+	f, path := &fake{}, tempSocket(t)
+	serve(t, path, f)
+	req := request(t, http.MethodPost, "/v1/stop", "")
+	req.Header.Set(header, Protocol)
+	code, _, _ := raw(t, path, req)
+	assert.Equal(t, http.StatusAccepted, code)
+
+	req = request(t, http.MethodGet, "/v1/stop", "")
+	req.Header.Set(header, Protocol)
+	code, _, _ = raw(t, path, req)
+	assert.Equal(t, http.StatusMethodNotAllowed, code)
+	assert.Equal(t, [][]any{{"shutdown"}}, f.calls(), "only the POST stops")
+
+	f.fail(errors.New("aicoded dev cannot be stopped here"))
+	require.EqualError(t, Dial(path).Shutdown(t.Context()), "aicoded dev cannot be stopped here")
+}
+
+func TestStopOnOldDev(t *testing.T) {
+	path := tempSocket(t)
+	var lc net.ListenConfig
+	l, err := lc.Listen(t.Context(), "unix", path)
+	require.NoError(t, err)
+	srv := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set(header, Protocol)
+		http.NotFound(w, r)
+	})}
+	go func() { _ = srv.Serve(l) }()
+	t.Cleanup(func() { _ = srv.Close() })
+
+	err = Dial(path).Shutdown(t.Context())
+	var e *errs.Error
+	require.ErrorAs(t, err, &e)
+	assert.Equal(t, "E-DEV-013", e.Code)
+	assert.Equal(t, "the aicoded dev at "+path+" is older than this aicoded and cannot be stopped by it", e.Msg)
+	assert.Equal(t, "stop the running aicoded dev with Ctrl+C in its terminal, then start it again with this aicoded", e.Fix)
 }
 
 func TestClientChecksTheProtocol(t *testing.T) {

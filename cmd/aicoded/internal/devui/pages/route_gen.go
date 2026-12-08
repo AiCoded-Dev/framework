@@ -79,6 +79,6 @@ func (s *state) Write(w io.Writer) error {
 
 const (
 	_html0 = "<!doctype html> <html lang=\"en\"> <head> <meta charset=\"utf-8\"> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> <title>aicoded dev</title> "
-	_html1 = " </head> <body> <nav> <a href=\"/apps\">Apps</a> <a href=\"/logs\">Logs</a> <a href=\"/traces\">Traces</a> <a href=\"/mail\">Mail</a> <a href=\"/personas\">Personas</a> <a href=\"/mcp\">MCP setup</a> </nav> <main> "
+	_html1 = " </head> <body> <nav> <a href=\"/apps\">Apps</a> <a href=\"/logs\">Logs</a> <a href=\"/traces\">Traces</a> <a href=\"/mail\">Mail</a> <a href=\"/personas\">Personas</a> <a href=\"/mcp\">Connect your assistant</a> </nav> <main> "
 	_html2 = " </main> </body> </html>"
 )

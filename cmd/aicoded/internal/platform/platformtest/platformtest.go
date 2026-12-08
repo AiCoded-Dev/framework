@@ -1,6 +1,6 @@
 // Package platformtest fakes the platform on 127.0.0.1, for the tests of aicoded: its sign-in,
-// token, revocation and whoami endpoints, and the builder API that aicoded publish, status,
-// logs, traces, preview and release call.
+// token, revocation and whoami endpoints, the one-time sign-in codes of cli_login, and the
+// builder API that aicoded publish, status, logs, traces, preview and release call.
 package platformtest
 
 import (
@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base32"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -19,13 +20,19 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"aicoded.dev/framework/cmd/aicoded/internal/platform"
 )
 
-// The organisation of the fake, and the person who signs in to it.
+// The organisations of the fake, and the person who signs in to them.
 const (
-	Org   = "acme"
-	Email = "ana@acme.example"
+	Org      = "acme"
+	OtherOrg = "beta"
+	Email    = "ana@acme.example"
 )
+
+// known reports whether org is an organisation of the fake.
+func known(org string) bool { return org == Org || org == OtherOrg }
 
 // Platform is a fake platform. Everyone who signs in gets the scope app:create, and the scopes
 // app:<id>:release:request, app:<id>:status, app:<id>:logs and app:<id>:preview of each app they
@@ -42,22 +49,40 @@ type Platform struct {
 	pending       int
 	expiresIn     int
 	deviceAnswer  func(map[string]any)
+	codeAnswer    func(map[string]any) int
 	codes         map[string]grant
+	loginCodes    map[string]loginCode
 	access        map[string]session
-	refresh       map[string]bool
-	devices       map[string]int
+	refresh       map[string]string
+	devices       map[string]*deviceSignIn
 	revoked       []string
 	tokenRequests int
+	cliRefusal    string
+	cliVersions   []string
 	builder
 }
 
-// session is what an access token grants until it expires.
+// session is what an access token grants, in an organisation, until it expires.
 type session struct {
+	org     string
 	expires time.Time
 	scopes  []string
 }
 
-type grant struct{ challenge, redirect string }
+type grant struct{ challenge, redirect, org string }
+
+// loginCode is a one-time sign-in code of cli_login for a challenge, to an organisation, until it
+// expires.
+type loginCode struct {
+	challenge, org string
+	expires        time.Time
+}
+
+// deviceSignIn is a sign-in with a code to an organisation, and how often it was polled.
+type deviceSignIn struct {
+	org   string
+	polls int
+}
 
 type failure struct {
 	status int
@@ -66,8 +91,8 @@ type failure struct {
 
 // New starts a fake platform, closed when the test ends.
 func New(t testing.TB) *Platform {
-	p := &Platform{expiresIn: 900, codes: map[string]grant{}, access: map[string]session{}, refresh: map[string]bool{},
-		devices: map[string]int{}, builder: newBuilder()}
+	p := &Platform{expiresIn: 900, codes: map[string]grant{}, loginCodes: map[string]loginCode{}, access: map[string]session{},
+		refresh: map[string]string{}, devices: map[string]*deviceSignIn{}, builder: newBuilder()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /oauth/authorize", p.authorize)
 	mux.HandleFunc("POST /oauth/token", p.token)
@@ -86,7 +111,7 @@ func New(t testing.TB) *Platform {
 	mux.HandleFunc("GET /v1/apps/{app}/spans", p.readTelemetry)
 	mux.HandleFunc("GET /v1/apps/{app}/traces/{trace}", p.readTelemetry)
 	mux.HandleFunc("GET /v1/apps/{app}/health", p.readTelemetry)
-	p.srv = httptest.NewServer(mux)
+	p.srv = httptest.NewServer(p.checkCLI(mux))
 	t.Cleanup(p.srv.Close)
 	p.URL = p.srv.URL
 	return p
@@ -137,6 +162,68 @@ func (p *Platform) DeviceAnswer(edit func(map[string]any)) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.deviceAnswer = edit
+}
+
+// CodeAnswer lets edit change the answer to a redeemed one-time sign-in code before it is sent,
+// with the status edit returns.
+func (p *Platform) CodeAnswer(edit func(answer map[string]any) (status int)) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.codeAnswer = edit
+}
+
+// RefuseCLI refuses every aicoded as older than the platform accepts, with description: the
+// builder API answers 426 with E-CLI-011, and the token and device endpoints 400
+// unsupported_cli_version.
+func (p *Platform) RefuseCLI(description string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.cliRefusal = description
+}
+
+// CLIVersions returns the header Aicoded-CLI-Version of each request it got, oldest first, but
+// those of /oauth/authorize, which a browser sends.
+func (p *Platform) CLIVersions() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return append([]string(nil), p.cliVersions...)
+}
+
+// checkCLI records the header Aicoded-CLI-Version of each request and refuses it as RefuseCLI
+// says before next serves it.
+func (p *Platform) checkCLI(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p.mu.Lock()
+		if r.URL.Path != "/oauth/authorize" {
+			p.cliVersions = append(p.cliVersions, r.Header.Get("Aicoded-CLI-Version"))
+		}
+		refusal := p.cliRefusal
+		p.mu.Unlock()
+		switch {
+		case refusal == "":
+		case strings.HasPrefix(r.URL.Path, "/v1/"):
+			writeJSON(w, http.StatusUpgradeRequired, map[string]string{"error": "upgrade_required",
+				"error_description": refusal, "code": "E-CLI-011"})
+			return
+		case r.URL.Path == "/oauth/token" || r.URL.Path == "/oauth/device":
+			oauthError(w, http.StatusBadRequest, "unsupported_cli_version", "E-CLI-011: "+refusal)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// LoginCode issues a one-time sign-in code to the organisation org for the challenge, as the
+// aicoded.cloud MCP's cli_login does, which the token endpoint redeems once, within ttl, with the
+// verifier whose S256 challenge it is.
+func (p *Platform) LoginCode(challenge, org string, ttl time.Duration) string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	code := strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b))
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.loginCodes[code] = loginCode{challenge: challenge, org: org, expires: time.Now().Add(ttl)}
+	return code
 }
 
 // Revoked returns the tokens it was asked to revoke.
@@ -224,13 +311,13 @@ func (p *Platform) authorize(w http.ResponseWriter, r *http.Request) {
 	defer p.mu.Unlock()
 	answer := "state=" + url.QueryEscape(q.Get("state"))
 	switch {
-	case q.Get("org") != Org:
+	case !known(q.Get("org")):
 		answer += "&error=invalid_request&error_description=" + url.QueryEscape("no organisation has that name")
 	case p.refusal != nil:
 		answer += "&error=" + url.QueryEscape(p.refusal[0]) + "&error_description=" + url.QueryEscape(p.refusal[1])
 	default:
 		code := secret("aicoded_ac_")
-		p.codes[code] = grant{challenge: q.Get("code_challenge"), redirect: q.Get("redirect_uri")}
+		p.codes[code] = grant{challenge: q.Get("code_challenge"), redirect: q.Get("redirect_uri"), org: q.Get("org")}
 		answer += "&code=" + url.QueryEscape(code)
 	}
 	http.Redirect(w, r, "http://127.0.0.1:"+strconv.Itoa(port)+"/callback?"+answer, http.StatusFound)
@@ -244,6 +331,7 @@ func (p *Platform) token(w http.ResponseWriter, r *http.Request) {
 		oauthError(w, http.StatusUnauthorized, "invalid_client", "public clients send client_id in the form")
 		return
 	}
+	var org string
 	switch r.PostFormValue("grant_type") {
 	case "authorization_code":
 		code := r.PostFormValue("code")
@@ -254,6 +342,25 @@ func (p *Platform) token(w http.ResponseWriter, r *http.Request) {
 			oauthError(w, http.StatusBadRequest, "invalid_grant", "the code is not valid")
 			return
 		}
+		org = g.org
+	case platform.LoginCodeGrant:
+		code := r.PostFormValue("code")
+		lc, ok := p.loginCodes[code]
+		delete(p.loginCodes, code)
+		sum := sha256.Sum256([]byte(r.PostFormValue("code_verifier")))
+		if !ok || !time.Now().Before(lc.expires) || base64.RawURLEncoding.EncodeToString(sum[:]) != lc.challenge {
+			oauthError(w, http.StatusBadRequest, "invalid_grant", "E-CLI-013: the sign-in code is not valid")
+			return
+		}
+		access, refresh := p.issue(lc.org)
+		answer := map[string]any{"access_token": access, "token_type": "Bearer", "expires_in": p.expiresIn,
+			"refresh_token": refresh, "scope": strings.Join(p.access[access].scopes, " "), "org": lc.org}
+		status := http.StatusOK
+		if p.codeAnswer != nil {
+			status = p.codeAnswer(answer)
+		}
+		writeJSON(w, status, answer)
+		return
 	case "refresh_token":
 		if f := p.refreshError; f != nil {
 			if f.code == "" {
@@ -264,14 +371,15 @@ func (p *Platform) token(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		rt := r.PostFormValue("refresh_token")
-		if !p.refresh[rt] {
+		var ok bool
+		if org, ok = p.refresh[rt]; !ok {
 			oauthError(w, http.StatusBadRequest, "invalid_grant", "the refresh token is not valid")
 			return
 		}
 		delete(p.refresh, rt)
 	case "urn:ietf:params:oauth:grant-type:device_code":
 		dc := r.PostFormValue("device_code")
-		polls, ok := p.devices[dc]
+		d, ok := p.devices[dc]
 		switch {
 		case !ok:
 			oauthError(w, http.StatusBadRequest, "invalid_grant", "the device code is not valid")
@@ -279,39 +387,40 @@ func (p *Platform) token(w http.ResponseWriter, r *http.Request) {
 		case p.deviceError != "":
 			oauthError(w, http.StatusBadRequest, p.deviceError, "the device sign-in ended")
 			return
-		case polls < p.pending:
-			p.devices[dc]++
+		case d.polls < p.pending:
+			d.polls++
 			oauthError(w, http.StatusBadRequest, "authorization_pending", "the sign-in is not finished yet")
 			return
 		}
 		delete(p.devices, dc)
+		org = d.org
 	default:
 		oauthError(w, http.StatusBadRequest, "unsupported_grant_type", "unknown grant_type")
 		return
 	}
-	access, refresh := p.issue()
+	access, refresh := p.issue(org)
 	writeJSON(w, http.StatusOK, map[string]any{"access_token": access, "token_type": "Bearer", "expires_in": p.expiresIn,
 		"refresh_token": refresh, "scope": strings.Join(p.access[access].scopes, " ")})
 }
 
-// issue issues an access token and a refresh token, with the scopes of the person who signs in.
-// The caller holds p.mu.
-func (p *Platform) issue() (access, refresh string) {
+// issue issues an access token and a refresh token to the organisation org, with the scopes of
+// the person who signs in. The caller holds p.mu.
+func (p *Platform) issue(org string) (access, refresh string) {
 	access, refresh = secret("aicoded_at_"), secret("aicoded_rt_")
-	p.access[access] = session{expires: time.Now().Add(time.Duration(p.expiresIn) * time.Second), scopes: p.scopes()}
-	p.refresh[refresh] = true
+	p.access[access] = session{org: org, expires: time.Now().Add(time.Duration(p.expiresIn) * time.Second), scopes: p.scopes()}
+	p.refresh[refresh] = org
 	return access, refresh
 }
 
 func (p *Platform) device(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if r.PostFormValue("client_id") != "aicoded" || r.PostFormValue("org") != Org || r.PostFormValue("scope") != "app:create" {
+	if r.PostFormValue("client_id") != "aicoded" || !known(r.PostFormValue("org")) || r.PostFormValue("scope") != "app:create" {
 		oauthError(w, http.StatusBadRequest, "invalid_request", "no organisation has that name")
 		return
 	}
 	dc := secret("aicoded_dc_")
-	p.devices[dc] = 0
+	p.devices[dc] = &deviceSignIn{org: r.PostFormValue("org")}
 	answer := map[string]any{"device_code": dc, "user_code": "BCDF-GHJK", "verification_uri": p.URL + "/device",
 		"expires_in": 600, "interval": 1}
 	if p.deviceAnswer != nil {
@@ -336,7 +445,7 @@ func (p *Platform) whoami(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"org": Org, "email": Email, "client": "aicoded", "scopes": s.scopes,
+	writeJSON(w, http.StatusOK, map[string]any{"org": s.org, "email": Email, "client": "aicoded", "scopes": s.scopes,
 		"expires": s.expires.UTC()})
 }
 

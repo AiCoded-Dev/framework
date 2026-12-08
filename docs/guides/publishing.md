@@ -8,10 +8,23 @@ straight to production, and the codes.
 
 ## Signing in
 
-Publishing uses your sign-in to the platform: run `aicoded login --org <organisation>` once, as
-[the tools](tools.md) explain. Without a sign-in, or with one that has ended, `aicoded publish`
-and `aicoded status` fail with E-CLI-004. Signing in needs a person and a browser, so an AI
-assistant asks you to run `aicoded login`.
+Publishing uses your sign-in to the app's organisation on the platform. Your AI assistant gets
+it from the aicoded.cloud MCP: it runs `aicoded login --begin`, gives the challenge to the MCP's
+`cli_login`, and runs `aicoded login --code <code>` at once; see
+[the aicoded.cloud MCP](remote-mcp.md). Without an assistant, run
+`aicoded login --org <organisation>` once, as [the tools](tools.md) explain; in the folder of an
+app whose `.aicoded/platform.json` names its organisation, `aicoded login` alone signs in to that
+one. With no sign-in to the organisation that the app's `.aicoded/platform.json` names,
+`aicoded publish` and `aicoded status` fail with E-PUB-023, as below; without that file and with
+no sign-in at all, with E-CLI-004. A sign-in that has ended fails with E-CLI-004 and is deleted.
+
+Each app belongs to one organisation, which its `.aicoded/platform.json` names:
+`aicoded init --org` and `aicoded org` write it, and it is committed with the app. `aicoded publish` uses the
+sign-in to that organisation, and refuses before it sends anything when it has none (E-PUB-023),
+when you are signed in to several organisations and the app names none (E-PUB-024), when `--org`
+names another (E-PUB-025), and when the file names another platform than the one `aicoded`
+connects to (E-PUB-026), as in an app copied from elsewhere. See
+[the tools](tools.md) for the whole rule.
 
 The first publish of an app's name creates the app in your organisation, with you as its owner.
 Only its owner publishes it again: another builder's app is E-PUB-005, and an app that an
@@ -323,8 +336,8 @@ In its preview every page needs a sign-in, as for any app; its public pages then
 with no viewer, as they do in production, and the limits on visitors do not apply. See
 [app types](app-types.md).
 
-`aicoded status --json` and the `release_status` tool give the same in `release`: its `tier`
-(`R1` for *Pre-approved*, `R2` for *Needs approval*), its `app_type`, its `reasons`, its `state`
+`aicoded status --json` and the aicoded.cloud MCP's `release_status` give the same in `release`:
+its `tier` (`R1` for *Pre-approved*, `R2` for *Needs approval*), its `app_type`, its `reasons`, its `state`
 (`held`, `due`, `waiting`, `released`, `failed`, `replaced`, `refused` or `superseded`), the `reason` of
 a refusal or a failure, whether it is `live`, and, while it is, its `url`, the address people
 open, and the publish it `replaced` with that one's state then, `replaced_state`; a declined approval card is in `declined`, with
@@ -426,9 +439,9 @@ Invite up to five people in the console.
 - **Records.** Each start, new version, reset of the data, person added or removed, and end is in
   a change record of the app.
 
-With `aicoded mcp`, the tools `preview_publish` and `preview_end` do the same. Your AI assistant
-calls `preview_publish` for a held publish when `release_status`'s `next` says so, otherwise only
-when you ask, and `preview_end` only when you ask.
+The aicoded.cloud MCP's `preview_start` and `preview_end` do the same. Your AI assistant calls
+`preview_start` for a held publish when `release_status`'s `next` says so, otherwise only when
+you ask, and `preview_end` only when you ask.
 
 ## Preview before release
 
@@ -493,8 +506,8 @@ It is not live. When the app's owner asks for its release: aicoded release pub_7
   release is a change record of its own: who asked, through `aicoded` or the console, and the tier
   and state it led to.
 
-With `aicoded mcp`, `release_status` of a held publish says in `next` to start its preview with
-`preview_publish` and give you its address, and the `release` tool asks for the release. Your AI
+The aicoded.cloud MCP's `release_status` of a held publish says in `next` to start its preview
+with `preview_start` and give you its address, and its `release` asks for the release. Your AI
 assistant calls `release` only when you ask.
 
 ## Straight to production
@@ -505,10 +518,9 @@ you had asked for its release the moment it passed. It prints
 `It skips the preview: once it passed, it goes live by itself or waits for an approver.` after the
 id, starts no preview, and its change record says the release was asked with the publish. When you
 no longer own the app by the time it passed, or it was archived, it is held instead.
-`aicoded publish --release --no-wait` returns at once, as `--no-wait` does. With `aicoded mcp`,
-the `publish` tool takes `release: true`, which your AI assistant sets only when you ask to
-publish straight to production. `--preview`, from older versions, is refused: holding is the
-default.
+`aicoded publish --release --no-wait` returns at once, as `--no-wait` does. Your AI assistant
+passes `--release` only when you ask to publish straight to production. `--preview`, from older
+versions, is refused: holding is the default.
 
 ## What security sees
 
@@ -565,8 +577,10 @@ says which sections are enforced today, and which the platform only records for 
   that a newer publish superseded.
 - E-GATE-021 to E-GATE-025, E-GATE-038 to E-GATE-049, E-GATE-051, E-GATE-052, E-MIG-003,
   E-DATA-001 and E-REL-039: notes, which do not stop a publish.
+- E-CLI-004 and E-PUB-023 to E-PUB-027: a sign-in that `aicoded publish` lacks, and the app's
+  organisation it cannot tell.
 
-`aicoded explain <code>` prints the page of each, as does the `howto` tool of `aicoded mcp`.
+`aicoded explain <code>` prints the page of each, as does the aicoded.cloud MCP's `howto`.
 
 ## What the framework does not check yet
 
@@ -585,8 +599,8 @@ running an app in production without the platform, `aicoded run`, comes later.
 
 - [Tools](tools.md): `aicoded publish`, `aicoded status`, `aicoded release`, `aicoded preview`,
   `aicoded check` and `aicoded login`.
-- [MCP](mcp.md): the `publish`, `release_status`, `release`, `preview_publish` and `preview_end`
-  tools.
+- [The aicoded.cloud MCP](remote-mcp.md): `release_status`, `release`, `preview_start` and
+  `preview_end`.
 - [Simulated attacks](simulated-attacks.md): what the `attacks` and `personal-data` steps do.
 - [App types](app-types.md): what needs approval and what does not.
 - [Schema changes](schema-changes.md): the draft that a publish carries.

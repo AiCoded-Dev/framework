@@ -68,7 +68,7 @@ func TestRunLogsRefuses(t *testing.T) {
 
 	code, _, errOut := aicoded("logs", "--app", "demo")
 	assert.Equal(t, 2, code)
-	assert.Contains(t, errOut, "give --env preview or --env production")
+	assert.Contains(t, errOut, "give --env dev, preview or production")
 
 	for _, tc := range []struct {
 		args []string
@@ -76,7 +76,6 @@ func TestRunLogsRefuses(t *testing.T) {
 	}{
 		{[]string{"logs", "--env", "production", "--app", "demo"}, "E-PUB-019: "},
 		{[]string{"logs", "--env", "production", "--app", "payroll"}, "E-PUB-005: "},
-		{[]string{"logs", "--env", "staging", "--app", "payroll"}, "E-PUB-017: "},
 		{[]string{"logs", "--env", "production", "--app", "demo", "--since", "yesterday"}, "E-PUB-017: --since \"yesterday\""},
 		{[]string{"traces", "--env", "production", "--app", "demo", "--trace", "not-a-trace"}, "E-PUB-017: "},
 	} {

@@ -20,5 +20,6 @@
 //   - A file is at most 1 GiB (E-FILE-002).
 //
 // Read more in the guide docs/guides/file-stores.md and the task docs/tasks/upload-a-file.md, which
-// aicoded explain and the MCP tool howto print as guides/file-stores and tasks/upload-a-file.
+// aicoded explain and the aicoded.cloud MCP's howto print as guides/file-stores and
+// tasks/upload-a-file.
 package filestore
