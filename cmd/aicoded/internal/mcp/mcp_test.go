@@ -23,7 +23,6 @@ import (
 	"aicoded.dev/framework/cmd/aicoded/internal/describe"
 	"aicoded.dev/framework/cmd/aicoded/internal/dev"
 	"aicoded.dev/framework/cmd/aicoded/internal/devapi"
-	"aicoded.dev/framework/cmd/aicoded/internal/explain"
 	"aicoded.dev/framework/cmd/aicoded/internal/gittest"
 	"aicoded.dev/framework/cmd/aicoded/internal/platform"
 	"aicoded.dev/framework/cmd/aicoded/internal/platform/platformtest"
@@ -250,7 +249,7 @@ func TestHowto(t *testing.T) {
 	topics := result[howtoOut](t, call(t, cs, "howto", map[string]any{})).Topics
 	ts, err := docs.Topics()
 	require.NoError(t, err)
-	entries, err := explain.List()
+	entries, err := docs.ErrorPages()
 	require.NoError(t, err)
 	require.Len(t, topics, len(ts)+len(entries), "the guides, the tasks and the changelog, then the error codes")
 	for i, tp := range ts {

@@ -18,7 +18,6 @@ import (
 	"aicoded.dev/framework/cmd/aicoded/internal/check"
 	"aicoded.dev/framework/cmd/aicoded/internal/describe"
 	"aicoded.dev/framework/cmd/aicoded/internal/dev"
-	"aicoded.dev/framework/cmd/aicoded/internal/explain"
 	"aicoded.dev/framework/cmd/aicoded/internal/testhome"
 	"aicoded.dev/framework/docs"
 )
@@ -150,7 +149,7 @@ func TestExplainList(t *testing.T) {
 	assert.Equal(t, 0, run([]string{"explain"}, &out, &errOut))
 	topics, err := docs.Topics()
 	require.NoError(t, err)
-	entries, err := explain.List()
+	entries, err := docs.ErrorPages()
 	require.NoError(t, err)
 	lines := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
 	assert.Len(t, lines, len(topics)+len(entries))

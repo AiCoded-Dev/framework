@@ -5,7 +5,6 @@ import (
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"aicoded.dev/framework/cmd/aicoded/internal/explain"
 	"aicoded.dev/framework/docs"
 )
 
@@ -35,14 +34,14 @@ type topic struct {
 // topic, it returns its text.
 func howto(_ context.Context, in howtoIn) (howtoOut, error) {
 	if in.Topic != "" {
-		text, err := explain.Read(in.Topic)
+		text, err := docs.Lookup(in.Topic)
 		return howtoOut{Text: text}, err
 	}
 	ts, err := docs.Topics()
 	if err != nil {
 		return howtoOut{}, err
 	}
-	entries, err := explain.List()
+	entries, err := docs.ErrorPages()
 	if err != nil {
 		return howtoOut{}, err
 	}
@@ -74,7 +73,7 @@ func addDocs(srv *mcpsdk.Server) error {
 				return resource(uri, text, err)
 			})
 	}
-	entries, err := explain.List()
+	entries, err := docs.ErrorPages()
 	if err != nil {
 		return err
 	}
@@ -82,7 +81,7 @@ func addDocs(srv *mcpsdk.Server) error {
 		uri := errorsURI + e.Code
 		srv.AddResource(&mcpsdk.Resource{URI: uri, Name: e.Code, Title: e.Title, MIMEType: markdown},
 			func(context.Context, *mcpsdk.ReadResourceRequest) (*mcpsdk.ReadResourceResult, error) {
-				text, err := explain.Page(e.Code)
+				text, err := docs.ErrorPage(e.Code)
 				return resource(uri, text, err)
 			})
 	}

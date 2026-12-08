@@ -15,6 +15,7 @@ Every error the framework, the generator, the CLI or a runner reports on purpose
 | LINT | the rules for app code that `aicoded check` applies after `go vet`, listed in [the rules guide](../guides/rules.md) |
 | CLI | `aicoded init`, `aicoded explain`, `aicoded login`, `logout` and `whoami`, the sign-in that `aicoded publish` and `status` use, and the `app_create` and `howto` tools of `aicoded mcp` |
 | PUB | `aicoded publish`, `aicoded status` and `aicoded preview`, and the `publish`, `release_status`, `preview_publish` and `preview_end` tools of `aicoded mcp` |
+| MCP | the tools of the remote MCP at api.aicoded.cloud/mcp |
 | GATE | the security checks of the platform's delivery pipeline, in the problems and notes of a publish |
 | REL | the platform's release of a publish to production, the approval of an approval card in the console, and an app's preview |
 | DATA | notes on where the app's data goes, in `aicoded check` and the delivery pipeline: they never stop a check or a publish |

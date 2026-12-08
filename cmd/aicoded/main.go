@@ -15,7 +15,6 @@ import (
 
 	"aicoded.dev/framework/cmd/aicoded/internal/check"
 	"aicoded.dev/framework/cmd/aicoded/internal/describe"
-	"aicoded.dev/framework/cmd/aicoded/internal/explain"
 	"aicoded.dev/framework/cmd/aicoded/internal/generate"
 	"aicoded.dev/framework/cmd/aicoded/internal/l7runner"
 	"aicoded.dev/framework/cmd/aicoded/internal/platform"
@@ -93,7 +92,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			if err != nil {
 				return fail(stderr, err)
 			}
-			entries, err := explain.List()
+			entries, err := docs.ErrorPages()
 			if err != nil {
 				return fail(stderr, err)
 			}
@@ -105,7 +104,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			}
 			return exitOK
 		}
-		page, err := explain.Read(rest[0])
+		page, err := docs.Lookup(rest[0])
 		if err != nil {
 			return fail(stderr, err)
 		}
