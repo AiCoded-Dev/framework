@@ -105,7 +105,8 @@ not for changing the framework itself. Follow them in every change.
    prints them again, `aicoded dev restart <app>` restarts one, and `aicoded dev stop` stops all.
 3. When something fails, `aicoded what-broke` lists the failed apps' problems, error log lines and
    failed spans; `aicoded logs --env dev` and `aicoded traces --env dev` read an app's. Mail is
-   caught, never sent: `aicoded mail list <app>`, `mail get <app> <id>`, `mail receive <app>`.
+   caught, never sent: `aicoded mail list <app>`, `mail get <app> <id>`,
+   `mail receive <app> --from <address>`.
 4. `aicoded check` generates, builds, vets, lints and tests every app, and lists each problem with
    its code, `file:line` and fix. `aicoded check --frozen` writes nothing and reports every
    generated file that is out of date: run it before you commit.

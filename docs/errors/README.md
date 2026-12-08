@@ -14,7 +14,7 @@ Every error the framework, the generator, the CLI or a runner reports on purpose
 | CHK | `aicoded check` and the Go build it runs, also in `aicoded dev` |
 | LINT | the rules for app code that `aicoded check` applies after `go vet`, listed in [the rules guide](../guides/rules.md) |
 | CLI | `aicoded init`, `aicoded explain`, `aicoded login`, `logout` and `whoami`, the sign-in and the version of `aicoded` that the platform's commands use, and the `howto` tool of the aicoded.cloud MCP |
-| PUB | `aicoded publish`, `aicoded status`, `aicoded preview`, `aicoded logs`, `traces` and `health`, the app's organisation they use, and the tools of the aicoded.cloud MCP that read a publish or an app |
+| PUB | `aicoded publish`, `aicoded status`, `aicoded release`, `aicoded preview`, `aicoded logs`, `traces` and `health`, the app's organisation they use, and the tools of the aicoded.cloud MCP that read a publish or an app |
 | MCP | the tools of the aicoded.cloud MCP, at `https://api.aicoded.cloud/mcp` |
 | GATE | the security checks of the platform's delivery pipeline, in the problems and notes of a publish |
 | REL | the platform's release of a publish to production, the approval of an approval card in the console, and an app's preview |

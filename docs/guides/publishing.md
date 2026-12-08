@@ -14,8 +14,8 @@ it from the aicoded.cloud MCP: it runs `aicoded login --begin`, gives the challe
 [the aicoded.cloud MCP](remote-mcp.md). Without an assistant, run
 `aicoded login --org <organisation>` once, as [the tools](tools.md) explain; in the folder of an
 app whose `.aicoded/platform.json` names its organisation, `aicoded login` alone signs in to that
-one. Without a sign-in, or with one that has ended, `aicoded publish` and `aicoded status` fail
-with E-CLI-004.
+one. With no sign-in at all, or one that has ended, `aicoded publish` and `aicoded status` fail
+with E-CLI-004; with no sign-in to the app's organisation, with E-PUB-023, as below.
 
 Each app belongs to one organisation, which its `.aicoded/platform.json` names:
 `aicoded init --org` and `aicoded org` write it, and it is committed with the app. `aicoded publish` uses the

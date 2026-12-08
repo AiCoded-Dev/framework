@@ -61,8 +61,8 @@ When the assistant first connects, it opens the sign-in page in your browser.
    account you were invited with. A new builder of an organisation on Microsoft Entra signs in
    once through "Your company's SSO"; after that the Microsoft button works too.
 2. The consent page is always shown, even when your browser was signed in already. It names the
-   assistant, how the platform knows that name, and the address on your computer the sign-in
-   returns to. A name that only the assistant itself gave is marked "unverified". It then says
+   assistant, how the platform knows that name, and the address the sign-in returns to, on your
+   computer or the assistant's own. A name that only the assistant itself gave is marked "unverified". It then says
    what the assistant may do: act as you in every organisation where you are a builder, listing
    them, to build and publish apps, ask for their release, read their logs, and sign in your
    `aicoded` CLI. Check the name and the address, then choose Allow, or Deny.

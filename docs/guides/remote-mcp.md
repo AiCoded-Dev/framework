@@ -56,13 +56,13 @@ once or waits for an approver is decided by the platform, against the app's app 
 - `env` is `preview` or `production`. `since` and `until` take a time in RFC 3339 or a while ago,
   such as `30m`, `6h` or `2d`, as `aicoded logs` does. `logs`, `traces` and `trace` read only
   apps you own, and refuse what `aicoded logs` refuses (E-PUB-015 to E-PUB-021).
-- Production logs hold what the app logged while people used it, which can be personal data: the
-  assistant reads them only when you ask, such as to find why a published app fails. `health`
-  holds nothing about who used the app.
-- `release`, `preview_start` and `preview_end` change what runs on the platform: the assistant
-  calls `release` and `preview_end` only when you ask, and `preview_start` for a held publish when
-  `release_status`'s `next` says so, otherwise only when you ask. The assistant invites no one to
-  a preview: you pick who sees it, in the console.
+- Production logs hold what the app logged while people used it, which can be personal data. The
+  app's `AGENTS.md` tells the assistant to read them only when you ask, such as to find why a
+  published app fails. `health` holds nothing about who used the app.
+- `release`, `preview_start` and `preview_end` change what runs on the platform. The server's
+  instructions say to call `release` only when you ask. `release_status`'s `next` says to start
+  the preview of a held publish; the app's `AGENTS.md` says to start or end a preview otherwise
+  only when you ask, and to invite no one to it: you pick who sees it, in the console.
 - `release_status` only reads the platform. The draft of schema changes that a publish carried,
   `.aicoded/migration.sql`, is deleted on your computer once the publish passed by
   `aicoded publish` when it waits, by `aicoded status <id>` in the app's folder, or by the next
@@ -86,7 +86,7 @@ The `aicoded` CLI on your computer needs its own sign-in to publish and to read 
 assistant gets it from the MCP, with no second browser sign-in, in one go:
 
 1. `aicoded login --begin` keeps a secret on this computer for 10 minutes, in `aicoded`'s config
-   folder, and prints only `challenge: <challenge>`.
+   folder, and prints the challenge, never the secret.
 2. `cli_login` with the `org` and that `challenge` returns a one-time code.
 3. `aicoded login --code <code>`, run at once: the code works once, for 60 seconds. It prints
    `Signed in to <organisation> as <email>.`
@@ -136,32 +136,39 @@ topic is E-CLI-001.
 
 ## The loop
 
-The server tells the assistant to work this way:
+The server's instructions tell the assistant:
 
-1. Start with `orgs`. With several organisations, ask you which one to use. Read `howto` before
-   writing code.
-2. A new app starts with `app_create`. The assistant installs `aicoded` if `aicoded version` is
-   missing or not X, signs the CLI in with `aicoded login --begin`, `cli_login` and
-   `aicoded login --code` in one go, and runs `aicoded init --org <org> <name>`. For an app that
-   exists, the organisation is in its `.aicoded/platform.json`.
-3. Local work runs with the `aicoded` CLI in the assistant's shell: `aicoded check` after every
-   change; `aicoded dev --detach` to run the apps, `aicoded dev status` for their state and local
-   addresses, and `aicoded dev restart <app>` after a change to `dev.yaml`; `aicoded what-broke`,
-   `aicoded logs --env dev`, `aicoded traces --env dev` and `aicoded mail list <app>` when
-   something fails. See [the tools](tools.md) and [aicoded dev](dev.md).
-4. Only when you ask it to publish, it commits everything and runs `aicoded publish`, which sends
-   the commit, waits for the outcome and starts the app's preview; with `--no-wait` it follows the
-   publish with `release_status`, and starts the preview with `preview_start` when `next` says so.
-   It tells you the outcome and gives you the preview's address, and fixes problems as it fixes
-   those of `aicoded check`.
-5. It calls `release` only when you ask to release a publish, and passes `--release` to
-   `aicoded publish` only when you ask to publish straight to production. A new publish replaces
-   one waiting for approval, whose approval card goes.
-6. It reads production logs only when you ask, and never copies them anywhere else.
+1. Start with `orgs`; with several organisations, ask you which one to use.
+2. A new app starts with `app_create`. An existing folder's organisation is in its
+   `.aicoded/platform.json`.
+3. Sign the CLI in with `aicoded login --begin`, then `cli_login`, then `aicoded login --code`, in
+   one go: the code lives 60 seconds.
+4. Local work runs with the `aicoded` CLI: `check`, `dev`, `what-broke`, `publish`.
+5. Call `release` only when you ask.
+6. Read `howto` before writing code.
 
-The server also tells it never to open, print or copy `dev.yaml`, `credentials.json` or any other
-file of `aicoded`'s config folder, as they hold passwords and keys: `aicoded describe` tells which
-local values and personas are set, and `aicoded whoami` the organisations and the sign-ins.
+`app_create` adds the steps of a new app: install `aicoded` if `aicoded version` is missing or not
+X, sign the CLI in, and run `aicoded init --org <org> <name>`, which also writes the app's
+`AGENTS.md`. That file, the rules for AI assistants in every app, adds:
+
+- run `aicoded check` after every change; run the apps with `aicoded dev --detach`, read their
+  state with `aicoded dev status`, restart one with `aicoded dev restart <app>`, and read what
+  went wrong with `aicoded what-broke`, `aicoded logs --env dev`, `aicoded traces --env dev` and
+  `aicoded mail list <app>`; see [the tools](tools.md) and [aicoded dev](dev.md);
+- publish only when you ask, after committing everything, with `aicoded publish`, which sends the
+  commit, waits for the outcome and starts the app's preview; follow a publish with
+  `aicoded status <id>` or `release_status`, tell you the outcome and the preview's address, and
+  fix problems as those of `aicoded check`;
+- only when you ask: release a publish, publish straight to production with `--release`, start or
+  end a preview, and read production logs; invite no one; a new publish replaces one waiting for
+  approval;
+- never open, print or copy `dev.yaml`, `credentials.json` or any other file of `aicoded`'s config
+  folder, as they hold passwords and keys: `aicoded describe` tells which local values and
+  personas are set, and `aicoded whoami` the organisations and the sign-ins.
+
+The rules are in the app's folder, so an assistant that works outside one has only the server's
+instructions. Whatever the assistant reads in production logs, it should never copy anywhere
+else: see [find why a published app fails](../tasks/find-why-a-published-app-fails.md).
 
 ## The codes
 
