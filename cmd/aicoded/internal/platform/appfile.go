@@ -120,8 +120,9 @@ func (f AppFile) valid() error {
 	return nil
 }
 
+// badAppFile is E-PUB-027 for the organisation file at path, which why says is not valid.
 func badAppFile(path, why string) error {
-	return fmt.Errorf("%s is not valid: %s; run aicoded org <organisation> in the app's folder to write it again", path, why)
+	return errs.New("E-PUB-027", path+" is not valid: "+why, "rewrite it with aicoded org <organisation>")
 }
 
 // Choose returns the organisation whose sign-in a command for an app uses, at the platform at

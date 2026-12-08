@@ -98,6 +98,10 @@ Publishing uses these codes:
   way.
 - E-PUB-022: a read of an app's health or usage, with `aicoded health`, its tool or the console,
   over a time range that the platform keeps none for.
+- E-PUB-023 to E-PUB-027: the organisation whose sign-in a command for an app uses, chosen from
+  `--org`, the app's `.aicoded/platform.json` and the sign-ins kept: no sign-in to it, several
+  sign-ins and nothing to choose by, an `--org` other than the file's, a file that names another
+  platform, and a file that is not valid.
 - E-GATE-001 to E-GATE-008: `go.mod`, `go.sum` and the modules an app uses.
 - E-GATE-009 and E-GATE-010: the files of the commit.
 - E-GATE-011 and E-GATE-027: the commit's permission list, which must name the app and be

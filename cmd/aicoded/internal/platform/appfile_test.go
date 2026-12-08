@@ -93,6 +93,8 @@ func TestReadAppFile(t *testing.T) {
 	} {
 		_, _, err := platform.ReadAppFile(write(t, content))
 		require.Error(t, err, name)
+		assert.Equal(t, "E-PUB-027", errs.Code(err), name)
+		assert.NotContains(t, err.Error(), "Bad_Slug", "the file's content is not quoted")
 	}
 
 	outside := write(t, `{"platform": "`+here+`", "org": "acme"}`)
@@ -104,7 +106,7 @@ func TestReadAppFile(t *testing.T) {
 		require.NoError(t, os.Rename(filepath.Join(dir, ".aicoded", "platform.json"), filepath.Join(dir, ".aicoded", "real.json")))
 		require.NoError(t, os.Symlink(target, filepath.Join(dir, ".aicoded", "platform.json")))
 		_, _, err := platform.ReadAppFile(dir)
-		require.Error(t, err, name)
+		assert.Equal(t, "E-PUB-027", errs.Code(err), name)
 	}
 }
 
@@ -131,7 +133,11 @@ func TestChoosePagesAgreeWithTheirFixes(t *testing.T) {
 	_, several := platform.Choose(here, platform.AppFile{}, false, "", []string{"acme", "beta"})
 	_, differs := platform.Choose(here, acme, true, "beta", nil)
 	_, foreign := platform.Choose(here, evil, true, "", nil)
-	for _, err := range []error{several, differs, foreign} {
+	dir := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(dir, ".aicoded"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".aicoded", "platform.json"), []byte("{}"), 0o644))
+	_, _, bad := platform.ReadAppFile(dir)
+	for _, err := range []error{several, differs, foreign, bad} {
 		var e *errs.Error
 		require.ErrorAs(t, err, &e)
 		assert.Equal(t, e.Fix, strings.ReplaceAll(platform.Fix(e.Code), "`", ""), e.Code)
