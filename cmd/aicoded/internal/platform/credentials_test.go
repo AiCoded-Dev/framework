@@ -183,7 +183,8 @@ func TestCredentialsOthersCanRead(t *testing.T) {
 	require.NoError(t, os.Chmod(path, 0o644))
 	_, err := platform.Load("https://a.example", "acme")
 	assert.Equal(t, "E-CLI-007", errs.Code(err))
-	assert.Contains(t, err.Error(), "chmod 600 "+path)
+	assert.Contains(t, err.Error(), "fix: run chmod 600 "+path+", then aicoded logout --all and aicoded login --org <organisation> "+
+		"for each organisation, since others may have read the sign-ins")
 	assert.Equal(t, "E-CLI-007", errs.Code(platform.Save("https://a.example", cr)))
 	assert.Equal(t, "E-CLI-007", errs.Code(platform.Delete("https://a.example", "acme")))
 

@@ -211,8 +211,9 @@ func read() (file, string, error) {
 		return file{}, "", fmt.Errorf("%s is not a file: delete it, then run aicoded login", p)
 	}
 	if perm := fi.Mode().Perm(); perm&0o077 != 0 {
-		return file{}, "", errs.New("E-CLI-007", fmt.Sprintf("%s keeps your sign-in to the platform, but others can read it (mode %04o)", p, perm),
-			fmt.Sprintf("run chmod 600 %s, then aicoded logout and aicoded login, since others may have read the sign-in", p))
+		return file{}, "", errs.New("E-CLI-007", fmt.Sprintf("%s keeps your sign-ins to the platform, but others can read it (mode %04o)", p, perm),
+			fmt.Sprintf("run chmod 600 %s, then aicoded logout --all and aicoded login --org <organisation> for each organisation, "+
+				"since others may have read the sign-ins", p))
 	}
 	var f file
 	if err := json.NewDecoder(io.LimitReader(fh, 1<<20)).Decode(&f); err != nil {
