@@ -203,8 +203,9 @@ and need no network. An unknown topic is E-CLI-001.
 ## aicoded login
 
 `aicoded login --org <organisation> [--device]` signs you in to the platform, as a builder of
-your organisation; `--org` is the organisation's name on the platform. Sign-ins to several
-organisations are kept side by side.
+your organisation; `--org` is the organisation's name on the platform. Without `--org`, it signs
+in to the organisation that the current folder's `.aicoded/platform.json` names, and fails with
+E-CLI-014 in a folder without one. Sign-ins to several organisations are kept side by side.
 
 - It prints the address of the sign-in: open it in a browser on this computer. You sign in with
   your organisation's company login or, in an organisation that invites its builders, with the
@@ -222,7 +223,7 @@ organisations are kept side by side.
   and revokes the one to it before; the sign-ins to other organisations stay.
 
 ```text
-To sign in to acme, open this address in a browser on this computer, or run aicoded login --device on a computer without one:
+To sign in to acme, open this address in a browser on this computer, or run aicoded login --org acme --device on a computer without one:
 
     https://api.aicoded.cloud/oauth/authorize?client_id=aicoded&...
 
@@ -244,10 +245,10 @@ There is no MCP tool for signing in: it needs a person and a browser.
 ## aicoded logout
 
 `aicoded logout [--org <organisation> | --all]` deletes a sign-in from this computer and asks the
-platform to revoke it: the one to `--org`, every one with `--all`, and, with neither, the only
-one; with several and neither flag, it fails and asks for one of them. It deletes the sign-in
-even when the platform cannot be reached, and then says that it stays valid on the platform
-until it expires, within 30 days.
+platform to revoke it: the one to `--org`, every one with `--all`, and, with neither, the one to
+the organisation that the current folder's `.aicoded/platform.json` names (E-CLI-014 in a folder
+without one). It deletes the sign-in even when the platform cannot be reached, and then says
+that it stays valid on the platform until it expires, within 30 days.
 
 ## aicoded whoami
 

@@ -145,6 +145,9 @@ type builder struct {
 	newApps  int
 	uploads  []Upload
 	requests map[string]int
+	// orgs holds, by path, the organisation of the token of each request to the builder API it
+	// let through.
+	orgs map[string][]string
 	// telemetry holds the rows each telemetry path answers, reads the queries it got, and
 	// telemetryRefusal the refusal of every read, when set.
 	telemetry        map[string][]map[string]any
@@ -211,7 +214,7 @@ type uploadMeta struct {
 }
 
 func newBuilder() builder {
-	return builder{newApps: 10, answers: []Publish{Passed()}, requests: map[string]int{}, telemetry: map[string][]map[string]any{},
+	return builder{newApps: 10, answers: []Publish{Passed()}, requests: map[string]int{}, orgs: map[string][]string{}, telemetry: map[string][]map[string]any{},
 		health: map[string]any{}, migrations: map[string][]migrate.Step{}, previews: map[string]*fakePreview{}}
 }
 
@@ -424,6 +427,14 @@ func (p *Platform) Requests(path string) int {
 	return p.requests[path]
 }
 
+// Orgs returns the organisation of the token of each request to the builder API path, such as
+// /v1/apps/migrations, that its token let through, oldest first.
+func (p *Platform) Orgs(path string) []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return slices.Clone(p.orgs[path])
+}
+
 // scopes returns the scopes of a token issued now. The caller holds p.mu.
 func (p *Platform) scopes() []string {
 	scopes := []string{"app:create"}
@@ -512,6 +523,7 @@ func (p *Platform) builderCall(w http.ResponseWriter, r *http.Request, in any) (
 		apiError(w, http.StatusForbidden, "insufficient_scope", "", "the token lacks the scope app:create")
 		return session{}, false
 	}
+	p.orgs[r.URL.Path] = append(p.orgs[r.URL.Path], s.org)
 	if in == nil {
 		return s, true
 	}

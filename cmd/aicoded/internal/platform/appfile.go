@@ -31,10 +31,13 @@ type AppFile struct {
 }
 
 // ReadAppFile reads the organisation file of the app in dir. It reports false, with no error,
-// when there is none. It refuses a file that is not a regular file, such as a symbolic link, that
+// when there is none, as in a folder that does not exist. It refuses a file that is not a regular file, such as a symbolic link, that
 // is larger than 4 KiB, or that does not name a platform and a valid organisation.
 func ReadAppFile(dir string) (AppFile, bool, error) {
 	root, err := os.OpenRoot(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return AppFile{}, false, nil
+	}
 	if err != nil {
 		return AppFile{}, false, err
 	}
@@ -120,6 +123,16 @@ func (f AppFile) valid() error {
 	return nil
 }
 
+// on refuses, with E-PUB-026, a file that names another platform than the one at address.
+func (f AppFile) on(address string) error {
+	if f.Platform == address {
+		return nil
+	}
+	return errs.New("E-PUB-026",
+		fmt.Sprintf("the app's %s names the platform %q, but aicoded works with the platform at %s", AppFileName, clean(f.Platform, 100), address),
+		"check where the app came from; to use it on this platform, run aicoded org <slug> and commit the file")
+}
+
 // badAppFile is E-PUB-027 for the organisation file at path, which why says is not valid.
 func badAppFile(path, why string) error {
 	return errs.New("E-PUB-027", path+" is not valid: "+why, "rewrite it with aicoded org <organisation>")
@@ -133,10 +146,10 @@ func badAppFile(path, why string) error {
 // and no sign-in and no organisation E-CLI-004. A flagOrg that is not an organisation's name is
 // an error too.
 func Choose(address string, f AppFile, hasFile bool, flagOrg string, stored []string) (string, error) {
-	if hasFile && f.Platform != address {
-		return "", errs.New("E-PUB-026",
-			fmt.Sprintf("the app's %s names the platform %q, but aicoded works with the platform at %s", AppFileName, clean(f.Platform, 100), address),
-			"check where the app came from; to use it on this platform, run aicoded org <slug> and commit the file")
+	if hasFile {
+		if err := f.on(address); err != nil {
+			return "", err
+		}
 	}
 	if flagOrg != "" && !ValidOrg(flagOrg) {
 		return "", fmt.Errorf("%q is not an organisation's name: 2 to 39 lowercase letters, digits and dashes", clean(flagOrg, 64))

@@ -85,7 +85,7 @@ func Host(ctx context.Context, dir string, out io.Writer, opts Options) (*Worksp
 		return nil, err
 	}
 	w, err := Open(ctx, Config{Root: root, State: state, Dev: ws, Out: out, Watch: true, Manual: opts.Manual, Login: opts.Login,
-		Platform: Platform(),
+		Platform: PlatformFor,
 		Values: func(app string) (devconfig.AppValues, error) {
 			ws, err := devconfig.Load(cfg, root)
 			if err != nil {
@@ -113,15 +113,21 @@ func Host(ctx context.Context, dir string, out io.Writer, opts Options) (*Worksp
 	return w, nil
 }
 
-// Platform returns the client of the platform that AICODED_PLATFORM names, which gives the
-// migrations the apps published with the builder's sign-in. When AICODED_PLATFORM is not valid,
-// asking it fails with that error.
-func Platform() migrations.Platform {
+// PlatformFor returns the client of the platform that AICODED_PLATFORM names, which gives the
+// migrations that the app in dir published, with the sign-in that its commands use, as
+// platform.SignedIn picks it. When there is no such sign-in, such as with a .aicoded/platform.json
+// that names another platform, or when AICODED_PLATFORM is not valid, asking it fails with that
+// error, and sends nothing.
+func PlatformFor(dir string) migrations.Platform {
 	address, err := platform.Address()
 	if err != nil {
 		return unreachable{err}
 	}
-	return platform.New(address, io.Discard)
+	c, err := platform.SignedIn(address, dir, "", io.Discard)
+	if err != nil {
+		return unreachable{err}
+	}
+	return c
 }
 
 // unreachable is a platform that cannot be asked, for err.

@@ -49,9 +49,9 @@ type Services struct {
 	// Env is the environment the app runs in, which also names its database: devconfig.EnvDev
 	// when empty, or devconfig.EnvPreview.
 	Env devconfig.Env
-	// Platform gives the migrations each app published; with nil, they come from the app's
-	// cache, .aicoded/migrations.json.
-	Platform migrations.Platform
+	// Platform gives the migrations that the app in a folder published; with nil, they come from
+	// the app's cache, .aicoded/migrations.json.
+	Platform func(dir string) migrations.Platform
 
 	// egress configures the client of the app's requests to outside services. Only tests set it.
 	egress egress.Options
@@ -243,7 +243,11 @@ func (i *Instance) migrate(ctx context.Context, svc Services) (*mysqlproxy.Upstr
 		_, _, err := draft.Check(i.dir, m)
 		return nil, err
 	}
-	steps, warning, err := migrations.Steps(ctx, i.dir, m, svc.Platform)
+	var p migrations.Platform
+	if svc.Platform != nil {
+		p = svc.Platform(i.dir)
+	}
+	steps, warning, err := migrations.Steps(ctx, i.dir, m, p)
 	if err != nil {
 		return nil, err
 	}

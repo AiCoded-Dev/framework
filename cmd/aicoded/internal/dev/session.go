@@ -17,7 +17,7 @@ const refetchAfter = time.Minute
 // aicoded dev, and again at an explicit start or restart once the last answer is a minute old.
 // Between them its answer is migrations.ErrUseCache, so a rebuild waits for no request.
 type session struct {
-	platform migrations.Platform
+	platform func(dir string) migrations.Platform
 	now      func() time.Time
 
 	mu    sync.Mutex
@@ -25,11 +25,26 @@ type session struct {
 	again map[string]bool
 }
 
-func newSession(p migrations.Platform) *session {
+func newSession(p func(dir string) migrations.Platform) *session {
 	return &session{platform: p, now: time.Now, asked: map[string]time.Time{}, again: map[string]bool{}}
 }
 
-func (s *session) Migrations(ctx context.Context, app string) ([]migrate.Step, error) {
+// forDir returns the platform that the session lets give the migrations of the app in dir.
+func (s *session) forDir(dir string) migrations.Platform { return sessionApp{s, dir} }
+
+// sessionApp is the session's platform for the app in dir.
+type sessionApp struct {
+	s   *session
+	dir string
+}
+
+func (a sessionApp) Migrations(ctx context.Context, app string) ([]migrate.Step, error) {
+	return a.s.migrations(ctx, a.dir, app)
+}
+
+// migrations returns the migrations that the app app in dir published, or migrations.ErrUseCache
+// when the session does not ask the platform now.
+func (s *session) migrations(ctx context.Context, dir, app string) ([]migrate.Step, error) {
 	s.mu.Lock()
 	_, asked := s.asked[app]
 	if asked && !s.again[app] {
@@ -39,7 +54,7 @@ func (s *session) Migrations(ctx context.Context, app string) ([]migrate.Step, e
 	s.asked[app] = s.now()
 	delete(s.again, app)
 	s.mu.Unlock()
-	return s.platform.Migrations(ctx, app)
+	return s.platform(dir).Migrations(ctx, app)
 }
 
 // refresh has the next start of app ask the platform again, when it last asked a minute ago or

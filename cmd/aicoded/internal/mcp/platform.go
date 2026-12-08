@@ -50,7 +50,7 @@ func (s *server) platformLogs(ctx context.Context, in logsIn) ([]devapi.LogEntry
 		return nil, err
 	}
 	q.Level, q.Trace, q.Limit = in.Level, in.TraceID, in.Limit
-	c, err := s.platformClient()
+	c, err := s.platformClient(s.appDir(q.App))
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +83,7 @@ func (s *server) platformTraces(ctx context.Context, in tracesIn) ([]devapi.Trac
 		return nil, err
 	}
 	q.Limit = platform.MaxRows
-	c, err := s.platformClient()
+	c, err := s.platformClient(s.appDir(q.App))
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +114,7 @@ func (s *server) platformTrace(ctx context.Context, in traceIn) (devapi.Trace, e
 		return devapi.Trace{}, err
 	}
 	q.Trace = in.TraceID
-	c, err := s.platformClient()
+	c, err := s.platformClient(s.appDir(q.App))
 	if err != nil {
 		return devapi.Trace{}, err
 	}
@@ -156,7 +156,7 @@ func (s *server) health(ctx context.Context, in healthIn) (healthOut, error) {
 	if err != nil {
 		return healthOut{}, platform.HealthError(err)
 	}
-	c, err := s.platformClient()
+	c, err := s.platformClient(s.appDir(in.App))
 	if err != nil {
 		return healthOut{}, err
 	}

@@ -698,6 +698,23 @@ func TestPublishToolsCarryTheDraft(t *testing.T) {
 	assert.NoFileExists(t, draft)
 }
 
+// A cloned app whose organisation file names another platform sends nothing, and reads no sign-in:
+// here there is none, which would be E-CLI-004.
+func TestForeignPlatformFileSendsNothing(t *testing.T) {
+	testhome.Set(t)
+	p := platformtest.New(t)
+	t.Setenv("AICODED_PLATFORM", p.URL)
+	dir := gittest.NewApp(t, "demo")
+	require.NoError(t, platform.WriteAppFile(dir, platform.AppFile{Platform: "https://evil.example", Org: "acme"}))
+	gittest.Commit(t, dir, "Add the organisation file")
+	cs := connect(t, dir, io.Discard)
+	res := call(t, cs, "publish", map[string]any{"app": "demo", "summary": "First"})
+	assert.True(t, res.IsError)
+	assert.Contains(t, text(res), "E-PUB-026: ")
+	assert.NotContains(t, text(res), "E-CLI-004")
+	assert.Empty(t, p.CLIVersions(), "the platform got no request")
+}
+
 // The platform's refusal of a draft reaches the agent with its code and fix.
 func TestPublishToolShowsTheDraftsRefusal(t *testing.T) {
 	testhome.Set(t)

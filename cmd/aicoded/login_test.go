@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -43,16 +44,16 @@ func TestRunLoginWhoamiLogout(t *testing.T) {
 	assert.Equal(t, 0, code)
 	assert.JSONEq(t, `[{"org": "acme", "email": "ana@acme.example", "scopes": ["app:create"]}]`, out)
 
-	code, out, _ = aicoded("logout")
+	code, out, _ = aicoded("logout", "--org", "acme")
 	assert.Equal(t, 0, code)
-	assert.Equal(t, "Signed out of "+p.URL+".\n", out)
+	assert.Equal(t, "Signed out of acme at "+p.URL+".\n", out)
 	assert.Len(t, p.Revoked(), 1)
 	code, _, errOut := aicoded("whoami")
 	assert.Equal(t, 1, code)
 	assert.Contains(t, errOut, "E-CLI-004: not signed in to the platform at "+p.URL)
-	code, out, _ = aicoded("logout")
+	code, out, _ = aicoded("logout", "--org", "acme")
 	assert.Equal(t, 0, code)
-	assert.Equal(t, "Not signed in to "+p.URL+".\n", out)
+	assert.Equal(t, "Not signed in to acme at "+p.URL+".\n", out)
 }
 
 func TestWhoamiLists(t *testing.T) {
@@ -68,10 +69,6 @@ func TestRunLogoutSeveral(t *testing.T) {
 	p, aicoded := fakePlatform(t)
 	p.SignInOrg(t, "acme")
 	p.SignInOrg(t, "beta")
-	code, _, errOut := aicoded("logout")
-	assert.Equal(t, 2, code)
-	assert.Contains(t, errOut, "aicoded logout: signed in to several organisations: name one with --org <organisation>, or sign out of all with --all\n")
-
 	code, out, _ := aicoded("logout", "--org", "beta")
 	assert.Equal(t, 0, code)
 	assert.Equal(t, "Signed out of beta at "+p.URL+".\n", out)
@@ -99,10 +96,7 @@ func TestRunLoginWithACode(t *testing.T) {
 
 func TestRunLoginUsage(t *testing.T) {
 	_, aicoded := fakePlatform(t)
-	code, _, errOut := aicoded("login")
-	assert.Equal(t, 2, code)
-	assert.Contains(t, errOut, "aicoded login: name the organisation with --org <organisation>\n")
-	code, _, errOut = aicoded("login", "--org", "Acme Corp")
+	code, _, errOut := aicoded("login", "--org", "Acme Corp")
 	assert.Equal(t, 2, code)
 	assert.Contains(t, errOut, "aicoded login: --org must name an organisation: 2 to 39 lowercase letters, digits and dashes\n")
 	code, _, _ = aicoded("login", "acme")
@@ -121,9 +115,9 @@ func TestRunLogoutWithoutThePlatform(t *testing.T) {
 	code, _, _ := aicoded("login", "--org", "acme")
 	require.Equal(t, 0, code)
 	p.Close()
-	code, out, _ := aicoded("logout")
+	code, out, _ := aicoded("logout", "--org", "acme")
 	assert.Equal(t, 0, code)
-	assert.Equal(t, "Signed out of "+p.URL+" on this computer, but the platform did not revoke the sign-in to acme: "+
+	assert.Equal(t, "Signed out of acme at "+p.URL+" on this computer, but the platform did not revoke the sign-in to acme: "+
 		"it stays valid there until it expires, within 30 days.\n", out)
 	code, _, errOut := aicoded("whoami")
 	assert.Equal(t, 1, code)
@@ -138,4 +132,64 @@ func TestRunPlatformAddress(t *testing.T) {
 		assert.Equal(t, 1, code, args)
 		assert.Contains(t, errOut, "E-CLI-005", args)
 	}
+}
+
+// inFolder makes the current folder, until the test ends, a new folder whose organisation file
+// names org at the platform at address, or that has none when org is "".
+func inFolder(t *testing.T, address, org string) string {
+	dir := t.TempDir()
+	if org != "" {
+		require.NoError(t, platform.WriteAppFile(dir, platform.AppFile{Platform: address, Org: org}))
+	}
+	t.Chdir(dir)
+	return dir
+}
+
+func TestBareLoginUsesFile(t *testing.T) {
+	p, aicoded := fakePlatform(t)
+	inFolder(t, p.URL, "beta")
+	code, out, errOut := aicoded("login")
+	require.Equal(t, 0, code, errOut)
+	assert.Contains(t, out, "To sign in to beta, open this address")
+	assert.Contains(t, out, "\nSigned in to beta as ana@acme.example.\n")
+}
+
+func TestBareLoginNoFile(t *testing.T) {
+	p, aicoded := fakePlatform(t)
+	inFolder(t, p.URL, "")
+	code, _, errOut := aicoded("login")
+	assert.Equal(t, 1, code)
+	assert.Equal(t, "E-CLI-014: no organisation for this folder, which has no .aicoded/platform.json\n"+
+		"  fix: run aicoded login --org <your organisation>, or run it in an app folder whose .aicoded/platform.json names it\n"+
+		"  docs: https://aicoded.dev/docs/errors/E-CLI-014\n", errOut)
+	assert.Empty(t, p.CLIVersions(), "nothing was sent")
+	assert.Equal(t, loginFix, strings.ReplaceAll(platform.Fix("E-CLI-014"), "`", ""), "the fix of the docs page")
+}
+
+func TestBareLogoutUsesFile(t *testing.T) {
+	p, aicoded := fakePlatform(t)
+	p.SignInOrg(t, "acme")
+	p.SignInOrg(t, "beta")
+	inFolder(t, p.URL, "beta")
+	code, out, errOut := aicoded("logout")
+	require.Equal(t, 0, code, errOut)
+	assert.Equal(t, "Signed out of beta at "+p.URL+".\n", out)
+	all, err := platform.LoadAll(p.URL)
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	assert.Equal(t, "acme", all[0].Org)
+}
+
+func TestBareLogoutNoFile(t *testing.T) {
+	p, aicoded := fakePlatform(t)
+	p.SignInOrg(t, "acme")
+	inFolder(t, p.URL, "")
+	code, _, errOut := aicoded("logout")
+	assert.Equal(t, 1, code)
+	assert.Contains(t, errOut, "E-CLI-014: no organisation for this folder")
+	assert.Contains(t, errOut, "fix: run aicoded logout --org <your organisation> or aicoded logout --all")
+
+	code, out, errOut := aicoded("logout", "--all")
+	require.Equal(t, 0, code, errOut)
+	assert.Equal(t, "Signed out of every organisation at "+p.URL+".\n", out)
 }

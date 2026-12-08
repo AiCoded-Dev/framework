@@ -30,6 +30,7 @@ func runPublish(args []string, stdout, stderr io.Writer) int {
 	summary := fs.String("m", "", "the `summary` of the change, for its change record; the commit's subject when left out")
 	release := fs.Bool("release", false, "skip the preview: once the publish passed, it goes live by itself or waits for an approver")
 	noWait := fs.Bool("no-wait", false, "print the publish's id and return, without waiting for the outcome")
+	org := fs.String("org", "", orgUsage)
 	if previewFlag(args) {
 		fmt.Fprint(stderr, "aicoded publish: --preview is gone: every publish is held for its owner's preview now; --release skips it\n\n")
 		fs.Usage()
@@ -39,7 +40,7 @@ func runPublish(args []string, stdout, stderr io.Writer) int {
 	if !ok {
 		return code
 	}
-	c, err := platformClient(stdout)
+	c, err := orgClient(dirArg(rest), *org, stdout)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -88,6 +89,9 @@ func runPublish(args []string, stdout, stderr io.Writer) int {
 	startHeld(ctx, c, sent.ID, stdout, stderr)
 	return exitOK
 }
+
+// orgUsage is the usage of the flag org of the commands that use a sign-in.
+const orgUsage = "use the sign-in to this `organisation`; the one the app's .aicoded/platform.json names by default, or the only one"
 
 // previewLimits is the line on what a preview does not do as production does.
 const previewLimits = "The preview keeps its first end, reaches no outside service that production does not reach yet, and keeps its mail in the console."
@@ -179,6 +183,7 @@ func report(p platform.Publish, stdout, stderr io.Writer) int {
 func runRelease(args []string, stdout, stderr io.Writer) int {
 	fs := newFlags("release", stderr)
 	noWait := fs.Bool("no-wait", false, "print the outcome of the request and return, without waiting for the release to go live")
+	org := fs.String("org", "", orgUsage)
 	rest, code, ok := parseArgs(fs, args, 1, 1)
 	if !ok {
 		return code
@@ -189,7 +194,7 @@ func runRelease(args []string, stdout, stderr io.Writer) int {
 		fs.Usage()
 		return exitUsage
 	}
-	c, err := platformClient(stdout)
+	c, err := orgClient(".", *org, stdout)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -222,6 +227,7 @@ func runRelease(args []string, stdout, stderr io.Writer) int {
 func runStatus(args []string, stdout, stderr io.Writer) int {
 	fs := newFlags("status", stderr)
 	asJSON := fs.Bool("json", false, "print the publish as JSON")
+	org := fs.String("org", "", orgUsage)
 	rest, code, ok := parseArgs(fs, args, 1, 1)
 	if !ok {
 		return code
@@ -232,7 +238,7 @@ func runStatus(args []string, stdout, stderr io.Writer) int {
 		fs.Usage()
 		return exitUsage
 	}
-	c, err := platformClient(stdout)
+	c, err := orgClient(".", *org, stdout)
 	if err != nil {
 		return fail(stderr, err)
 	}

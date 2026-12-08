@@ -134,7 +134,7 @@ func (c *Client) codeLogin(ctx context.Context, org string) (*oauth2.Token, erro
 	cfg := c.config("")
 	da, err := cfg.DeviceAuth(c.ctx(ctx), oauth2.SetAuthURLParam("org", org))
 	if err != nil {
-		return nil, failed("start the sign-in", err)
+		return nil, failed("start the sign-in", org, err)
 	}
 	if !visible(da.DeviceCode, 4096) || !userCode.MatchString(da.UserCode) || !visible(da.VerificationURI, 512) ||
 		!strings.HasPrefix(da.VerificationURI, c.address+"/") || da.Interval < 0 || da.Interval > 60 {
@@ -153,9 +153,9 @@ func (c *Client) codeLogin(ctx context.Context, org string) (*oauth2.Token, erro
 		return nil, ctx.Err()
 	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &re) && re.ErrorCode == "expired_token":
 		return nil, errs.New("E-CLI-008", "the code expired before the sign-in was finished",
-			"run aicoded login again, and finish the sign-in before the code expires")
+			"run aicoded login --org "+org+" --device again, and finish the sign-in before the code expires")
 	}
-	return nil, failed("finish the sign-in", err)
+	return nil, failed("finish the sign-in", org, err)
 }
 
 // credentials returns the sign-in to org that tok holds.
@@ -220,7 +220,7 @@ func (c *Client) token(ctx context.Context, stale string) (string, error) {
 	case err != nil && temporary(err):
 		return "", notRefreshed(err)
 	case err != nil:
-		return "", failed("refresh the sign-in", err)
+		return "", failed("refresh the sign-in", cr.Org, err)
 	}
 	next, err := credentials(cr.Org, tok)
 	if err != nil {
@@ -469,26 +469,26 @@ func (c *Client) ctx(ctx context.Context) context.Context {
 	return context.WithValue(ctx, oauth2.HTTPClient, c.HTTP)
 }
 
-// failed returns the error of a request to the platform's OAuth endpoints: E-CLI-011 when the
-// platform no longer accepts this aicoded, and E-CLI-006 when it refused it with another RFC 6749
-// error.
-func failed(what string, err error) error {
+// failed returns the error of a request to the platform's OAuth endpoints about a sign-in to org:
+// E-CLI-011 when the platform no longer accepts this aicoded, and E-CLI-006 when it refused it
+// with another RFC 6749 error.
+func failed(what, org string, err error) error {
 	if old := outdated(err); old != nil {
 		return old
 	}
 	var re *oauth2.RetrieveError
 	switch {
 	case errors.As(err, &re) && re.ErrorCode != "":
-		return refused(re.ErrorCode, re.ErrorDescription)
+		return refused(org, re.ErrorCode, re.ErrorDescription)
 	case errors.As(err, &re) && re.Response != nil:
 		return fmt.Errorf("%s: the platform answered %d", what, re.Response.StatusCode)
 	}
 	return fmt.Errorf("%s: %s", what, clean(err.Error(), 300))
 }
 
-// refused is E-CLI-006, quoting the platform's error and its description.
-func refused(code, description string) error {
-	fix := "run aicoded login again; if the platform refuses you again, ask your administrator"
+// refused is E-CLI-006 for a sign-in to org, quoting the platform's error and its description.
+func refused(org, code, description string) error {
+	fix := "run aicoded login --org " + org + " again; if the platform refuses you again, ask your administrator"
 	switch {
 	case code == "access_denied" &&
 		(strings.HasPrefix(description, "not in the builder group") || strings.HasPrefix(description, "not invited to")):

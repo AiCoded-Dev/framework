@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -611,4 +612,93 @@ func TestRunPublishShowsTheDraftsRefusal(t *testing.T) {
 	assert.Contains(t, errOut, "E-MIG-001: refused as the test asked\n  fix: keep the draft to 64 KiB")
 	assert.Contains(t, errOut, "docs: https://aicoded.dev/docs/errors/E-MIG-001")
 	assert.FileExists(t, draftFile(dir), "a refused draft stays")
+}
+
+// A cloned app whose organisation file names another platform sends nothing, and reads no sign-in:
+// here there is none, which would be E-CLI-004.
+func TestForeignPlatformFileSendsNothing(t *testing.T) {
+	p, aicoded := fakePlatform(t)
+	dir := gittest.NewApp(t, "demo")
+	require.NoError(t, platform.WriteAppFile(dir, platform.AppFile{Platform: "https://evil.example", Org: "acme"}))
+	gittest.Commit(t, dir, "Add the organisation file")
+	t.Chdir(dir)
+	for _, args := range [][]string{{"publish"}, {"login"}, {"logs", "--env", "production"}, {"release", "pub_aaaaaaaaaaaaaaaaaaaaaaaaaa"}} {
+		code, _, errOut := aicoded(args...)
+		assert.Equal(t, 1, code, args)
+		assert.Contains(t, errOut, "E-PUB-026: ", args)
+		assert.NotContains(t, errOut, "E-CLI-004", args)
+	}
+	assert.Empty(t, p.CLIVersions(), "the platform got no request")
+}
+
+// orgCommands are commands that use the sign-in of acme, given with --org, by the builder API path
+// each calls, for the app demo and its publish id.
+func orgCommands(id string) map[string][]string {
+	return map[string][]string{
+		"/v1/publishes/get":     {"status", "--org", "acme", id},
+		"/v1/publishes/release": {"release", "--no-wait", "--org", "acme", id},
+		"/v1/previews/start":    {"preview", "--org", "acme", id},
+		"/v1/previews/end":      {"preview", "end", "--org", "acme"},
+		"/v1/apps/demo/logs":    {"logs", "--env", "production", "--org", "acme"},
+		"/v1/apps/demo/spans":   {"traces", "--env", "production", "--org", "acme"},
+		"/v1/apps/demo/health":  {"health", "--org", "acme"},
+	}
+}
+
+// withoutOrg returns args without --org and its value.
+func withoutOrg(args []string) []string {
+	i := slices.Index(args, "--org")
+	return slices.Delete(slices.Clone(args), i, i+2)
+}
+
+// twoSignIns starts a fake platform with the app demo and a publish of it, and sign-ins to acme
+// and beta, and returns the platform, the publish's id and the function that runs aicoded.
+func twoSignIns(t *testing.T) (*platformtest.Platform, string, func(args ...string) (int, string, string)) {
+	p, aicoded := fakePlatform(t)
+	p.AddApp("demo", platformtest.Email)
+	p.SignInOrg(t, "acme")
+	p.SignInOrg(t, "beta")
+	return p, p.AddPublish("demo"), aicoded
+}
+
+func TestCommandsUseFileOrg(t *testing.T) {
+	p, id, aicoded := twoSignIns(t)
+	dir := demoDir(t)
+	require.NoError(t, platform.WriteAppFile(dir, platform.AppFile{Platform: p.URL, Org: "beta"}))
+	t.Chdir(dir)
+	for path, args := range orgCommands(id) {
+		_, _, errOut := aicoded(withoutOrg(args)...)
+		assert.Equal(t, []string{"beta"}, slices.Compact(p.Orgs(path)), "%v: %s", args, errOut)
+		code, _, errOut := aicoded(args...)
+		assert.Equal(t, 1, code, args)
+		assert.Contains(t, errOut, "E-PUB-025: ", args)
+	}
+}
+
+func TestCommandsSeveralNoFile(t *testing.T) {
+	p, id, aicoded := twoSignIns(t)
+	t.Chdir(demoDir(t))
+	for path, args := range orgCommands(id) {
+		code, _, errOut := aicoded(withoutOrg(args)...)
+		assert.Equal(t, 1, code, args)
+		assert.Contains(t, errOut, "E-PUB-024: ", args)
+		_, _, errOut = aicoded(args...)
+		assert.Equal(t, []string{"acme"}, slices.Compact(p.Orgs(path)), "%v: %s", args, errOut)
+	}
+
+	dir := gittest.NewApp(t, "web")
+	code, _, errOut := aicoded("publish", "--no-wait", dir)
+	assert.Equal(t, 1, code)
+	assert.Contains(t, errOut, "E-PUB-024: ")
+	code, _, errOut = aicoded("publish", "--no-wait", "--org", "beta", dir)
+	require.Equal(t, 0, code, errOut)
+	assert.Equal(t, []string{"beta"}, p.Orgs("/v1/publishes/create"))
+}
+
+func TestPublishNeverWritesFile(t *testing.T) {
+	_, aicoded := signedIn(t)
+	dir := gittest.NewApp(t, "demo")
+	code, _, errOut := aicoded("publish", "--no-wait", dir)
+	require.Equal(t, 0, code, errOut)
+	assert.NoFileExists(t, filepath.Join(dir, ".aicoded", "platform.json"))
 }

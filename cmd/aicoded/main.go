@@ -34,19 +34,19 @@ commands:
   dev [dir]       run every app in dir or below it (default: current directory) on a local runner (--manual <app>)
   explain [topic] print a page of the docs, such as guides/overview, changelog or E-DEV-001, or list them all
   generate [dir]  generate the code of the app in dir from pages/, rpc/ and .aicoded/services/
-  health [dir]    print the requests, latency and failures of the app in dir on the platform, by page and outside service (--env preview|production, production by default, --app, --since, --until, --json)
+  health [dir]    print the requests, latency and failures of the app in dir on the platform, by page and outside service (--env preview|production, production by default, --app, --since, --until, --json, --org)
   init <name>     create the app <name> in a new folder of that name in the current directory (--org <organisation> also writes .aicoded/platform.json, which names the app's organisation)
-  login           sign in to an organisation on the platform, in the browser or with a code (--org <organisation>, --device)
-  logout          revoke a sign-in to the platform and forget it (--org <organisation>, --all)
-  logs [dir]      print the log lines of the app in dir on the platform (--env preview|production, --app, --since, --until, --level, --trace, --limit, --json)
+  login           sign in to an organisation on the platform, in the browser or with a code (--org <organisation>, the folder's by default; --device)
+  logout          revoke a sign-in to the platform and forget it (--org <organisation>, the folder's by default; --all)
+  logs [dir]      print the log lines of the app in dir on the platform (--env preview|production, --app, --since, --until, --level, --trace, --limit, --json, --org)
   mcp [dir]       serve the AI assistant's tools for the apps in dir over MCP on stdin and stdout
   org <org> [dir] write .aicoded/platform.json in the app in dir, which names the organisation <org> whose sign-in its commands use; commit it with the app
-  preview <id>    run the publish <id> as its app's preview on the platform; preview end [dir] ends the preview of the app in dir and deletes its data
-  publish [dir]   send the commit of the app in dir to the platform's delivery pipeline, wait for the outcome and start its preview, where it is held until you release it (--app <name>, -m <summary>, --release to skip the preview, --no-wait)
-  release <id>    ask for the release of the publish <id>, held for its preview, and wait until it goes live or waits for an approver (--no-wait)
+  preview <id>    run the publish <id> as its app's preview on the platform; preview end [dir] ends the preview of the app in dir and deletes its data (--org)
+  publish [dir]   send the commit of the app in dir to the platform's delivery pipeline, wait for the outcome and start its preview, where it is held until you release it (--app <name>, -m <summary>, --release to skip the preview, --no-wait, --org <organisation>)
+  release <id>    ask for the release of the publish <id>, held for its preview, and wait until it goes live or waits for an approver (--no-wait, --org)
   rpc add <app>   let the app in the current directory call the functions of the app named <app>
-  status <id>     print the steps, problems and outcome of a publish (--json)
-  traces [dir]    print the spans of the app in dir on the platform, or of one trace (--env preview|production, --app, --since, --until, --trace, --limit, --json)
+  status <id>     print the steps, problems and outcome of a publish (--json, --org)
+  traces [dir]    print the spans of the app in dir on the platform, or of one trace (--env preview|production, --app, --since, --until, --trace, --limit, --json, --org)
   version         print the aicoded version
   whoami          print the organisation, email and scopes of each sign-in to the platform (--json)
 `

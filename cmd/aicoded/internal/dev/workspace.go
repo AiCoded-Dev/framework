@@ -55,11 +55,11 @@ type Config struct {
 	// Login prints the login link of the dev UI, which holds its access token. Without it, the
 	// line names only the dev UI's address.
 	Login bool
-	// Platform gives the migrations each app published, which aicoded dev applies to the app's
-	// database before its draft. It is asked at the app's first start, and at an explicit start or
-	// restart once its last answer is a minute old; otherwise, and with nil, they come from the
-	// app's cache.
-	Platform migrations.Platform
+	// Platform gives the migrations that the app in a folder published, which aicoded dev applies
+	// to the app's database before its draft. It is asked at the app's first start, and at an
+	// explicit start or restart once its last answer is a minute old; otherwise, and with nil,
+	// they come from the app's cache.
+	Platform func(dir string) migrations.Platform
 }
 
 // Workspace runs the apps under a folder on the local runner. Each app has a slot that
@@ -168,7 +168,7 @@ func newWorkspace(ctx context.Context, cfg Config, apps []workspace.App, l net.L
 	w.svc = Services{StateDir: cfg.State, Router: server.NewRouter(signer), Env: cfg.Dev.Env}
 	if cfg.Platform != nil {
 		w.session = newSession(cfg.Platform)
-		w.svc.Platform = w.session
+		w.svc.Platform = w.session.forDir
 	}
 	if cfg.Dev.MySQL != "" {
 		if w.svc.MySQL, err = NewMySQLAdmin(cfg.Dev.MySQL); err != nil {

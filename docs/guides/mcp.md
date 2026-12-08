@@ -80,9 +80,10 @@ The server tells the assistant to start with `howto guides/overview`, and to wor
    and a summary of the change, then calls `release_status` with the id until the publish ends,
    tells you the outcome, with whether it goes live and, once it is live, its address from
    `release.url`, and fixes its problems as it fixes those of
-   `check`. When it is not signed in (E-CLI-004), it asks you to run `aicoded login`: there is no
-   tool for signing in. A publish is held for your preview: once it passed, it starts the preview
-   with `preview_publish`, as `release_status` says, and gives you the address. It calls `release`
+   `check`. When it is not signed in (E-CLI-004), it asks you to run
+   `aicoded login --org <organisation>`: there is no tool for signing in. A publish is held for
+   your preview: once it passed, it starts the preview with `preview_publish`, as
+   `release_status` says, and gives you the address. It calls `release`
    only when you ask to release it, and passes `release: true` to `publish` only when you ask to
    publish straight to production. A new publish replaces one waiting for approval, whose card
    goes.

@@ -130,11 +130,11 @@ names, never what is not committed. Run `aicoded publish` in the app's folder, o
 the app and a summary: it runs `aicoded check --frozen` without the tests and gives a publish id.
 `aicoded status <id>`, or `release_status`, shows the steps, problems, notes (which never stop a
 publish) and outcome. Tell the developer the outcome and, once live, the address `Live at` or
-`release.url` gives; never guess one. Fix problems as with `aicoded check`. On E-CLI-004, ask the
-developer to run `aicoded login`. A publish is held for its owner's preview: once it passed, start
-the preview (`aicoded publish` does; with MCP do what `release_status`'s `next` says) and give its
-address. It is not live. Only when the developer asks: release it (`aicoded release <id>`,
-`release`), or publish straight to production (`--release`, MCP `release: true`); end a preview
+`release.url` gives; never guess one. Fix problems as with `aicoded check`. On E-CLI-004, have the
+developer run `aicoded login --org <organisation>`. A publish is held for its owner's preview: once
+it passed, start the preview (`aicoded publish` does; with MCP, per `release_status`'s `next`) and
+give its address. It is not live. Only when the developer asks: release it (`aicoded release <id>`,
+`release`), publish straight to production (`--release`, MCP `release: true`), end a preview
 (`preview_end`). Invite no one. A new publish replaces one waiting for approval, whose card goes.
 
 ## Where to read

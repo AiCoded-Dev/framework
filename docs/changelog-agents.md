@@ -4,12 +4,19 @@ Changes to the API that AI assistants build apps with. Newest first.
 
 ## Unreleased
 
-- `aicoded login` needs `--org <organisation>` every time, and keeps a sign-in per organisation
-  next to the others; signing in to an organisation again revokes only its own sign-in before.
-  `aicoded whoami` prints one line per sign-in, `<org>  <email>  <scopes>`, and `--json` prints
-  an array. `aicoded logout --org <organisation>` signs out of one organisation, `--all` out of
-  every one, and bare `logout` out of the only one. A sign-in the platform no longer refreshes
-  is deleted; its organisation is no longer remembered.
+- `aicoded login` keeps a sign-in per organisation next to the others; signing in to an
+  organisation again revokes only its own sign-in before. `aicoded whoami` prints one line per
+  sign-in, `<org>  <email>  <scopes>`, and `--json` prints an array.
+  `aicoded logout --org <organisation>` signs out of one organisation, and `--all` out of every
+  one. A sign-in the platform no longer refreshes is deleted; its organisation is no longer
+  remembered.
+- Bare `aicoded login` and `logout` no longer reuse the last organisation: they use the one the
+  current folder's `.aicoded/platform.json` names, and without the file fail with E-CLI-014; pass
+  `--org <organisation>`. `publish`, `release`, `status`, `preview`, `preview end`, `logs`,
+  `traces` and `health` use the sign-in of the organisation the app's `.aicoded/platform.json`
+  names, else the only one kept, and take `--org` to name it (E-PUB-023 to E-PUB-026). So do the
+  published migrations that `aicoded dev`, `aicoded check` and the MCP tools fetch, for each app
+  from its own folder's file.
 - `aicoded` sends its version to the platform with every request, in the header
   `Aicoded-CLI-Version`, and `aicoded version` prints the version it was installed with, or
   `(devel)`. A platform that no longer accepts this `aicoded` refuses it with E-CLI-011, whose

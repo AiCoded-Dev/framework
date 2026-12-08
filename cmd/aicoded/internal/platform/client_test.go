@@ -63,7 +63,7 @@ func TestLoginInTheBrowser(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "You can close this window and go back to the terminal.\n", <-pages)
 	assert.True(t, strings.HasPrefix(out.String(), "To sign in to acme, open this address in a browser on this computer, "+
-		"or run aicoded login --device on a computer without one:\n\n    "+p.URL+"/oauth/authorize?"), out.String())
+		"or run aicoded login --org acme --device on a computer without one:\n\n    "+p.URL+"/oauth/authorize?"), out.String())
 
 	cr, err := platform.Load(p.URL, "acme")
 	require.NoError(t, err)
@@ -158,7 +158,7 @@ func TestLoginRefused(t *testing.T) {
 		{"access_denied", "not invited to acme", "access_denied: not invited to acme",
 			"ask your administrator to add you to the builder group"},
 		{"server_error", "the sign-in failed\x1b[2J on the server", "server_error: the sign-in failed?[2J on the server",
-			"run aicoded login again"},
+			"run aicoded login --org acme again"},
 	} {
 		p := platformtest.New(t)
 		c, _, pages := newClient(t, p)

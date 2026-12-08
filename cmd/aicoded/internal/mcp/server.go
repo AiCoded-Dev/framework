@@ -39,7 +39,7 @@ Work in this loop:
    the status is passed, failed, refused or error, tell the person the outcome, with the release
    of a publish that passed (Pre-approved, Needs approval and why, or Not released) and, once it
    is live, the address in release.url, and fix its problems as you fix check's. Never guess an
-   address. On E-CLI-004, ask the person to run aicoded login.
+   address. On E-CLI-004, ask the person to run aicoded login --org <organisation>.
    A publish is held for the person's preview: once it passed, release_status's next says to
    start its preview with preview_publish; give the person the preview's url. It is not live.
    Call release with the publish id only when the person asks to release it, and pass release

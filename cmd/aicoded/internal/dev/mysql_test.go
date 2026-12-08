@@ -19,6 +19,9 @@ import (
 	"aicoded.dev/framework/cmd/aicoded/internal/devapi"
 	"aicoded.dev/framework/cmd/aicoded/internal/devconfig"
 	"aicoded.dev/framework/cmd/aicoded/internal/migrations"
+	"aicoded.dev/framework/cmd/aicoded/internal/platform"
+	"aicoded.dev/framework/cmd/aicoded/internal/platform/platformtest"
+	"aicoded.dev/framework/cmd/aicoded/internal/testhome"
 	"aicoded.dev/framework/internal/errs"
 	"aicoded.dev/framework/internal/testmysql"
 	"aicoded.dev/framework/manifest"
@@ -379,6 +382,11 @@ func (p platformAnswers) Migrations(context.Context, string) ([]migrate.Step, er
 	return p.steps, p.err
 }
 
+// always returns a Config.Platform that gives p for the app in every folder.
+func always(p migrations.Platform) func(string) migrations.Platform {
+	return func(string) migrations.Platform { return p }
+}
+
 // sqlWorkspace returns a workspace folder with one app, of a new name, that declares sqldb and
 // has text as its draft, and the app's name and folder.
 func sqlWorkspace(t *testing.T, text string) (root, app, dir string) {
@@ -396,7 +404,7 @@ func TestWorkspaceAppliesPublishedMigrations(t *testing.T) {
 	root, app, dir := sqlWorkspace(t, "CREATE TABLE tags (v TEXT);\n")
 	published := migrations.Append(nil, "pub_aaaaaaaaaaaaaaaaaaaaaaaaaa", []string{"CREATE TABLE notes (v TEXT)"})
 	var out syncBuffer
-	w, err := Open(t.Context(), Config{Root: root, State: t.TempDir(), Out: &out, Platform: platformAnswers{steps: published},
+	w, err := Open(t.Context(), Config{Root: root, State: t.TempDir(), Out: &out, Platform: always(platformAnswers{steps: published}),
 		Dev: devconfig.Workspace{MySQL: testmysql.DSN(t), Apps: map[string]devconfig.AppValues{app: helloValues}}})
 	require.NoError(t, err)
 	t.Cleanup(w.Close)
@@ -419,7 +427,7 @@ func TestWorkspaceWarnsWithoutThePlatform(t *testing.T) {
 	requireGo(t)
 	root, app, _ := sqlWorkspace(t, "CREATE TABLE tags (v TEXT);\n")
 	var out syncBuffer
-	w, err := Open(t.Context(), Config{Root: root, State: t.TempDir(), Out: &out, Platform: platformAnswers{err: errors.New("down")},
+	w, err := Open(t.Context(), Config{Root: root, State: t.TempDir(), Out: &out, Platform: always(platformAnswers{err: errors.New("down")}),
 		Dev: devconfig.Workspace{MySQL: testmysql.DSN(t), Apps: map[string]devconfig.AppValues{app: helloValues}}})
 	require.NoError(t, err)
 	t.Cleanup(w.Close)
@@ -481,7 +489,7 @@ func TestWorkspaceAsksThePlatformOnce(t *testing.T) {
 	requireGo(t)
 	root, app, _ := sqlWorkspace(t, "CREATE TABLE tags (v TEXT);\n")
 	p := &counted{}
-	w, err := Open(t.Context(), Config{Root: root, State: t.TempDir(), Out: io.Discard, Platform: p,
+	w, err := Open(t.Context(), Config{Root: root, State: t.TempDir(), Out: io.Discard, Platform: always(p),
 		Dev: devconfig.Workspace{MySQL: testmysql.DSN(t), Apps: map[string]devconfig.AppValues{app: helloValues}}})
 	require.NoError(t, err)
 	t.Cleanup(w.Close)
@@ -494,4 +502,45 @@ func TestWorkspaceAsksThePlatformOnce(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, devapi.Running, st.State)
 	assert.Equal(t, int32(2), p.n.Load())
+}
+
+// Each app of a workspace gets the migrations it published with the sign-in of the organisation
+// its own organisation file names.
+func TestWorkspaceMigrationsPerApp(t *testing.T) {
+	requireGo(t)
+	dsn := testmysql.DSN(t)
+	testhome.Set(t)
+	p := platformtest.New(t)
+	t.Setenv("AICODED_PLATFORM", p.URL)
+	root := t.TempDir()
+	apps := map[string]string{}
+	for _, org := range []string{"acme", "beta"} {
+		app := testApp()
+		drop(t, testmysql.Admin(t), app)
+		dir := copyHello(t, filepath.Join(root, app), app)
+		writeFile(t, filepath.Join(dir, manifest.FileName), "app: "+app+"\naudience: {internal: [everyone]}\nsettings: [greeting]\nsecrets: [token]\n"+
+			"data:\n  - source: sqldb\n")
+		require.NoError(t, platform.WriteAppFile(dir, platform.AppFile{Platform: p.URL, Org: org}))
+		p.AddApp(app, platformtest.Email)
+		p.SetMigrations(app, migrations.Append(nil, "pub_aaaaaaaaaaaaaaaaaaaaaaaaaa", []string{"CREATE TABLE " + org + " (v TEXT)"})...)
+		apps[app] = org
+	}
+	p.SignInOrg(t, "acme")
+	p.SignInOrg(t, "beta")
+	values := map[string]devconfig.AppValues{}
+	for app := range apps {
+		values[app] = helloValues
+	}
+	w, err := Open(t.Context(), Config{Root: root, State: t.TempDir(), Out: io.Discard, Platform: PlatformFor,
+		Dev: devconfig.Workspace{MySQL: dsn, Apps: values}})
+	require.NoError(t, err)
+	t.Cleanup(w.Close)
+	for app, org := range apps {
+		require.Equal(t, devapi.Running, appState(t, w, app).State, app)
+		var n int
+		require.NoError(t, testmysql.Admin(t).QueryRowContext(t.Context(),
+			"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = ? AND table_name = ?", dbName(app, "dev"), org).Scan(&n))
+		assert.Equal(t, 1, n, "%s has the table its own publish made", app)
+	}
+	assert.ElementsMatch(t, []string{"acme", "beta"}, p.Orgs("/v1/apps/migrations"))
 }

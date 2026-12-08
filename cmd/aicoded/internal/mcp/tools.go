@@ -465,7 +465,7 @@ func (s *server) publish(ctx context.Context, in publishIn) (publishOut, error) 
 	if err != nil {
 		return publishOut{}, err
 	}
-	c, err := s.platformClient()
+	c, err := s.platformClient(app[0].Dir)
 	if err != nil {
 		return publishOut{}, err
 	}
@@ -514,7 +514,7 @@ func (s *server) releaseStatus(ctx context.Context, in releaseStatusIn) (release
 	if !platform.PublishID.MatchString(in.ID) {
 		return releaseStatusOut{}, errors.New("the id of a publish is pub_ and 26 lowercase letters and digits")
 	}
-	c, err := s.platformClient()
+	c, err := s.platformClient(s.dir)
 	if err != nil {
 		return releaseStatusOut{}, err
 	}
@@ -547,7 +547,7 @@ func (s *server) release(ctx context.Context, in releaseIn) (releaseOut, error) 
 	if !platform.PublishID.MatchString(in.Publish) {
 		return releaseOut{}, errors.New("the id of a publish is pub_ and 26 lowercase letters and digits")
 	}
-	c, err := s.platformClient()
+	c, err := s.platformClient(s.dir)
 	if err != nil {
 		return releaseOut{}, err
 	}
@@ -597,7 +597,7 @@ func (s *server) previewPublish(ctx context.Context, in previewPublishIn) (previ
 	if !platform.PublishID.MatchString(in.Publish) {
 		return previewOut{}, errors.New("the id of a publish is pub_ and 26 lowercase letters and digits")
 	}
-	c, err := s.platformClient()
+	c, err := s.platformClient(s.dir)
 	if err != nil {
 		return previewOut{}, err
 	}
@@ -616,7 +616,7 @@ func (s *server) previewEnd(ctx context.Context, in appIn) (previewEndOut, error
 	if err := validApp(in.App, false); err != nil {
 		return previewEndOut{}, err
 	}
-	c, err := s.platformClient()
+	c, err := s.platformClient(s.appDir(in.App))
 	if err != nil {
 		return previewEndOut{}, err
 	}
@@ -626,13 +626,28 @@ func (s *server) previewEnd(ctx context.Context, in appIn) (previewEndOut, error
 	return previewEndOut{App: in.App, Ended: true}, nil
 }
 
-// platformClient returns a client of the platform that AICODED_PLATFORM names.
-func (s *server) platformClient() (*platform.Client, error) {
+// platformClient returns a client of the platform that AICODED_PLATFORM names, with the sign-in
+// that the commands of the app in dir use, as platform.SignedIn picks it.
+func (s *server) platformClient(dir string) (*platform.Client, error) {
 	address, err := platform.Address()
 	if err != nil {
 		return nil, err
 	}
-	return platform.New(address, s.logs), nil
+	return platform.SignedIn(address, dir, "", s.logs)
+}
+
+// appDir returns the folder of the app name in the workspace, or the workspace's folder when it
+// has no app of that name.
+func (s *server) appDir(name string) string {
+	apps, err := workspace.Apps(s.dir)
+	if err == nil {
+		for _, a := range apps {
+			if a.Name == name {
+				return a.Dir
+			}
+		}
+	}
+	return s.dir
 }
 
 // validApp refuses, with E-DEV-014, a name that no app can have. An empty name passes when the

@@ -11,7 +11,8 @@ straight to production, and the codes.
 Publishing uses your sign-in to the platform: run `aicoded login --org <organisation>` once, as
 [the tools](tools.md) explain. Without a sign-in, or with one that has ended, `aicoded publish`
 and `aicoded status` fail with E-CLI-004. Signing in needs a person and a browser, so an AI
-assistant asks you to run `aicoded login`.
+assistant asks you to run `aicoded login --org <organisation>`. In the folder of an app whose
+`.aicoded/platform.json` names its organisation, `aicoded login` alone signs in to that one.
 
 The first publish of an app's name creates the app in your organisation, with you as its owner.
 Only its owner publishes it again: another builder's app is E-PUB-005, and an app that an

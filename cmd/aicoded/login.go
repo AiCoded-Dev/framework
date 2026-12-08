@@ -25,6 +25,12 @@ func platformClient(stdout io.Writer) (*platform.Client, error) {
 	return platform.New(address, stdout), nil
 }
 
+// The fixes of E-CLI-014 for bare aicoded login and logout.
+const (
+	loginFix  = "run aicoded login --org <your organisation>, or run it in an app folder whose .aicoded/platform.json names it"
+	logoutFix = "run aicoded logout --org <your organisation> or aicoded logout --all, or run it in an app folder whose .aicoded/platform.json names it"
+)
+
 // runLogin runs aicoded login with the arguments after the command.
 func runLogin(args []string, stdout, stderr io.Writer) int {
 	fs := newFlags("login", stderr)
@@ -38,18 +44,20 @@ func runLogin(args []string, stdout, stderr io.Writer) int {
 		fs.Usage()
 		return exitUsage
 	}
-	c, err := platformClient(stdout)
+	address, err := platform.Address()
 	if err != nil {
 		return fail(stderr, err)
 	}
+	name := *org
+	if name == "" {
+		if name, err = folderOrg(address, loginFix); err != nil {
+			return fail(stderr, err)
+		}
+	}
+	c := platform.New(address, stdout)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	cr, err := c.Login(ctx, *org, *device)
-	if errors.Is(err, platform.ErrNoOrg) {
-		fmt.Fprint(stderr, "aicoded login: name the organisation with --org <organisation>\n\n")
-		fs.Usage()
-		return exitUsage
-	}
+	cr, err := c.Login(ctx, name, *device)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -86,23 +94,22 @@ func runLogout(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	c := platform.New(address, stdout)
-	what := address
+	var what string
 	switch {
 	case *all:
 		what = "every organisation at " + address
 		err = c.LogoutAll(ctx)
-	case *org != "":
-		what = *org + " at " + address
-		err = c.Logout(ctx, *org)
 	default:
-		err = c.Logout(ctx, "")
+		name := *org
+		if name == "" {
+			if name, err = folderOrg(address, logoutFix); err != nil {
+				return fail(stderr, err)
+			}
+		}
+		what = name + " at " + address
+		err = c.Logout(ctx, name)
 	}
 	switch {
-	case errors.Is(err, platform.ErrSeveralSignIns):
-		fmt.Fprint(stderr, "aicoded logout: signed in to several organisations: name one with --org <organisation>, "+
-			"or sign out of all with --all\n\n")
-		fs.Usage()
-		return exitUsage
 	case errs.Code(err) == "E-CLI-004":
 		fmt.Fprintf(stdout, "Not signed in to %s.\n", what)
 	case errors.Is(err, platform.ErrNotRevoked):
