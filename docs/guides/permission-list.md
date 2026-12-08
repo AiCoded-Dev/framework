@@ -48,7 +48,7 @@ or left empty, is not stated.
 
 - `app` is the app's name: 2 to 63 lowercase letters, digits and dashes, starting with a letter
   and not ending with a dash (E-MAN-004). It gives the app its address in `aicoded dev`, and other
-  apps, `dev.yaml` and the `aicoded mcp` tools name the app by it.
+  apps, `dev.yaml`, the `aicoded` commands and the aicoded.cloud MCP's tools name the app by it.
 - `class` names the app type the app belongs to, which security defines: lower-case letters,
   digits and dashes, starting with a letter, such as `internal-tool` (E-MAN-015). Left out, the
   app is an Internal tool, `internal-tool`; see [app types](app-types.md).

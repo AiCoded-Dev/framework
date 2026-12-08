@@ -4,4 +4,4 @@
 and another person there owns an app with this name already, so you cannot publish under it.
 Nothing was created.
 
-**Fix:** choose another name, or ask the app's owner to hand it over.
+**Fix:** choose another name.

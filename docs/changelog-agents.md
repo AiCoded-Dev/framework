@@ -2,8 +2,48 @@
 
 Changes to the API that AI assistants build apps with. Newest first.
 
-## Unreleased
+## v0.18.0
 
+- The aicoded.cloud MCP, at `https://api.aicoded.cloud/mcp`, is where an AI assistant starts. It
+  signs the person in with OAuth, once for every organisation where they are a builder, and has
+  the tools `orgs`, `apps`, `app_create`, `cli_login`, `release_status`, `release`,
+  `preview_start`, `preview_end`, `logs`, `traces`, `trace`, `health` and `howto`. Each tool that
+  acts in an organisation takes `org`, its slug from `orgs`; with several, ask the person which
+  one. `app_create(org, name)` returns the steps of a new app and records nothing; `release`,
+  `preview_start` and `preview_end` take `publish` or `app` as `aicoded release`, `preview` and
+  `preview end` do; `logs`, `traces`, `trace` and `health` read `env` `preview` or `production`.
+  No tool runs a shell or takes a path: `check`, `dev`, `what-broke`, `describe` and `publish` run
+  with the `aicoded` CLI in the assistant's shell. New codes: E-MCP-001 (no access to an
+  organisation of that name, the same text whether or not it exists), E-MCP-002 (more than 120
+  calls a minute), E-MCP-003 (more than 10 sign-in codes an hour), E-MCP-004 (an app name someone
+  else owns), E-MCP-005 (not an app name), E-MCP-006 (a refusal of the platform with no code of
+  its own), E-MCP-007 (an argument that is not valid) and E-MCP-008 (an app you do not own, the
+  same text whether or not it exists). `guides/assistant-setup` connects Claude Code, Codex and
+  Cursor, and `guides/remote-mcp`, which replaces `guides/mcp`, lists the tools and the flows.
+- The platform names one framework version as the current one. Every `howto` answer starts with
+  `Docs of aicoded <version>.`, and `app_create` names
+  `go install aicoded.dev/framework/cmd/aicoded@<version>`: install it when `aicoded version`
+  prints another, and upgrade an older app first, with `go get aicoded.dev/framework@<version>`
+  and `go mod tidy`; a publish of a version the platform no longer builds fails with E-GATE-007.
+- `aicoded mcp` is deprecated and goes in the next release; its instructions now start by saying
+  so. Connect the assistant to the aicoded.cloud MCP and run the CLI in its shell instead: the
+  local tools `app_create`, `check`, `preview`, `what_broke`, `describe`, `mail_list`, `mail_get`,
+  `mail_receive` and `publish` become `aicoded init --org`, `aicoded check`,
+  `aicoded dev --detach` and `aicoded dev restart <app>`, `aicoded what-broke`, `aicoded describe`,
+  `aicoded mail list`, `mail get` and `mail receive`, and `aicoded publish`; `logs`, `traces` and
+  `trace` of `aicoded dev` become `aicoded logs --env dev` and `aicoded traces --env dev`; and
+  `release_status`, `release`, `preview_end` and the platform's `logs`, `traces`, `trace` and
+  `health` become the MCP's tools of those names, with `org`. `preview_publish` becomes the MCP's
+  `preview_start`, and `release_status` takes `publish` where it took `id`. The MCP's
+  `release_status` does not delete the draft a passed publish carried: `aicoded status <id>` in
+  the app's folder or the next `aicoded publish` does.
+- `aicoded init --org <organisation> <name>` also writes `.aicoded/platform.json`,
+  `{"platform": "<address>", "org": "<organisation>"}`, which names the app's organisation and is
+  committed with the app; without `--org` it writes none. `aicoded org <organisation> [dir]`
+  writes it in an existing app folder, and refuses a folder without `aicoded.yaml`. No other
+  command writes it. A file `aicoded` cannot read, such as a link, one over 4 KiB or one that is
+  not one JSON object with a platform and an organisation, is E-PUB-027; rewrite it with
+  `aicoded org`.
 - `aicoded what-broke [--app <name>] [--json]` prints the problems of failed apps, the last error
   log lines and the last failed spans of the running `aicoded dev`. `aicoded mail list <app>`,
   `mail get <app> <id>` and `mail receive <app> --from <address> --subject <subject> --text <text>`
@@ -43,6 +83,9 @@ Changes to the API that AI assistants build apps with. Newest first.
   `Aicoded-CLI-Version`, and `aicoded version` prints the version it was installed with, or
   `(devel)`. A platform that no longer accepts this `aicoded` refuses it with E-CLI-011, whose
   message names the `go install` command of the version to install; the sign-in is kept.
+
+## v0.17.0 and earlier
+
 - Your domain: `domains` in the permission list lists the app's own addresses under the
   organisation's domain, `production` for the app's and `preview` for its preview's, such as
   `domains: {production: [rooms.acme.example], preview: [beta.rooms.acme.example]}`. Each list

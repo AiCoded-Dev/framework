@@ -191,7 +191,7 @@ right thing:
 - E-GATE-035 and E-GATE-037: the `personal-data` step.
 - E-GATE-038: a page the attacks did not reach, a note.
 
-`aicoded explain <code>` prints the page of each, as does the `howto` tool of `aicoded mcp`.
+`aicoded explain <code>` prints the page of each, as does the aicoded.cloud MCP's `howto`.
 
 ## See also
 

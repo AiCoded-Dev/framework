@@ -23,7 +23,8 @@ import (
 // Version is the aicoded version the server reports to its clients.
 var Version = "devel"
 
-const instructions = `This server builds and runs apps made with the aicoded framework in one folder.
+const instructions = `aicoded mcp is deprecated and goes in the next release: connect your assistant to https://api.aicoded.cloud/mcp and use the aicoded CLI.
+This server builds and runs apps made with the aicoded framework in one folder.
 Start with howto guides/overview, which explains how an app works. howto with no topic lists
 every page of the docs with its summary. The pages are also the resources aicoded://docs/<path>,
 aicoded://changelog and aicoded://errors/<CODE>.

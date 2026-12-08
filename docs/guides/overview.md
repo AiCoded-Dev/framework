@@ -116,14 +116,15 @@ live values or page calls also opens one live connection. It runs the same acces
 
 | Command | What it does |
 |---|---|
-| `aicoded init <name>` | creates an app in a new folder |
-| `aicoded dev [dir]` | runs every app in the folder on a local runner, and rebuilds an app when its files change |
+| `aicoded init [--org <organisation>] <name>` | creates an app in a new folder |
+| `aicoded dev [dir]` | runs every app in the folder on a local runner, and rebuilds an app when its files change; `--detach` runs it in the background |
+| `aicoded what-broke [dir]` | lists the problems of failed apps, the last error log lines and the last failed spans in `aicoded dev` |
 | `aicoded generate [dir]` | writes the generated files of one app |
 | `aicoded check [dir]` | generates, builds, vets, lints and tests every app, and lists every problem with its fix |
 | `aicoded describe [dir]` | summarises what every app serves, calls and reaches, and its size |
 | `aicoded explain [topic]` | prints a page of the docs, such as this guide or the page of an error code, or lists them |
 | `aicoded rpc add <app>` | lets the app in this folder call the functions of `<app>` |
-| `aicoded mcp [dir]` | gives your AI assistant these tools over MCP |
+| `aicoded login`, `aicoded publish` | sign in to your organisation and send an app to the platform; see [publishing](publishing.md) |
 | `aicoded version` | prints the version of `aicoded` |
 
 ## Pages
@@ -160,11 +161,15 @@ live values or page calls also opens one live connection. It runs the same acces
 - [Telemetry](telemetry.md): logs and trace spans, with no personal data.
 - [Calls between apps](calls-between-apps.md): serving and calling functions of other apps.
 - [aicoded dev](dev.md): running the apps on your computer, `dev.yaml`, personas and the dev UI.
-- [Tools](tools.md): `init`, `generate`, `check`, `describe`, `explain`, `rpc add`, `login`,
-  `publish` and `status`.
+- [Tools](tools.md): `init`, `org`, `generate`, `check`, `describe`, `explain`, `rpc add`,
+  `what-broke`, `mail`, `login`, `publish`, `status`, `release`, `preview`, `logs`, `traces` and
+  `health`.
 - [Rules for app code](rules.md): what `aicoded check` refuses in app code, what to write
   instead, and the error code of each rule.
-- [MCP](mcp.md): the tools your AI assistant uses.
+- [Connect your AI assistant](assistant-setup.md): adding the aicoded.cloud MCP to Claude Code,
+  Codex and Cursor.
+- [The aicoded.cloud MCP](remote-mcp.md): the tools your AI assistant uses next to the
+  `aicoded` commands: organisations, apps, the CLI's sign-in, releases, previews, logs and docs.
 - [Publishing](publishing.md): sending an app to the platform's delivery pipeline, what the
   commit holds, and reading the outcome.
 - [Simulated attacks](simulated-attacks.md): how the delivery pipeline attacks the running app,

@@ -3,9 +3,9 @@
 Open Go framework for building company web apps with AI assistants. Pages are rendered on the
 server from templates that compile to type-checked Go, and every page has an access rule.
 Building blocks give an app the viewer's identity, its own SQL database, file stores, mail,
-settings, secrets, telemetry and calls to other apps, with no password or key in the app. A CLI,
-a local runner and a local MCP server come with it; queues, schedules, outbound HTTP and a test
-kit come later.
+settings, secrets, telemetry, outside services and calls to other apps, with no password or key
+in the app. A CLI and a local runner come with it, which AI assistants run in their own shell next
+to the aicoded.cloud MCP; queues, schedules and a test kit come later.
 
 Module: `aicoded.dev/framework`
 
@@ -17,6 +17,10 @@ You need Go 1.26 or later and Chrome. `go install` puts `aicoded` in `$(go env G
 which must be on your `PATH`. `aicoded` from v0.3.0 on, and every app, need Go 1.26: with the
 default `GOTOOLCHAIN=auto` an older go command downloads it, and with `GOTOOLCHAIN=local` it
 refuses.
+
+With an AI assistant, connect it to the aicoded.cloud MCP, as
+[connect your AI assistant](docs/guides/assistant-setup.md) shows, and ask it for an app: it
+installs `aicoded` and does the rest. By hand:
 
 ```sh
 go install aicoded.dev/framework/cmd/aicoded@latest   # the released aicoded
@@ -46,7 +50,7 @@ how to change its page and how to check it.
 ## Docs
 
 The docs live in `docs/` and are built into `aicoded`: `aicoded explain <topic>` prints one
-offline, and the `howto` tool of `aicoded mcp` gives the same pages to your AI assistant.
+offline, and the `howto` tool of the aicoded.cloud MCP gives the same pages to your AI assistant.
 [llms.txt](llms.txt) lists them all.
 
 - [Guides](docs/guides/overview.md), starting with the overview of how an app works:
@@ -54,8 +58,8 @@ offline, and the `howto` tool of `aicoded mcp` gives the same pages to your AI a
     forms, live values, page calls, assets, the TypeScript API, the web API and the request
     pipeline;
   - building blocks, calls and tools: the permission list, the SQL database, file stores, mail,
-    settings and secrets, telemetry, calls between apps, `aicoded dev`, the tools, MCP,
-    publishing and the simulated attacks.
+    settings and secrets, telemetry, calls between apps, `aicoded dev`, the tools, connecting
+    your AI assistant, the aicoded.cloud MCP, publishing and the simulated attacks.
 - [Error catalogue](docs/errors/README.md): every error code, with its fix.
 - [Examples](examples/README.md): people, a staff directory; contacts, the app it calls; and
   room-maintenance, a list of tickets with an ownership check.

@@ -1,14 +1,16 @@
 # Tools: the aicoded commands
 
 `aicoded` creates apps, generates their code, checks them, describes them, explains its errors
-and docs, connects apps that call each other, signs you in to the platform, publishes apps to it
-and runs their previews there. Every problem it reports has a code, a `file:line` where there is one, a one-line fix and
-a docs link.
+and docs, connects apps that call each other, runs them on your computer and reads what went wrong
+there, signs you in to the platform, publishes apps to it and runs their previews there. Your AI
+assistant runs these commands in its own shell. Every problem it reports has a code, a
+`file:line` where there is one, a one-line fix and a docs link.
 
 ## The commands
 
 ```text
-aicoded init <name>
+aicoded init [--org <organisation>] <name>
+aicoded org <organisation> [dir]
 aicoded generate [dir]
 aicoded check [--frozen] [--no-tests] [--json] [--app <name>] [dir]
 aicoded describe [--json] [--app <name>] [dir]
@@ -19,30 +21,43 @@ aicoded dev --detach [--manual <app>] [dir]
 aicoded dev status [dir]
 aicoded dev restart <app> [dir]
 aicoded dev stop [dir]
-aicoded mcp [dir]
-aicoded login --org <organisation> [--device]
+aicoded what-broke [--app <name>] [--json] [dir]
+aicoded mail list <app> [--limit <n>] [--json]
+aicoded mail get <app> <id> [--json]
+aicoded mail receive <app> --from <address> [--subject <subject>] [--text <text>]
+aicoded login [--org <organisation>] [--device]
+aicoded login --begin
+aicoded login --code <code>
 aicoded logout [--org <organisation> | --all]
 aicoded whoami [--json]
-aicoded publish [--app <name>] [-m <summary>] [--release] [--no-wait] [dir]
-aicoded status [--json] <id>
-aicoded release [--no-wait] <id>
-aicoded preview <id>
-aicoded preview end [dir]
-aicoded logs --env <env> [--app <name>] [--since <time>] [--until <time>] [--level <level>] [--trace <id>] [--limit <n>] [--json] [dir]
-aicoded traces --env <env> [--app <name>] [--since <time>] [--until <time>] [--trace <id>] [--limit <n>] [--json] [dir]
-aicoded health [--env <env>] [--app <name>] [--since <time>] [--until <time>] [--json] [dir]
+aicoded publish [--app <name>] [-m <summary>] [--release] [--no-wait] [--org <organisation>] [dir]
+aicoded status [--json] [--org <organisation>] <id>
+aicoded release [--no-wait] [--org <organisation>] <id>
+aicoded preview [--org <organisation>] <id>
+aicoded preview end [--org <organisation>] [dir]
+aicoded logs --env <env> [--app <name>] [--since <time>] [--until <time>] [--level <level>] [--trace <id>] [--contains <text>] [--limit <n>] [--json] [--org <organisation>] [dir]
+aicoded traces --env <env> [--app <name>] [--since <time>] [--until <time>] [--trace <id>] [--limit <n>] [--json] [--org <organisation>] [dir]
+aicoded health [--env <env>] [--app <name>] [--since <time>] [--until <time>] [--json] [--org <organisation>] [dir]
 aicoded version
 ```
 
 `dir` is the current folder by default. `aicoded` exits with 0 when it succeeds, 1 when it
 reports a problem and 2 when the command line is not valid. `aicoded dev` has its own guide,
-[aicoded dev](dev.md), and `aicoded mcp` too, [MCP](mcp.md).
+[aicoded dev](dev.md). Next to these commands your AI assistant uses the aicoded.cloud MCP, for
+your organisations and apps, the sign-in of `aicoded`, releases, previews and the platform's logs:
+see [the aicoded.cloud MCP](remote-mcp.md).
 
 ## aicoded init
 
-`aicoded init <name>` creates an app in a new folder `<name>`: `go.mod`, a permission list with
-`app: <name>` and an audience of everyone in the company, `main.go`, one page and `AGENTS.md`, the
-rules for AI assistants that build the app. It then runs `aicoded generate` and `go mod tidy`.
+`aicoded init [--org <organisation>] <name>` creates an app in a new folder `<name>`: `go.mod`, a
+permission list with `app: <name>` and an audience of everyone in the company, `main.go`, one
+page and `AGENTS.md`, the rules for AI assistants that build the app. It then runs
+`aicoded generate` and `go mod tidy`.
+
+- `--org` also writes `.aicoded/platform.json`, which names the platform and the organisation the
+  app is built for; see [the app's organisation](#the-apps-organisation). The aicoded.cloud MCP's
+  `app_create` gives this command with the organisation filled in. Without `--org` it writes no
+  such file.
 
 - The name is 2 to 63 lowercase letters, digits and dashes, starting with a letter and ending
   with a letter or digit, and no folder there may have it (E-CLI-002).
@@ -56,6 +71,40 @@ rules for AI assistants that build the app. It then runs `aicoded generate` and 
   An `aicoded` that knows neither refuses (E-CLI-003).
 - When `go mod tidy` fails, often for want of a network, `aicoded init` removes the new folder
   (E-CHK-006).
+
+## aicoded org
+
+`aicoded org <organisation> [dir]` writes `.aicoded/platform.json` in the app in `dir`, the
+folder that holds its `aicoded.yaml`, with the platform's address and the organisation, and
+prints `aicoded org: <path> names <organisation> at <address>; commit it with the app`. A folder
+without `aicoded.yaml` is a command line that is not valid. Commit the file: it holds no secret,
+and everyone who works on the app then uses the same organisation. No other command but
+`aicoded init --org` writes it.
+
+## The app's organisation
+
+The commands that work with an app on the platform, `publish`, `status`, `release`, `preview`,
+`preview end`, `logs`, `traces` and `health`, use the sign-in to one organisation, the first of:
+
+1. the one `--org` names;
+2. the one the app's `.aicoded/platform.json` names, in the app's folder, or in the current
+   folder for `status`, `release` and `preview <id>`;
+3. the only organisation you are signed in to.
+
+- No sign-in to that organisation is E-PUB-023: ask your assistant for a code, or run
+  `aicoded login --org <organisation>`.
+- Several sign-ins and no file and no `--org` is E-PUB-024: pass `--org`, or run
+  `aicoded org <organisation>` and commit the file.
+- An `--org` other than the file's is E-PUB-025.
+- A file that names another platform than the one `aicoded` connects to is E-PUB-026: the address
+  in the file never chooses where `aicoded` connects, which `AICODED_PLATFORM` does, so an app
+  copied from elsewhere cannot send your sign-in or a publish to another host.
+- A file that `aicoded` cannot read, such as a symbolic link or one that is not one small JSON
+  object, is E-PUB-027.
+
+Each of these stops the command before it sends anything. The published migrations that
+`aicoded dev` and `aicoded check` fetch use the same rule, without `--org`, for each app from its
+own folder.
 
 ## aicoded generate
 
@@ -92,7 +141,7 @@ folder, or the one named.
   `-count=1`: a result in the go command's test cache never stands for a run.
 - With `--no-tests` it skips the tests and does not probe `-race`; every other step runs. The
   report says so: `no_tests` is `true` in JSON, and the text ends with
-  `tests did not run (--no-tests)`. The `check` tool of `aicoded mcp` always runs the tests.
+  `tests did not run (--no-tests)`.
 - `--json` prints the same report as JSON.
 - It exits with 1 on any problem.
 
@@ -204,6 +253,34 @@ and need no network. An unknown topic is E-CLI-001.
 `<app>`: it copies that app's snapshot to `.aicoded/services/<app>.json` and generates the client
 `services/<app>/client_gen.go`. See [calls between apps](calls-between-apps.md).
 
+## aicoded what-broke
+
+`aicoded what-broke [--app <name>] [--json] [dir]` prints what went wrong in the `aicoded dev`
+that runs for `dir`: the problems of each app that failed, with code, `file:line`, fix and docs
+link, then the last error log lines and the last failed spans, each after its app, as
+`aicoded logs` and `aicoded traces` print them. `--app` keeps one app, and `--json` prints
+`problems`, `errors` and `failed_spans`. With nothing wrong it prints
+`Nothing broke in aicoded dev.` Without a running `aicoded dev` it fails with E-DEV-022: run
+`aicoded dev --detach`.
+
+## aicoded mail
+
+`aicoded dev` catches the mail its apps send, and keeps each app's mailbox. These commands read
+and fill it, in the `aicoded dev` that runs for the current folder, and fail with E-DEV-022
+without one:
+
+- `aicoded mail list <app>` lists the app's caught mail and mailbox, newest first, with each
+  message's `id`, folder, time, sender, recipients and subject: 100 messages by default, and up
+  to 1000 with `--limit`. `--json` prints them as JSON.
+- `aicoded mail get <app> <id>` prints one message: its headers, the names of its attachments,
+  its text and its HTML. `--json` prints it as JSON.
+- `aicoded mail receive <app> --from <address> --subject <subject> --text <text>` delivers a test
+  message to the app's inbox, as if it had arrived by mail, and prints its id. `--from` must be
+  given.
+
+Apps are named by the `app:` line of their `aicoded.yaml`, never by a folder. See
+[mail](mail.md).
+
 ## aicoded login
 
 `aicoded login --org <organisation> [--device]` signs you in to the platform, as a builder of
@@ -251,7 +328,9 @@ command waits at most 30 seconds for its turn, and then fails with an error that
 `https` address, with or without `:443`, or `http://127.0.0.1:<port>` for a platform on this
 computer (E-CLI-005).
 
-There is no MCP tool for signing in: it needs a person and a browser.
+Your AI assistant signs `aicoded` in with `--begin`, the MCP's `cli_login` and `--code`, as above,
+and needs no browser for it; see [the aicoded.cloud MCP](remote-mcp.md). The browser sign-in is
+for you, when you work without an assistant.
 
 ## aicoded logout
 
@@ -355,14 +434,19 @@ the app is running.
 
 ## aicoded logs
 
-`aicoded logs --env <env> [dir]` prints the log lines of an app on the platform, oldest first, as
+`aicoded logs --env <env> [dir]` prints the log lines of an app, oldest first, as
 `<time> <level> <text>`, with `trace <id>` after a line that has a trace. It reads the app that
-`aicoded.yaml` in `dir` names, or the one `--app` names, with your sign-in, which must carry the
-app: you must own it.
+`aicoded.yaml` in `dir` names, or the one `--app` names: in the `aicoded dev` that runs for `dir`,
+or on the platform with your sign-in, which must carry the app: you must own it.
 
-- `--env` is `preview` or `production`, and must be given; without it `aicoded logs` exits with 2.
-  Production logs hold what the app logged while people used it: read them only to find out why
-  something fails, and never copy them anywhere else.
+- `--env` is `dev`, `preview` or `production`, and must be given; without it, or with another
+  value, `aicoded logs` exits with 2. Production logs hold what the app logged while people used
+  it: read them only to find out why something fails, and never copy them anywhere else.
+- `--env dev` reads the newest lines that `aicoded dev` keeps of the app, with the values of its
+  secrets hidden, as the dev UI shows them; without a running `aicoded dev` it fails with
+  E-DEV-022. `--contains` keeps the lines whose text holds a text, in any case, in `aicoded dev`
+  only. `--since`, `--until` and `--org` read the platform only, and are a command line that is
+  not valid with `--env dev`.
 - `--since` and `--until` bound the time read: a time in RFC 3339, such as
   `2026-10-24T09:00:00Z`, or a while ago, such as `30m`, `6h` or `2d`. By default it reads the
   hour up to now. They may be at most 7 days apart (E-PUB-015), and the platform keeps 30 days.
@@ -387,12 +471,14 @@ outcome, and the range and filters, never the lines.
 
 ## aicoded traces
 
-`aicoded traces --env <env> [dir]` prints the spans of an app on the platform, oldest first, each
-with its name, duration, `failed` and its status message when it failed, and its trace. With
-`--trace <id>` it prints the spans of that trace instead, indented below the span that holds
-them. It takes `--app`, `--since`, `--until`, `--limit` and `--json` as `aicoded logs` does, and
-refuses the same way. With `--trace`, `--limit` is how many of the trace's newest spans to read,
-1000 by default. With
+`aicoded traces --env <env> [dir]` prints the spans of an app, oldest first, each with its name,
+duration, `failed` and its status message when it failed, and its trace. With `--trace <id>` it
+prints the spans of that trace instead, indented below the span that holds them. It takes
+`--env`, `--app`, `--since`, `--until`, `--limit`, `--json` and `--org` as `aicoded logs` does,
+and refuses the same way. With `--trace`, `--limit` is how many of the trace's newest spans to
+read, 1000 by default. With `--env dev`, it reads the spans of the newest 200 traces that
+`aicoded dev` keeps, and with `--trace` and no `--app` the spans of every app in that trace, each
+line after its app, and in JSON with its `app`. With
 `--trace 4bf92f3577b34da6a3ce929d0e0e4736` it prints:
 
 ```text
@@ -439,9 +525,11 @@ outside service  api.example.com  4         —       25.0%
 ## The control socket
 
 One `aicoded dev` runs per workspace. It serves a control socket, `control.sock` with mode 600,
-in the workspace's private state folder under `~/.local/state/aicoded`. `aicoded mcp`,
-`aicoded dev status`, `restart` and `stop` and a second `aicoded dev` talk to the running one
-through it: the second one refuses (E-DEV-012) and
+in the workspace's private state folder under `~/.local/state/aicoded`. `aicoded dev status`,
+`restart` and `stop`, `aicoded what-broke`, `aicoded mail`, `aicoded logs --env dev`,
+`aicoded traces --env dev` and a second `aicoded dev` talk to the running one through it, for the
+folder or a folder above it; with none running, the commands fail with E-DEV-022. The second
+`aicoded dev` refuses (E-DEV-012) and
 prints the login link of the running one's dev UI, and an `aicoded` of another version gets
 E-DEV-013. A file there that is not a socket (E-DEV-016), or a path too long for a Unix socket
 (E-DEV-017), stops `aicoded dev`.
@@ -450,13 +538,20 @@ E-DEV-013. A file there that is not a socket (E-DEV-016), or a path too long for
 
 `go install aicoded.dev/framework/cmd/aicoded@latest` installs the released `aicoded`, or
 `@<version>` that version, from v0.11.0 on; `aicoded init` writes that framework version into a
-new app's `go.mod`. `make install`, in a framework checkout, installs `aicoded` from it, with the
+new app's `go.mod`. The aicoded.cloud MCP names the version the platform builds, and your AI
+assistant installs that one; `aicoded version` prints the version installed, or `(devel)` for one
+built from a checkout. `aicoded` sends its version with every request to the platform, which
+refuses one older than it accepts with E-CLI-011, whose message names the command that installs
+the current one. `make install`, in a framework checkout, installs `aicoded` from it, with the
 path of the checkout built in for `aicoded init`.
 
 ## See also
 
 - [aicoded dev](dev.md): running the apps.
-- [MCP](mcp.md): these tools for your AI assistant.
+- [The aicoded.cloud MCP](remote-mcp.md): the tools your AI assistant uses next to these
+  commands.
+- [Connect your AI assistant](assistant-setup.md): adding the aicoded.cloud MCP to Claude Code,
+  Codex and Cursor.
 - [Publishing](publishing.md): sending an app to the platform, and reading the outcome.
 - [Telemetry](telemetry.md): what the logs and traces hold, and what the platform records about each request.
 - [The error catalogue](../errors/README.md): every code with its page.

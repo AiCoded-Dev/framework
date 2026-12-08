@@ -10,12 +10,12 @@ Every error the framework, the generator, the CLI or a runner reports on purpose
 | RPC | calls between apps: the generator, `aicoded rpc add`, the runner and the called app |
 | MAN | aicoded.yaml |
 | RUN | app↔runner protocol, what a runner refuses to serve, and a runner's enrolment and connection to the platform |
-| DEV | `aicoded dev`, its control socket and its dev UI, and the apps of a workspace in `aicoded check`, `aicoded describe` and `aicoded mcp` |
+| DEV | `aicoded dev`, its control socket and its dev UI, the commands that reach it (`aicoded dev status`, `restart` and `stop`, `what-broke`, `mail`, and `logs` and `traces` with `--env dev`), and the apps of a workspace in `aicoded check` and `aicoded describe` |
 | CHK | `aicoded check` and the Go build it runs, also in `aicoded dev` |
 | LINT | the rules for app code that `aicoded check` applies after `go vet`, listed in [the rules guide](../guides/rules.md) |
-| CLI | `aicoded init`, `aicoded explain`, `aicoded login`, `logout` and `whoami`, the sign-in that `aicoded publish` and `status` use, and the `app_create` and `howto` tools of `aicoded mcp` |
-| PUB | `aicoded publish`, `aicoded status` and `aicoded preview`, and the `publish`, `release_status`, `preview_publish` and `preview_end` tools of `aicoded mcp` |
-| MCP | the tools of the remote MCP at api.aicoded.cloud/mcp |
+| CLI | `aicoded init`, `aicoded explain`, `aicoded login`, `logout` and `whoami`, the sign-in and the version of `aicoded` that the platform's commands use, and the `howto` tool of the aicoded.cloud MCP |
+| PUB | `aicoded publish`, `aicoded status`, `aicoded preview`, `aicoded logs`, `traces` and `health`, the app's organisation they use, and the tools of the aicoded.cloud MCP that read a publish or an app |
+| MCP | the tools of the aicoded.cloud MCP, at `https://api.aicoded.cloud/mcp` |
 | GATE | the security checks of the platform's delivery pipeline, in the problems and notes of a publish |
 | REL | the platform's release of a publish to production, the approval of an approval card in the console, and an app's preview |
 | DATA | notes on where the app's data goes, in `aicoded check` and the delivery pipeline: they never stop a check or a publish |
@@ -46,7 +46,8 @@ Workspaces use these codes:
   else is at its path or the path is too long.
 - E-DEV-018 and E-DEV-019: the dev UI's token file, and a request to the dev UI from a browser
   that did not log in.
-- E-DEV-022: `aicoded dev status`, `restart` or `stop` in a folder no `aicoded dev` runs for.
+- E-DEV-022: `aicoded dev status`, `restart` or `stop`, `aicoded what-broke`, `aicoded mail`, or
+  `aicoded logs` or `traces` with `--env dev`, in a folder no `aicoded dev` runs for.
 
 The permission list uses these codes for what its fields may hold:
 
@@ -86,6 +87,17 @@ Signing in to the platform uses these codes:
 - E-CLI-014: `aicoded login` or `logout` without `--org`, in a folder with no
   `.aicoded/platform.json`.
 
+The aicoded.cloud MCP uses these codes:
+
+- E-MCP-001: an organisation you have no access to, or that does not exist.
+- E-MCP-002 and E-MCP-003: more than 120 tool calls in a minute, and more than 10 sign-in codes
+  in an hour.
+- E-MCP-004 and E-MCP-005: for `app_create`, an app name that someone else owns, and a name that
+  is not an app name.
+- E-MCP-006: a refusal of the platform that has no code of its own.
+- E-MCP-007: an argument that is not valid.
+- E-MCP-008: an app you do not own, or that does not exist.
+
 Publishing uses these codes:
 
 - E-PUB-001 to E-PUB-004 and E-PUB-012: a commit that `aicoded publish` refuses before it sends
@@ -97,7 +109,7 @@ Publishing uses these codes:
 - E-PUB-011 and E-PUB-014: a publish that ended in `error` or `refused`.
 - E-PUB-013: a publish id that the platform does not know in your organisation.
 - E-PUB-015 to E-PUB-021: a read of an app's logs and traces on the platform, with
-  `aicoded logs`, `aicoded traces` or their tools in `aicoded mcp`, that it refuses: a range over
+  `aicoded logs`, `aicoded traces` or their tools in the aicoded.cloud MCP, that it refuses: a range over
   7 days, over 1000 rows, a value that is not valid, a store that cannot be read right now, an app
   that is not on the platform, an answer too large, and rows that cannot be read. A read of its
   health with `aicoded health` or the `health` tool is refused with E-PUB-017 to E-PUB-021 the same
@@ -232,7 +244,7 @@ it was approved or declined already:
   permission list, built app or decision, or a card already approved or declined.
 - E-REL-027: a person who is not in the app type's approver group.
 
-Starting a preview with `aicoded preview` or the `preview_publish` tool uses these codes, each a
+Starting a preview with `aicoded preview` or the aicoded.cloud MCP's `preview_start` uses these codes, each a
 start that the platform refuses, so that a preview that runs keeps its version:
 
 - E-REL-029: a publish that has not passed its checks, or whose approval card was declined.
@@ -240,7 +252,7 @@ start that the platform refuses, so that a preview that runs keeps its version:
   for the preview in the console.
 
 Asking for the release of a publish held for its owner's preview, with `aicoded release`, the
-`release` tool or the console, uses these codes, each a request that the platform refuses, so
+aicoded.cloud MCP's `release` or the console, uses these codes, each a request that the platform refuses, so
 that nothing is released:
 
 - E-REL-037: a publish that is not held for its owner's preview, as one published with

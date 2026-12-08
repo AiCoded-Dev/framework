@@ -313,6 +313,8 @@ func TestResources(t *testing.T) {
 func TestInstructionsNameTheOverview(t *testing.T) {
 	testhome.Set(t)
 	cs := connect(t, t.TempDir(), io.Discard)
+	assert.True(t, strings.HasPrefix(cs.InitializeResult().Instructions, "aicoded mcp is deprecated and goes in the next release: "+
+		"connect your assistant to https://api.aicoded.cloud/mcp and use the aicoded CLI.\n"))
 	assert.Contains(t, cs.InitializeResult().Instructions, "howto guides/overview")
 	assert.Contains(t, cs.InitializeResult().Instructions, "call publish with the app and a summary")
 	assert.Contains(t, cs.InitializeResult().Instructions, "Call release_status with that id")

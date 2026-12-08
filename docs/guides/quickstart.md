@@ -12,6 +12,15 @@ change the page. You need Go and Chrome; there is no Node.js or npm to install.
   cookie on plain http, and macOS does not resolve `*.localhost`.
 - A MySQL 8 server on your computer, once the app keeps data in its SQL database.
 
+## With your AI assistant
+
+Connect your AI assistant to the aicoded.cloud MCP, as
+[connect your AI assistant](assistant-setup.md) shows, and ask it for an app. It does the steps
+of this guide in its own shell: it installs the `aicoded` version the platform names, signs it in
+to your organisation with a one-time code, creates the app with
+`aicoded init --org <organisation> <name>`, runs it with `aicoded dev --detach` and checks it
+with `aicoded check`. Read on to do the same by hand.
+
 ## Install aicoded
 
 ```sh
@@ -32,6 +41,8 @@ such an app requires a released framework version before you publish.
 aicoded init hello
 ```
 
+`aicoded init --org <organisation> hello` also writes `.aicoded/platform.json`, which names the
+organisation the app is published to; without a platform to publish to, leave `--org` out.
 `aicoded init` creates the folder `hello` with:
 
 - `go.mod`, which requires the framework;
@@ -101,6 +112,12 @@ aicoded dev: hello at http://hello.localhost:8080/ (switch persona at http://hel
 - The first link logs your browser in to the dev UI, where you start and stop apps and read
   their logs, traces and caught mail.
 
+`aicoded dev` runs until Ctrl-C. `aicoded dev --detach` runs it in the background instead, as an
+AI assistant does: it returns once the app has started and prints its state and address. Then
+`aicoded dev status` prints them again, `aicoded what-broke` and `aicoded logs --env dev` show
+what went wrong, `aicoded mail list hello` lists the mail the app sent, and `aicoded dev stop`
+stops it. See [aicoded dev](dev.md).
+
 ## Change the page
 
 Greet the viewer. In `pages/index.html`, declare a value with its Go type and show it:
@@ -144,6 +161,25 @@ Templates compile to Go, so a mistake in one is reported at its line, such as
 `hello: index.html:10: E-CHK-002: invalid operation: …`. `aicoded explain E-CHK-002` prints the
 page of a code.
 
+## Publish it
+
+Publishing sends a commit of the app to the platform, which checks it and holds it for your
+preview. The app needs a git repository of its own, with everything committed, and its
+organisation in `.aicoded/platform.json`: `aicoded init --org` wrote it, or
+`aicoded org <organisation>` writes it now; commit it with the app.
+
+```sh
+aicoded login        # signs in to the organisation that .aicoded/platform.json names
+aicoded publish      # sends the commit, waits for the outcome and starts the app's preview
+```
+
+`aicoded login` with no `--org` signs in to the folder's organisation in a browser, and fails
+with E-CLI-014 in a folder with no `.aicoded/platform.json`. Your AI assistant signs in with a
+one-time code instead, `aicoded login --begin` then `aicoded login --code <code>`. A command
+without a sign-in to the app's organisation fails with E-PUB-023, and one that cannot tell the
+organisation, with several sign-ins and no file, with E-PUB-024. [Publishing](publishing.md) tells
+the rest.
+
 ## See also
 
 - [Project structure](project-structure.md): the files of an app and who writes them.
@@ -154,3 +190,5 @@ page of a code.
   database, files, mail and a call to another app.
 - [Start a new app](../tasks/new-app.md): `aicoded init`, the permission list, `deps` and
   `aicoded dev`.
+- [Connect your AI assistant](assistant-setup.md): the aicoded.cloud MCP in Claude Code, Codex
+  and Cursor.

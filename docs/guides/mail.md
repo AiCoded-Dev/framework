@@ -103,9 +103,10 @@ across restarts of the app.
 
 - The Mail page of the dev UI shows what each app sent and has in its mailbox. A message's HTML
   part shows in a sandboxed frame that runs no script and loads nothing from the network.
-- "Simulate inbound mail" on the dev UI, or the `mail_receive` tool of `aicoded mcp`, puts a
-  message in an app's inbox.
-- The `mail_list` and `mail_get` tools let your AI assistant read the caught mail.
+- "Simulate inbound mail" on the dev UI, or `aicoded mail receive <app>`, puts a message in an
+  app's inbox.
+- `aicoded mail list <app>` and `aicoded mail get <app> <id>` let your AI assistant read the
+  caught mail from its shell; see [the tools](tools.md).
 
 See [aicoded dev](dev.md).
 

@@ -1,7 +1,7 @@
 # E-PUB-022: a time range the platform keeps no health or usage for
 
-`aicoded health` and the `health` tool of `aicoded mcp`, from `--since` to `--until`, and the
-console's Health and Usage tabs and the builder API's `/v1/apps/<app>/health`, from `from` to `to`,
+`aicoded health` and the `health` tool of the aicoded.cloud MCP, from `--since` to `--until`, and
+the console's Health and Usage tabs and the builder API's `/v1/apps/<app>/health`, from `from` to `to`,
 read an app's health and usage over a time range. The platform keeps:
 
 - health by the minute for 14 days, read so for a range of a day at most, and by the hour for 90
