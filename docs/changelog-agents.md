@@ -2,6 +2,17 @@
 
 Changes to the API that AI assistants build apps with. Newest first.
 
+## v0.20.0
+
+- `aicoded login --begin` takes the organisation: `--org <organisation>`, else the one the
+  current folder's `.aicoded/platform.json` names; with neither it fails with E-CLI-014. It
+  prints `challenge: <challenge>` and a next step that names the organisation: call `cli_login`
+  with that `org` and the challenge, then run `aicoded login --code <code>` within a minute.
+  `--code` signs in only to that organisation: a code given for another one fails with
+  E-CLI-013, and `aicoded` keeps nothing. A `--begin` run by an older `aicoded` fails with
+  E-CLI-013 too; run `aicoded login --begin --org <organisation>` again and ask for a new code.
+  `--code` still excludes `--org`.
+
 ## v0.19.0
 
 - `aicoded mcp` is gone: it fails with E-CLI-012. Connect the assistant to the aicoded.cloud MCP,

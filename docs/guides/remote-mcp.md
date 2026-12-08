@@ -88,19 +88,25 @@ The tool's structured answer holds the same as `code`, `message`, `fix` and `doc
 The `aicoded` CLI on your computer needs its own sign-in to publish and to read the platform. The
 assistant gets it from the MCP, with no second browser sign-in, in one go:
 
-1. `aicoded login --begin` keeps a secret on this computer for 10 minutes, in `aicoded`'s config
-   folder, and prints the challenge, never the secret.
-2. `cli_login` with the `org` and that `challenge` returns a one-time code.
-3. `aicoded login --code <code>`, run at once: the code works once, for 60 seconds. It prints
-   `Signed in to <organisation> as <email>.`
+1. `aicoded login --begin --org <organisation>` keeps a secret on this computer for 10 minutes,
+   in `aicoded`'s config folder, with the organisation, and prints the challenge, never the
+   secret, and the organisation to give `cli_login`. In an app folder whose
+   `.aicoded/platform.json` names the organisation, `--org` can be left out; elsewhere that is
+   E-CLI-014.
+2. `cli_login` with that `org` and that `challenge` returns a one-time code.
+3. `aicoded login --code <code>`, run at once: the code works once, for 60 seconds, and only for
+   the organisation `--begin` named. It prints `Signed in to <organisation> as <email>.`
 
 The code is useless without the secret, which never leaves your computer, so a code that shows up
-in a transcript or a log signs no one in. The platform uses a code up at its first try, whether
-or not it signs in, and refuses an expired, used or unknown code, or one made for another
-challenge, with E-CLI-013: run `aicoded login --begin` again and ask for a new code. `cli_login`
-checks again, at that moment, that you are a builder in the organisation, and gives at most 10
-codes an hour (E-MCP-003). The sign-in it makes is the one a browser sign-in would give you, in
-that one organisation, and ends with the assistant's sign-in.
+in a transcript or a log signs no one in. A code that someone else got for your challenge, with
+their own sign-in in another organisation, does not sign your CLI in there: `aicoded login --code`
+names the organisation `--begin` kept, and the platform and `aicoded` both refuse a code given for
+another one. The platform uses a code up at its first try, whether or not it signs in, and
+refuses an expired, used or unknown code, or one made for another challenge or organisation, with
+E-CLI-013: run `aicoded login --begin --org <organisation>` again and ask for a new code.
+`cli_login` checks again, at that moment, that you are a builder in the organisation, and gives at
+most 10 codes an hour (E-MCP-003). The sign-in it makes is the one a browser sign-in would give
+you, in that one organisation, and ends with the assistant's sign-in.
 
 `aicoded login --org <organisation>` signs in in the browser, or with `--device` on a computer
 without one, for people who work without an assistant; see [the tools](tools.md).
@@ -145,8 +151,8 @@ The server's instructions tell the assistant:
    organisation marked new, name it to you.
 2. A new app starts with `app_create`. An existing folder's organisation is in its
    `.aicoded/platform.json`.
-3. Sign the CLI in with `aicoded login --begin`, then `cli_login`, then `aicoded login --code`, in
-   one go: the code lives 60 seconds.
+3. Sign the CLI in with `aicoded login --begin --org <org>`, then `cli_login` with the same
+   `org`, then `aicoded login --code`, in one go: the code lives 60 seconds.
 4. Local work runs with the `aicoded` CLI: `check`, `dev`, `what-broke`, `publish`.
 5. Call `release` only when you ask.
 6. Read `howto` before writing code.

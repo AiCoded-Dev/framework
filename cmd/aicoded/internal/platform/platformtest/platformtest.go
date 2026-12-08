@@ -57,6 +57,7 @@ type Platform struct {
 	devices       map[string]*deviceSignIn
 	revoked       []string
 	tokenRequests int
+	loginCodeOrgs []string
 	cliRefusal    string
 	cliVersions   []string
 	builder
@@ -215,7 +216,7 @@ func (p *Platform) checkCLI(next http.Handler) http.Handler {
 
 // LoginCode issues a one-time sign-in code to the organisation org for the challenge, as the
 // aicoded.cloud MCP's cli_login does, which the token endpoint redeems once, within ttl, with the
-// verifier whose S256 challenge it is.
+// verifier whose S256 challenge it is, and with org, when the request names one.
 func (p *Platform) LoginCode(challenge, org string, ttl time.Duration) string {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
@@ -231,6 +232,14 @@ func (p *Platform) Revoked() []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return append([]string(nil), p.revoked...)
+}
+
+// LoginCodeOrgs returns the form field org of each request to redeem a one-time sign-in code,
+// oldest first, "" for one without it.
+func (p *Platform) LoginCodeOrgs() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return append([]string(nil), p.loginCodeOrgs...)
 }
 
 // TokenRequests returns how many requests its token endpoint got.
@@ -348,7 +357,10 @@ func (p *Platform) token(w http.ResponseWriter, r *http.Request) {
 		lc, ok := p.loginCodes[code]
 		delete(p.loginCodes, code)
 		sum := sha256.Sum256([]byte(r.PostFormValue("code_verifier")))
-		if !ok || !time.Now().Before(lc.expires) || base64.RawURLEncoding.EncodeToString(sum[:]) != lc.challenge {
+		orgs, named := r.PostForm["org"]
+		p.loginCodeOrgs = append(p.loginCodeOrgs, r.PostFormValue("org"))
+		if !ok || !time.Now().Before(lc.expires) || base64.RawURLEncoding.EncodeToString(sum[:]) != lc.challenge ||
+			named && (len(orgs) != 1 || orgs[0] != lc.org) {
 			oauthError(w, http.StatusBadRequest, "invalid_grant", "E-CLI-013: the sign-in code is not valid")
 			return
 		}

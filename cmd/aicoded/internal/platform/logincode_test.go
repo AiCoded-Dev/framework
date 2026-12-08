@@ -26,9 +26,9 @@ func codeClient(t *testing.T) (*platformtest.Platform, *platform.Client) {
 	return p, platform.New(p.URL, &bytes.Buffer{})
 }
 
-// begin runs Begin for p at now and returns the challenge.
+// begin runs Begin for p and the organisation acme at now and returns the challenge.
 func begin(t *testing.T, p *platformtest.Platform, now time.Time) string {
-	challenge, err := platform.Begin(p.URL, now)
+	challenge, err := platform.Begin(p.URL, "acme", now)
 	require.NoError(t, err)
 	return challenge
 }
@@ -61,6 +61,17 @@ func TestLoginCode(t *testing.T) {
 	assert.Equal(t, cr, stored)
 	_, ok = verifierFile(t)
 	assert.False(t, ok, "the verifier is gone")
+	assert.Equal(t, []string{"acme"}, p.LoginCodeOrgs(), "the request names the organisation")
+}
+
+func TestBeginRefusesAnInvalidOrg(t *testing.T) {
+	p, _ := codeClient(t)
+	for _, org := range []string{"", "Acme Corp"} {
+		_, err := platform.Begin(p.URL, org, time.Now())
+		assert.Equal(t, "E-CLI-014", errs.Code(err), org)
+	}
+	_, ok := verifierFile(t)
+	assert.False(t, ok, "no verifier is kept")
 }
 
 func TestLoginCodeRefused(t *testing.T) {
@@ -91,6 +102,19 @@ func TestLoginCodeRefused(t *testing.T) {
 			begin(t, p, time.Now())
 			return p.LoginCode(other, "acme", time.Minute)
 		}},
+		"code for another organisation": {sent: true, code: func(t *testing.T, p *platformtest.Platform, _ *platform.Client) string {
+			return p.LoginCode(begin(t, p, time.Now()), "beta", time.Minute)
+		}},
+		"verifier without an organisation": {code: func(t *testing.T, p *platformtest.Platform, _ *platform.Client) string {
+			code := p.LoginCode(begin(t, p, time.Now()), "acme", time.Minute)
+			rewriteVerifier(t, "org", nil)
+			return code
+		}},
+		"verifier with an invalid organisation": {code: func(t *testing.T, p *platformtest.Platform, _ *platform.Client) string {
+			code := p.LoginCode(begin(t, p, time.Now()), "acme", time.Minute)
+			rewriteVerifier(t, "org", "Acme Corp")
+			return code
+		}},
 		"no begin": {code: func(t *testing.T, p *platformtest.Platform, _ *platform.Client) string {
 			return p.LoginCode(strings.Repeat("a", 43), "acme", time.Minute)
 		}},
@@ -98,7 +122,7 @@ func TestLoginCodeRefused(t *testing.T) {
 			return p.LoginCode(begin(t, p, time.Now().Add(-10*time.Minute-time.Second)), "acme", time.Minute)
 		}},
 		"verifier of another platform": {code: func(t *testing.T, p *platformtest.Platform, _ *platform.Client) string {
-			challenge, err := platform.Begin("https://api.other.example", time.Now())
+			challenge, err := platform.Begin("https://api.other.example", "acme", time.Now())
 			require.NoError(t, err)
 			return p.LoginCode(challenge, "acme", time.Minute)
 		}},
@@ -181,7 +205,7 @@ func TestLoginCodeKeepsANewerVerifier(t *testing.T) {
 	code := p.LoginCode(begin(t, p, time.Now()), "acme", time.Minute)
 	var began error
 	p.CodeAnswer(func(map[string]any) int {
-		_, began = platform.Begin(p.URL, time.Now())
+		_, began = platform.Begin(p.URL, "acme", time.Now())
 		return http.StatusOK
 	})
 	_, err := c.LoginCode(t.Context(), code)
@@ -205,6 +229,52 @@ func TestLoginCodeRevokesAnAnswerItCannotKeep(t *testing.T) {
 	all, err := platform.LoadAll(p.URL)
 	require.NoError(t, err)
 	assert.Empty(t, all, "nothing was kept")
+}
+
+func TestLoginCodeRefusesAnAnswerForAnotherOrg(t *testing.T) {
+	p, c := codeClient(t)
+	code := p.LoginCode(begin(t, p, time.Now()), "acme", time.Minute)
+	var issued any
+	p.CodeAnswer(func(a map[string]any) int {
+		issued, a["org"] = a["refresh_token"], "beta"
+		return http.StatusOK
+	})
+	_, err := c.LoginCode(t.Context(), code)
+	assert.Equal(t, "E-CLI-013", errs.Code(err), err)
+	require.ErrorContains(t, err, "E-CLI-013: the sign-in code was given for another organisation\n")
+	require.NotErrorIs(t, err, platform.ErrNotRevoked)
+	assert.Equal(t, []string{issued.(string)}, p.Revoked())
+	all, err := platform.LoadAll(p.URL)
+	require.NoError(t, err)
+	assert.Empty(t, all, "nothing was kept")
+	_, ok := verifierFile(t)
+	assert.False(t, ok, "the verifier is gone")
+}
+
+func TestLoginCodeRevokesAnAnswerWithTokensItRefuses(t *testing.T) {
+	p, c := codeClient(t)
+	code := p.LoginCode(begin(t, p, time.Now()), "acme", time.Minute)
+	refresh := "aicoded_rt_\x01bad"
+	p.CodeAnswer(func(a map[string]any) int {
+		a["refresh_token"] = refresh
+		return http.StatusOK
+	})
+	_, err := c.LoginCode(t.Context(), code)
+	require.ErrorContains(t, err, "the platform's tokens are not valid")
+	require.NotErrorIs(t, err, platform.ErrNotRevoked)
+	assert.Equal(t, []string{refresh}, p.Revoked())
+}
+
+func TestLoginCodeReportsAnAnswerTooLongToRevoke(t *testing.T) {
+	p, c := codeClient(t)
+	code := p.LoginCode(begin(t, p, time.Now()), "acme", time.Minute)
+	p.CodeAnswer(func(a map[string]any) int {
+		a["refresh_token"] = strings.Repeat("a", 4097)
+		return http.StatusOK
+	})
+	_, err := c.LoginCode(t.Context(), code)
+	require.ErrorIs(t, err, platform.ErrNotRevoked)
+	assert.Empty(t, p.Revoked(), "nothing was sent to revoke")
 }
 
 // noRevoke fails every request to the platform's revocation endpoint.
@@ -231,6 +301,20 @@ func TestLoginCodeSaysAnUnrevokedAnswerStaysValid(t *testing.T) {
 	require.ErrorContains(t, err, "it stays valid there until it expires, within 30 days")
 }
 
+func TestLoginCodeSaysAnUnrevokedAnswerForAnotherOrgStaysValid(t *testing.T) {
+	p, c := codeClient(t)
+	c.HTTP.Transport = noRevoke{c.HTTP.Transport}
+	code := p.LoginCode(begin(t, p, time.Now()), "acme", time.Minute)
+	p.CodeAnswer(func(a map[string]any) int {
+		a["org"] = "beta"
+		return http.StatusOK
+	})
+	_, err := c.LoginCode(t.Context(), code)
+	assert.Equal(t, "E-CLI-013", errs.Code(err), err)
+	require.ErrorIs(t, err, platform.ErrNotRevoked)
+	require.ErrorContains(t, err, "it stays valid there until it expires, within 30 days")
+}
+
 func TestLoginCodeOldCLI(t *testing.T) {
 	p, c := codeClient(t)
 	code := p.LoginCode(begin(t, p, time.Now()), "acme", time.Minute)
@@ -240,7 +324,8 @@ func TestLoginCodeOldCLI(t *testing.T) {
 	assert.Equal(t, []string{platform.Version()}, p.CLIVersions())
 }
 
-// rewriteVerifier sets the field key of the kept verifier to value.
+// rewriteVerifier sets the field key of the kept verifier to value, or deletes it when value is
+// nil.
 func rewriteVerifier(t *testing.T, key string, value any) {
 	path, err := platform.VerifierPath()
 	require.NoError(t, err)
@@ -249,6 +334,9 @@ func rewriteVerifier(t *testing.T, key string, value any) {
 	var v map[string]any
 	require.NoError(t, json.Unmarshal(b, &v))
 	v[key] = value
+	if value == nil {
+		delete(v, key)
+	}
 	b, err = json.Marshal(v)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(path, b, 0o600))

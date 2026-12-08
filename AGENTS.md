@@ -121,7 +121,7 @@ The aicoded.cloud MCP has no shell: run every `aicoded` command yourself. Start 
 name one marked `new` to the developer before using it; with several, ask which one, never guess; an
 existing app's is in `.aicoded/platform.json`. `app_create` and `howto` name the platform's version:
 install it when `aicoded version` differs (E-CLI-011); upgrade older apps first (E-GATE-007). Sign
-in at once: `aicoded login --begin`, `cli_login`, `aicoded login --code <code>` (E-CLI-013).
+in at once: `aicoded login --begin --org <org>`, `cli_login`, `--code <code>` (E-CLI-013).
 
 ## Publishing
 

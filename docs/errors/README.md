@@ -83,9 +83,9 @@ Signing in to the platform uses these codes:
   owner's preview.
 - E-CLI-011: an `aicoded` older than the platform accepts.
 - E-CLI-012: `aicoded mcp`, the local MCP that is gone.
-- E-CLI-013: a one-time sign-in code that is not valid, or `aicoded login --code` without a
-  current `aicoded login --begin`.
-- E-CLI-014: `aicoded login` or `logout` without `--org`, in a folder with no
+- E-CLI-013: a one-time sign-in code that is not valid or was given for another organisation,
+  or `aicoded login --code` without a current `aicoded login --begin --org <organisation>`.
+- E-CLI-014: `aicoded login`, `login --begin` or `logout` without `--org`, in a folder with no
   `.aicoded/platform.json`.
 
 The aicoded.cloud MCP uses these codes:

@@ -27,9 +27,10 @@ func platformClient(stdout io.Writer) (*platform.Client, error) {
 	return platform.New(address, stdout), nil
 }
 
-// The fixes of E-CLI-014 for bare aicoded login and logout.
+// The fixes of E-CLI-014 for aicoded login, aicoded login --begin and aicoded logout without --org.
 const (
 	loginFix  = "run aicoded login --org <your organisation>, or run it in an app folder whose .aicoded/platform.json names it"
+	beginFix  = "run aicoded login --begin --org <your organisation>, or run it in an app folder whose .aicoded/platform.json names it"
 	logoutFix = "run aicoded logout --org <your organisation> or aicoded logout --all, or run it in an app folder whose .aicoded/platform.json names it"
 )
 
@@ -38,33 +39,27 @@ func runLogin(args []string, stdout, stderr io.Writer) int {
 	fs := newFlags("login", stderr)
 	org := fs.String("org", "", "the `organisation` to sign in to")
 	device := fs.Bool("device", false, "sign in with a code entered in a browser on any device, instead of a browser on this computer")
-	begin := fs.Bool("begin", false, "start a sign-in with a one-time code from your assistant: print the challenge to give its cli_login tool")
+	begin := fs.Bool("begin", false, "start a sign-in with a one-time code from your assistant: print the challenge to give its cli_login tool, with the organisation")
 	oneTime := fs.String("code", "", "finish a sign-in started with --begin, with the one-time `code` that cli_login gave")
 	if _, code, ok := parseArgs(fs, args, 0, 0); !ok {
 		return code
 	}
-	withCode := false
-	fs.Visit(func(f *flag.Flag) { withCode = withCode || f.Name == "code" })
-	modes := 0
-	for _, set := range []bool{*begin, withCode, *org != "" || *device} {
-		if set {
-			modes++
-		}
-	}
+	withCode, withOrg := false, false
+	fs.Visit(func(f *flag.Flag) {
+		withCode = withCode || f.Name == "code"
+		withOrg = withOrg || f.Name == "org"
+	})
 	switch {
-	case modes > 1:
-		fmt.Fprint(stderr, "aicoded login: --begin, --code and --org or --device exclude each other\n\n")
+	case withCode && (*begin || withOrg || *device), *begin && *device:
+		fmt.Fprint(stderr, "aicoded login: --code excludes --begin, --org and --device, and --begin excludes --device\n\n")
 		fs.Usage()
 		return exitUsage
-	case *begin:
-		return loginBegin(stdout, stderr)
-	case withCode:
-		return loginCode(*oneTime, stdout, stderr)
-	}
-	if *org != "" && !platform.ValidOrg(*org) {
+	case withOrg && !platform.ValidOrg(*org):
 		fmt.Fprint(stderr, "aicoded login: --org must name an organisation: 2 to 39 lowercase letters, digits and dashes\n\n")
 		fs.Usage()
 		return exitUsage
+	case withCode:
+		return loginCode(*oneTime, stdout, stderr)
 	}
 	address, err := platform.Address()
 	if err != nil {
@@ -72,9 +67,16 @@ func runLogin(args []string, stdout, stderr io.Writer) int {
 	}
 	name := *org
 	if name == "" {
-		if name, err = folderOrg(address, loginFix); err != nil {
+		fix := loginFix
+		if *begin {
+			fix = beginFix
+		}
+		if name, err = folderOrg(address, fix); err != nil {
 			return fail(stderr, err)
 		}
+	}
+	if *begin {
+		return loginBegin(address, name, stdout, stderr)
 	}
 	c := platform.New(address, stdout)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -91,18 +93,14 @@ func runLogin(args []string, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
-// loginBegin runs aicoded login --begin.
-func loginBegin(stdout, stderr io.Writer) int {
-	address, err := platform.Address()
+// loginBegin runs aicoded login --begin for the organisation org at the platform at address.
+func loginBegin(address, org string, stdout, stderr io.Writer) int {
+	challenge, err := platform.Begin(address, org, time.Now())
 	if err != nil {
 		return fail(stderr, err)
 	}
-	challenge, err := platform.Begin(address, time.Now())
-	if err != nil {
-		return fail(stderr, err)
-	}
-	fmt.Fprintf(stdout, "challenge: %s\n\nNext: call cli_login of the aicoded.cloud MCP with this challenge and the organisation, "+
-		"then run aicoded login --code <code> with the code it gives, within a minute.\n", challenge)
+	fmt.Fprintf(stdout, "challenge: %s\n\nNext: call cli_login of the aicoded.cloud MCP with organisation %s and this challenge, "+
+		"then run aicoded login --code <code> with the code it gives, within a minute.\n", challenge, org)
 	return exitOK
 }
 

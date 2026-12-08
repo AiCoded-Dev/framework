@@ -9,8 +9,9 @@ straight to production, and the codes.
 ## Signing in
 
 Publishing uses your sign-in to the app's organisation on the platform. Your AI assistant gets
-it from the aicoded.cloud MCP: it runs `aicoded login --begin`, gives the challenge to the MCP's
-`cli_login`, and runs `aicoded login --code <code>` at once; see
+it from the aicoded.cloud MCP: it runs `aicoded login --begin --org <organisation>`, gives the
+challenge and that organisation to the MCP's `cli_login`, and runs `aicoded login --code <code>`
+at once; see
 [the aicoded.cloud MCP](remote-mcp.md). Without an assistant, run
 `aicoded login --org <organisation>` once, as [the tools](tools.md) explain; in the folder of an
 app whose `.aicoded/platform.json` names its organisation, `aicoded login` alone signs in to that

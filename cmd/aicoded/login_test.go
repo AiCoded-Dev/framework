@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,6 +17,7 @@ import (
 	"aicoded.dev/framework/cmd/aicoded/internal/platform"
 	"aicoded.dev/framework/cmd/aicoded/internal/platform/platformtest"
 	"aicoded.dev/framework/cmd/aicoded/internal/testhome"
+	"aicoded.dev/framework/docs"
 )
 
 // fakePlatform starts a fake platform for aicoded, in a home of its own, and returns a function
@@ -124,14 +127,17 @@ func TestRunLoginWithACode(t *testing.T) {
 
 func TestRunLoginWithAOneTimeCode(t *testing.T) {
 	p, aicoded := fakePlatform(t)
-	code, out, errOut := aicoded("login", "--begin")
+	code, out, errOut := aicoded("login", "--begin", "--org", "beta")
 	require.Equal(t, 0, code, errOut)
 	challenge, _, _ := strings.Cut(strings.TrimPrefix(out, "challenge: "), "\n")
 	require.Len(t, challenge, 43)
+	assert.Contains(t, out, "\n\nNext: call cli_login of the aicoded.cloud MCP with organisation beta and this challenge, "+
+		"then run aicoded login --code <code> with the code it gives, within a minute.\n")
 
 	code, out, errOut = aicoded("login", "--code", p.LoginCode(challenge, "beta", time.Minute))
 	require.Equal(t, 0, code, errOut)
 	assert.Equal(t, "Signed in to beta as ana@acme.example.\n", out)
+	assert.Equal(t, []string{"beta"}, p.LoginCodeOrgs())
 
 	code, _, errOut = aicoded("login", "--code", "")
 	assert.Equal(t, 1, code)
@@ -139,22 +145,89 @@ func TestRunLoginWithAOneTimeCode(t *testing.T) {
 	code, _, errOut = aicoded("login", "--code", "abcdefghijklmnopqrstuvwxyz")
 	assert.Equal(t, 1, code)
 	assert.Contains(t, errOut, "E-CLI-013: the sign-in code is not valid\n"+
-		"  fix: run aicoded login --begin again and ask your assistant for a new code\n")
-	assert.Equal(t, "run aicoded login --begin again and ask your assistant for a new code",
+		"  fix: run aicoded login --begin --org <organisation> again and ask your assistant for a new code\n")
+	assert.Equal(t, "run aicoded login --begin --org <organisation> again and ask your assistant for a new code",
 		strings.ReplaceAll(platform.Fix("E-CLI-013"), "`", ""), "the fix of the docs page")
+}
+
+func TestRunLoginWithACodeForAnotherOrg(t *testing.T) {
+	p, aicoded := fakePlatform(t)
+	code, out, errOut := aicoded("login", "--begin", "--org", "acme")
+	require.Equal(t, 0, code, errOut)
+	challenge, _, _ := strings.Cut(strings.TrimPrefix(out, "challenge: "), "\n")
+	code, out, errOut = aicoded("login", "--code", p.LoginCode(challenge, "beta", time.Minute))
+	assert.Equal(t, 1, code)
+	assert.Empty(t, out)
+	assert.Contains(t, errOut, "E-CLI-013: the sign-in code is not valid\n")
+	assert.Equal(t, []string{"acme"}, p.LoginCodeOrgs())
+	all, err := platform.LoadAll(p.URL)
+	require.NoError(t, err)
+	assert.Empty(t, all, "nothing was kept")
+}
+
+func TestRunLoginWithAnAnswerForAnotherOrg(t *testing.T) {
+	p, aicoded := fakePlatform(t)
+	code, out, errOut := aicoded("login", "--begin", "--org", "acme")
+	require.Equal(t, 0, code, errOut)
+	challenge, _, _ := strings.Cut(strings.TrimPrefix(out, "challenge: "), "\n")
+	p.CodeAnswer(func(a map[string]any) int {
+		a["org"] = "beta"
+		return http.StatusOK
+	})
+	code, out, errOut = aicoded("login", "--code", p.LoginCode(challenge, "acme", time.Minute))
+	assert.Equal(t, 1, code)
+	assert.Empty(t, out)
+	assert.Contains(t, errOut, "E-CLI-013: the sign-in code was given for another organisation\n"+
+		"  fix: run aicoded login --begin --org <organisation> again and ask your assistant for a new code\n")
+	assert.Len(t, p.Revoked(), 1, "the issued sign-in was revoked")
+	all, err := platform.LoadAll(p.URL)
+	require.NoError(t, err)
+	assert.Empty(t, all, "nothing was kept")
+}
+
+func TestRunLoginBeginUsesFile(t *testing.T) {
+	p, aicoded := fakePlatform(t)
+	inFolder(t, p.URL, "beta")
+	code, out, errOut := aicoded("login", "--begin")
+	require.Equal(t, 0, code, errOut)
+	assert.Contains(t, out, " with organisation beta and this challenge,")
+	challenge, _, _ := strings.Cut(strings.TrimPrefix(out, "challenge: "), "\n")
+	code, out, errOut = aicoded("login", "--code", p.LoginCode(challenge, "beta", time.Minute))
+	require.Equal(t, 0, code, errOut)
+	assert.Equal(t, "Signed in to beta as ana@acme.example.\n", out)
+	assert.Equal(t, []string{"beta"}, p.LoginCodeOrgs())
+}
+
+func TestRunLoginBeginNoFile(t *testing.T) {
+	p, aicoded := fakePlatform(t)
+	inFolder(t, p.URL, "")
+	code, out, errOut := aicoded("login", "--begin")
+	assert.Equal(t, 1, code)
+	assert.Empty(t, out)
+	assert.Equal(t, "E-CLI-014: no organisation for this folder, which has no .aicoded/platform.json\n"+
+		"  fix: run aicoded login --begin --org <your organisation>, or run it in an app folder whose .aicoded/platform.json names it\n"+
+		"  docs: https://aicoded.dev/docs/errors/E-CLI-014\n", errOut)
+	config, err := os.UserConfigDir()
+	require.NoError(t, err)
+	assert.NoFileExists(t, filepath.Join(config, "aicoded", "login-verifier.json"), "no verifier is kept")
+	page, err := fs.ReadFile(docs.FS, "errors/E-CLI-014.md")
+	require.NoError(t, err)
+	assert.Contains(t, strings.Join(strings.Fields(strings.ReplaceAll(string(page), "`", "")), " "),
+		"run aicoded login --begin --org <your organisation>", "the docs page names the fix of --begin")
 }
 
 func TestBeginPrintsNoVerifier(t *testing.T) {
 	_, aicoded := fakePlatform(t)
-	code, out, errOut := aicoded("login", "--begin")
+	code, out, errOut := aicoded("login", "--begin", "--org", "acme")
 	require.Equal(t, 0, code, errOut)
 	config, err := os.UserConfigDir()
 	require.NoError(t, err)
 	b, err := os.ReadFile(filepath.Join(config, "aicoded", "login-verifier.json"))
 	require.NoError(t, err)
-	var kept struct{ Verifier string }
+	var kept struct{ Verifier, Org string }
 	require.NoError(t, json.Unmarshal(b, &kept))
 	require.Len(t, kept.Verifier, 43)
+	assert.Equal(t, "acme", kept.Org)
 	assert.NotContains(t, out+errOut, kept.Verifier)
 	assert.Regexp(t, `^challenge: [A-Za-z0-9_-]{43}\n\n[^\n]*aicoded login --code <code>[^\n]*\n$`, out)
 }
@@ -166,11 +239,17 @@ func TestRunLoginUsage(t *testing.T) {
 	assert.Contains(t, errOut, "aicoded login: --org must name an organisation: 2 to 39 lowercase letters, digits and dashes\n")
 	code, _, _ = aicoded("login", "acme")
 	assert.Equal(t, 2, code)
-	for _, args := range [][]string{{"--begin", "--code", "x"}, {"--begin", "--org", "acme"}, {"--begin", "--device"},
-		{"--code", "x", "--org", "acme"}, {"--code", "x", "--device"}} {
+	code, _, errOut = aicoded("login", "--begin", "--org", "Acme Corp")
+	assert.Equal(t, 2, code)
+	assert.Contains(t, errOut, "aicoded login: --org must name an organisation: 2 to 39 lowercase letters, digits and dashes\n")
+	code, _, errOut = aicoded("login", "--begin", "--org", "")
+	assert.Equal(t, 2, code)
+	assert.Contains(t, errOut, "aicoded login: --org must name an organisation: 2 to 39 lowercase letters, digits and dashes\n")
+	for _, args := range [][]string{{"--begin", "--code", "x"}, {"--begin", "--device"}, {"--begin", "--device", "--org", "acme"},
+		{"--code", "x", "--org", "acme"}, {"--code", "x", "--org", ""}, {"--code", "x", "--device"}} {
 		code, _, errOut = aicoded(append([]string{"login"}, args...)...)
 		assert.Equal(t, 2, code, args)
-		assert.Contains(t, errOut, "aicoded login: --begin, --code and --org or --device exclude each other\n", args)
+		assert.Contains(t, errOut, "aicoded login: --code excludes --begin, --org and --device, and --begin excludes --device\n", args)
 	}
 	code, _, _ = aicoded("whoami", "me")
 	assert.Equal(t, 2, code)

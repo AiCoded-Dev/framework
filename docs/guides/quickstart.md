@@ -175,7 +175,8 @@ aicoded publish      # sends the commit, waits for the outcome and starts the ap
 
 `aicoded login` with no `--org` signs in to the folder's organisation in a browser, and fails
 with E-CLI-014 in a folder with no `.aicoded/platform.json`. Your AI assistant signs in with a
-one-time code instead, `aicoded login --begin` then `aicoded login --code <code>`. A command
+one-time code instead, `aicoded login --begin --org <organisation>` then
+`aicoded login --code <code>`. A command
 without a sign-in to the app's organisation fails with E-PUB-023, and one that cannot tell the
 organisation, with several sign-ins and no file, with E-PUB-024. [Publishing](publishing.md) tells
 the rest.

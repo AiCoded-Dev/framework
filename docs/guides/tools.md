@@ -26,7 +26,7 @@ aicoded mail list <app> [--limit <n>] [--json]
 aicoded mail get <app> <id> [--json]
 aicoded mail receive <app> --from <address> [--subject <subject>] [--text <text>]
 aicoded login [--org <organisation>] [--device]
-aicoded login --begin
+aicoded login --begin [--org <organisation>]
 aicoded login --code <code>
 aicoded logout [--org <organisation> | --all]
 aicoded whoami [--json]
@@ -300,12 +300,16 @@ E-CLI-014 in a folder without one. Sign-ins to several organisations are kept si
   your organisation's builder group, or not invited, ask your administrator to add you to it.
   When no organisation has the name you gave, check the name with your administrator.
 - Your assistant signs you in with a one-time code from the aicoded.cloud MCP instead: it runs
-  `aicoded login --begin`, which keeps a secret on this computer for 10 minutes and prints the
-  challenge, never the secret, gives the challenge and the organisation to the MCP's `cli_login`,
-  and runs `aicoded login --code <code>` with the code it gets, which works once, for one minute.
-  The code is useless without the secret, which never leaves this computer. A code that is not
-  valid, or one without a current `--begin`, fails with E-CLI-013. `--begin`, `--code` and
-  `--org` or `--device` exclude each other.
+  `aicoded login --begin --org <organisation>`, which keeps a secret on this computer for 10
+  minutes with the organisation and prints the challenge, never the secret, gives the challenge
+  and that organisation to the MCP's `cli_login`, and runs `aicoded login --code <code>` with the
+  code it gets, which works once, for one minute. Without `--org`, `--begin` uses the
+  organisation that the current folder's `.aicoded/platform.json` names, and fails with E-CLI-014
+  in a folder without one. The code is useless without the secret, which never leaves this
+  computer, and `--code` signs in only to the organisation `--begin` named. A code that is not
+  valid, one given for another organisation, or one without a current `--begin` fails with
+  E-CLI-013. `--code` excludes `--begin`, `--org` and `--device`, and `--begin` excludes
+  `--device`.
 - Ctrl-C stops the sign-in, and `aicoded login` prints `sign-in cancelled`.
 - It prints `Signed in to <organisation> as <email>.` A new sign-in to an organisation replaces
   and revokes the one to it before; the sign-ins to other organisations stay.
@@ -328,9 +332,9 @@ command waits at most 30 seconds for its turn, and then fails with an error that
 `https` address, with or without `:443`, or `http://127.0.0.1:<port>` for a platform on this
 computer (E-CLI-005).
 
-Your AI assistant signs `aicoded` in with `--begin`, the MCP's `cli_login` and `--code`, as above,
-and needs no browser for it; see [the aicoded.cloud MCP](remote-mcp.md). The browser sign-in is
-for you, when you work without an assistant.
+Your AI assistant signs `aicoded` in with `--begin --org`, the MCP's `cli_login` and `--code`, as
+above, and needs no browser for it; see [the aicoded.cloud MCP](remote-mcp.md). The browser
+sign-in is for you, when you work without an assistant.
 
 ## aicoded logout
 
