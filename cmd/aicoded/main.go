@@ -30,7 +30,9 @@ commands:
   check [dir]     generate, build, vet, lint and test every app in dir or below it (--frozen, --no-tests, --json, --app <name>)
   describe [dir]  summarise what every app in dir or below it serves, calls and reaches (--json, --app <name>)
   dev [dir]       run every app in dir or below it (default: current directory) on a local runner (--manual <app>; --detach runs it in the background, with its output in dev.log in its state folder, and prints the state of the apps once they have started)
-  dev status [dir] print the state, address and problems of each app of the aicoded dev that runs for dir; dev restart <app> [dir] builds and starts the app again; dev stop [dir] stops aicoded dev
+  dev status [dir]          print the state, address and problems of each app of the aicoded dev that runs for dir
+  dev restart <app> [dir]   build and start the app <app> of the aicoded dev that runs for dir again
+  dev stop [dir]            stop the aicoded dev that runs for dir
   explain [topic] print a page of the docs, such as guides/overview, changelog or E-DEV-001, or list them all
   generate [dir]  generate the code of the app in dir from pages/, rpc/ and .aicoded/services/
   health [dir]    print the requests, latency and failures of the app in dir on the platform, by page and outside service (--env preview|production, production by default, --app, --since, --until, --json, --org)

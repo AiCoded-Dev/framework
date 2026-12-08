@@ -106,6 +106,18 @@ type Workspace struct {
 // apps with one name, a name in cfg.Manual that no app has, a token file that is not valid, the
 // gateway port in use or a MySQL server dev.yaml cannot name.
 func Open(ctx context.Context, cfg Config) (*Workspace, error) {
+	w, err := prepare(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	if err := w.startApps(ctx); err != nil {
+		return nil, err
+	}
+	return w, nil
+}
+
+// prepare is Open up to the start of the apps: it serves the dev UI, and every app is starting.
+func prepare(ctx context.Context, cfg Config) (*Workspace, error) {
 	if !filepath.IsAbs(cfg.Root) || !filepath.IsAbs(cfg.State) {
 		return nil, errors.New("dev: Config.Root and Config.State must be absolute paths")
 	}
@@ -143,7 +155,13 @@ func Open(ctx context.Context, cfg Config) (*Workspace, error) {
 	} else {
 		fmt.Fprintf(w.out, "aicoded dev: the dev UI is at %s; run aicoded dev in %s to get its login link\n", gateway, cfg.Root)
 	}
+	return w, nil
+}
 
+// startApps starts the apps, each after the apps it calls, and returns once each is running,
+// runs by hand or has failed; then it watches when Config.Watch says so. When ctx is done first,
+// it closes the workspace and returns ctx's error.
+func (w *Workspace) startApps(ctx context.Context) error {
 	start, cancel := context.WithCancel(w.ctx)
 	defer cancel()
 	stop := context.AfterFunc(ctx, cancel)
@@ -153,12 +171,12 @@ func Open(ctx context.Context, cfg Config) (*Workspace, error) {
 	}
 	if err := ctx.Err(); err != nil {
 		w.Close()
-		return nil, err
+		return err
 	}
-	if cfg.Watch {
+	if w.cfg.Watch {
 		w.startWatching()
 	}
-	return w, nil
+	return nil
 }
 
 // newWorkspace makes the workspace of apps with the gateway on l and the dev UI for token,
@@ -268,6 +286,7 @@ func (w *Workspace) Restart(_ context.Context, app string) (devapi.App, error) {
 	s.stopped = false
 	s.mu.Unlock()
 	w.refresh(app)
+	w.track(s)
 	s.cycling.Lock()
 	w.runCycle(w.ctx, s, false)
 	s.cycling.Unlock()

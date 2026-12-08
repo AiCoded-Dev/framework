@@ -11,14 +11,14 @@ import (
 )
 
 // Detach starts exe with args in a session of its own, with stdin from /dev/null and stdout and
-// stderr in LogPath(root), which it empties first and keeps at mode 0600. The process gets no
-// other file and outlives ctx and the caller.
+// stderr appended to LogPath(root), which it empties first and keeps at mode 0600. The process
+// gets no other file and outlives ctx and the caller.
 func Detach(ctx context.Context, exe string, args []string, root string) (*os.Process, error) {
 	path, err := LogPath(root)
 	if err != nil {
 		return nil, err
 	}
-	log, err := os.OpenFile(filepath.Clean(path), os.O_CREATE|os.O_TRUNC|os.O_WRONLY|syscall.O_NOFOLLOW, 0o600)
+	log, err := os.OpenFile(filepath.Clean(path), os.O_CREATE|os.O_TRUNC|os.O_WRONLY|os.O_APPEND|syscall.O_NOFOLLOW, 0o600)
 	if err != nil {
 		return nil, err
 	}

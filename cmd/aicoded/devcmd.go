@@ -58,16 +58,11 @@ func runDev(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if *detach {
-		proc, root, err := startDetached(ctx, dirArg(rest), manual, stdout)
-		switch {
-		case errors.Is(err, dev.ErrNoDetach):
+		code, err := detachDev(ctx, dirArg(rest), manual, stdout, stderr)
+		if errors.Is(err, dev.ErrNoDetach) {
 			return usageError(fs, stderr, err.Error())
-		case err != nil:
-			return fail(stderr, err)
-		case proc == nil:
-			return exitOK
 		}
-		return awaitDetached(ctx, proc, root, stdout, stderr)
+		return code
 	}
 	if err := dev.Run(ctx, dirArg(rest), stdout, dev.Options{Manual: manual, Login: true}); err != nil {
 		code := fail(stderr, err)
@@ -81,48 +76,54 @@ func runDev(args []string, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
-// startDetached starts aicoded dev for dir in the background, with the apps manual run by hand,
-// and returns its process and the workspace's root. When an aicoded dev already runs for dir, it
-// prints the state of its apps instead and returns no process.
-func startDetached(ctx context.Context, dir string, manual []string, stdout io.Writer) (*os.Process, string, error) {
+// detachDev starts aicoded dev for dir in the background, with the apps manual run by hand, waits
+// until no app is starting and prints their state, as awaitDev does. When an aicoded dev already
+// runs for dir, also one that is still starting, it waits for that one instead and starts none.
+// It returns dev.ErrNoDetach where aicoded dev cannot run in the background.
+func detachDev(ctx context.Context, dir string, manual []string, stdout, stderr io.Writer) (int, error) {
 	root, err := filepath.Abs(dir)
 	if err != nil {
-		return nil, "", err
+		return fail(stderr, err), nil
 	}
-	if c, err := localDev(ctx, root); err == nil {
-		st, err := c.Status(ctx)
-		if err != nil {
-			return nil, "", err
-		}
-		printStatus(stdout, st)
-		return nil, root, nil
+	if _, sock, ok := dev.FindRunning(ctx, root); ok {
+		return awaitDev(ctx, control.Dial(sock), nil, root, stdout, stderr), nil
 	}
 	exe, err := os.Executable()
 	if err != nil {
-		return nil, "", err
+		return fail(stderr, err), nil
 	}
 	args := []string{"dev"}
 	for _, m := range manual {
 		args = append(args, "--manual", m)
 	}
 	proc, err := dev.Detach(ctx, exe, append(args, root), root)
-	return proc, root, err
-}
-
-// awaitDetached waits until no app of the aicoded dev proc, which runs for root, is starting,
-// then prints the state of the apps, and fails when one failed. When proc exits first, it prints
-// the end of its output and fails.
-func awaitDetached(ctx context.Context, proc *os.Process, root string, stdout, stderr io.Writer) int {
-	exited := make(chan struct{})
-	go func() {
-		_, _ = proc.Wait()
-		close(exited)
-	}()
+	if errors.Is(err, dev.ErrNoDetach) {
+		return exitUsage, err
+	}
+	if err != nil {
+		return fail(stderr, err), nil
+	}
 	state, err := dev.StatePath(root)
 	if err != nil {
-		return fail(stderr, err)
+		return fail(stderr, err), nil
 	}
-	c := control.Dial(control.SocketPath(state))
+	return awaitDev(ctx, control.Dial(control.SocketPath(state)), proc, root, stdout, stderr), nil
+}
+
+// awaitDev waits, for at most 10 minutes, until no app of the aicoded dev that c reaches is
+// starting, then prints the state of the apps. It fails when an app failed in proc, the aicoded
+// dev it started for root, and succeeds for one that ran already, with proc nil. When proc exits
+// first, it waits for another aicoded dev that runs for root, or prints the end of proc's output
+// and fails. When it stops waiting early, it says that aicoded dev still runs and how to stop it.
+func awaitDev(ctx context.Context, c *control.Client, proc *os.Process, root string, stdout, stderr io.Writer) int {
+	var exited chan struct{}
+	if proc != nil {
+		exited = make(chan struct{})
+		go func() {
+			_, _ = proc.Wait()
+			close(exited)
+		}()
+	}
 	deadline := time.After(detachWait)
 	tick := time.NewTicker(detachPoll)
 	defer tick.Stop()
@@ -132,23 +133,38 @@ func awaitDetached(ctx context.Context, proc *os.Process, root string, stdout, s
 		cancel()
 		if err == nil && !slices.ContainsFunc(st.Apps, func(a devapi.App) bool { return a.State == devapi.Starting }) {
 			printStatus(stdout, st)
-			if slices.ContainsFunc(st.Apps, func(a devapi.App) bool { return a.State == devapi.Failed }) {
+			if proc != nil && slices.ContainsFunc(st.Apps, func(a devapi.App) bool { return a.State == devapi.Failed }) {
 				return exitFail
 			}
 			return exitOK
 		}
 		select {
 		case <-exited:
+			if _, sock, ok := dev.FindRunning(ctx, root); ok {
+				c, proc, exited = control.Dial(sock), nil, nil
+				continue
+			}
 			fmt.Fprintf(stderr, "aicoded dev stopped; the end of its output:\n%s", logEnd(root))
 			return exitFail
 		case <-deadline:
-			fmt.Fprintf(stderr, "aicoded dev: the apps did not start within %s; aicoded dev still runs: see aicoded dev status, or stop it with aicoded dev stop\n", detachWait)
+			fmt.Fprintf(stderr, "aicoded dev: the apps did not start within %s; %s\n", detachWait, stillRuns(proc))
 			return exitFail
 		case <-ctx.Done():
-			return fail(stderr, ctx.Err())
+			fmt.Fprintf(stderr, "aicoded dev: stopped waiting; %s\n", stillRuns(proc))
+			return exitFail
 		case <-tick.C:
 		}
 	}
+}
+
+// stillRuns tells that the aicoded dev proc, or one that ran already when proc is nil, goes on
+// starting in the background, and how to reach it.
+func stillRuns(proc *os.Process) string {
+	who := "aicoded dev"
+	if proc != nil {
+		who = fmt.Sprintf("aicoded dev (process %d)", proc.Pid)
+	}
+	return who + " goes on starting in the background: aicoded dev status shows its apps, and aicoded dev stop stops it"
 }
 
 // logEnd returns the last lines of the dev.log of root.

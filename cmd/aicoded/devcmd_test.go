@@ -55,7 +55,12 @@ func devWorkspace(t *testing.T) string {
 	require.NoError(t, l.Close())
 	testhome.DevYAML(t, home, fmt.Sprintf("workspaces:\n  %s:\n    port: %d\n", root, port))
 	t.Setenv(runMainEnv, "1")
-	t.Cleanup(func() { run([]string{"dev", "stop", root}, io.Discard, io.Discard) })
+	t.Cleanup(func() {
+		var errOut bytes.Buffer
+		if code := run([]string{"dev", "stop", root}, io.Discard, &errOut); code != 0 && !strings.Contains(errOut.String(), "E-DEV-022") {
+			t.Errorf("aicoded dev stop: %s", errOut.String())
+		}
+	})
 	return root
 }
 

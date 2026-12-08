@@ -40,15 +40,18 @@ login link, and empties it at each start. It waits until no app is `starting`, a
 minutes, then prints the state of every app, as `aicoded dev status` does, and exits with 1 when
 an app failed; `aicoded dev` keeps running and rebuilds the app when its files change. When
 `aicoded dev` stops before that, it prints the last 40 lines of `dev.log` and exits with 1. When
-one already runs for the folder, it prints the state of its apps and exits with 0. It runs on
-Linux and macOS only.
+one already runs for the folder, also one that is still starting, it starts no other: it waits
+for that one's apps in the same way, prints their state and exits with 0. When it stops waiting,
+after 10 minutes or at Ctrl+C, `aicoded dev` goes on in the background, and it says so. It runs
+on Linux and macOS only.
 
 `aicoded dev status` prints one line per app, `<name>  <state>  <address>`, followed by each of
 its problems with code, `file:line` and fix. `aicoded dev restart <app>` builds and starts the
 app again, prints its line and problems, and exits with 1 when it failed. `aicoded dev stop`
-stops every app and `aicoded dev`, and returns once it has stopped. All three work with any
-`aicoded dev` that runs for the folder or a folder above it, started in the background or in a
-terminal; without one they fail with E-DEV-022.
+stops every app and `aicoded dev`, also while its apps start, and returns once it has stopped.
+All three work with any `aicoded dev` that runs for the folder or a folder above it, started in
+the background or in a terminal, also while its apps start; without one they fail with
+E-DEV-022.
 
 Open the apps in Chrome. Firefox should work but is not tested. Safari does not work: it drops
 the persona cookie on plain http, and macOS does not resolve `*.localhost`.
