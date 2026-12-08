@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"flag"
@@ -43,9 +44,10 @@ func addTelemetryFlags(fs *flag.FlagSet, what string) telemetryFlags {
 }
 
 // query returns the query the flags give, of the app in dir when --app is not given, with times
-// relative to now on the platform. Flags that are not valid together are a usage error, which ok
-// false reports.
-func (f telemetryFlags) query(fs *flag.FlagSet, dir string, now time.Time) (q platform.TelemetryQuery, ok bool, err error) {
+// relative to now on the platform. With every true, a trace in aicoded dev without --app is read
+// of every app, with App "". Flags that are not valid together are a usage error, which ok false
+// reports.
+func (f telemetryFlags) query(fs *flag.FlagSet, dir string, now time.Time, every bool) (q platform.TelemetryQuery, ok bool, err error) {
 	bad := ""
 	switch {
 	case *f.env == "":
@@ -60,7 +62,7 @@ func (f telemetryFlags) query(fs *flag.FlagSet, dir string, now time.Time) (q pl
 		return q, false, nil
 	}
 	q = platform.TelemetryQuery{App: *f.app, Env: *f.env, Trace: *f.trace, Limit: *f.limit}
-	if q.App == "" {
+	if everyApp := every && q.Env == localEnv && q.Trace != ""; q.App == "" && !everyApp {
 		m, err := manifest.Load(filepath.Join(dir, manifest.FileName))
 		if err != nil {
 			return q, true, err
@@ -90,7 +92,7 @@ func runLogs(args []string, stdout, stderr io.Writer) int {
 	if *contains != "" && slices.Contains(platform.Envs, *f.env) {
 		return usageError(fs, stderr, "--contains reads aicoded dev only; on the platform, narrow the lines with --level, --trace, --since and --until")
 	}
-	q, ok, err := f.query(fs, dirArg(rest), time.Now())
+	q, ok, err := f.query(fs, dirArg(rest), time.Now(), false)
 	switch {
 	case !ok:
 		return exitUsage
@@ -142,7 +144,7 @@ func runTraces(args []string, stdout, stderr io.Writer) int {
 	if !ok {
 		return code
 	}
-	q, ok, err := f.query(fs, dirArg(rest), time.Now())
+	q, ok, err := f.query(fs, dirArg(rest), time.Now(), true)
 	switch {
 	case !ok:
 		return exitUsage
@@ -168,7 +170,7 @@ func runTraces(args []string, stdout, stderr io.Writer) int {
 		return printJSON(spans, stdout, stderr)
 	}
 	if len(spans) == 0 {
-		fmt.Fprintf(stdout, "No spans of %s in %s.\n", q.App, q.Env)
+		fmt.Fprintf(stdout, "No spans of %s in %s.\n", cmp.Or(q.App, "the trace"), q.Env)
 		return exitOK
 	}
 	depth := depths(spans)

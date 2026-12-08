@@ -51,8 +51,9 @@ func devLogs(ctx context.Context, dir string, q platform.TelemetryQuery, contain
 }
 
 // devSpans returns the spans of the app q.App in the aicoded dev that runs for dir, newest first,
-// as the platform's spans are: those of the trace q.Trace, at most q.Limit or 1000, or else those
-// of its newest traces, at most q.Limit or 100. It reads nothing of the platform.
+// as the platform's spans are: those of the trace q.Trace, of every app when q.App is "", at most
+// q.Limit or 1000, or else those of its newest traces, at most q.Limit or 100. It reads nothing of
+// the platform.
 func devSpans(ctx context.Context, dir string, q platform.TelemetryQuery) ([]platform.Span, error) {
 	if q.Limit < 0 || q.Limit > platform.MaxRows {
 		return nil, fmt.Errorf("limit %d is not between 1 and %d", q.Limit, platform.MaxRows)
@@ -79,7 +80,7 @@ func devSpans(ctx context.Context, dir string, q platform.TelemetryQuery) ([]pla
 			return nil, err
 		}
 		for _, sp := range t.Spans {
-			if sp.App == q.App {
+			if q.App == "" || sp.App == q.App {
 				out = append(out, devSpan(sp))
 			}
 		}

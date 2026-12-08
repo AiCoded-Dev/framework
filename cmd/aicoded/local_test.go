@@ -189,18 +189,24 @@ func TestLogsEnvDev(t *testing.T) {
 }
 
 func TestTracesEnvDev(t *testing.T) {
-	_, f, aicoded := fakeDev(t)
+	root, f, aicoded := fakeDev(t)
+	noApp := filepath.Join(root, "pages")
+	require.NoError(t, os.Mkdir(noApp, 0o700))
 
-	code, out, errOut := aicoded("traces", "--env", "dev", "--trace", traceID)
+	code, out, errOut := aicoded("traces", "--env", "dev", "--trace", traceID, noApp)
+	require.Equal(t, 0, code, errOut)
+	assert.Equal(t, "2026-09-29T12:00:00.000Z GET /  3ms  failed: E-SQL-001\n2026-09-29T12:00:00.001Z   sql.query?[2J  1.5ms\n"+
+		"2026-09-29T12:00:00.002Z     rpc  0s\n", out, "the spans of every app, in a folder with no app")
+	code, out, errOut = aicoded("traces", "--env", "dev", "--trace", traceID, "--app", "demo")
 	require.Equal(t, 0, code, errOut)
 	assert.Equal(t, "2026-09-29T12:00:00.000Z GET /  3ms  failed: E-SQL-001\n2026-09-29T12:00:00.001Z   sql.query?[2J  1.5ms\n", out,
 		"the spans of the app only")
-	assert.Equal(t, [][]any{{"trace", traceID}}, f.calls())
+	assert.Equal(t, [][]any{{"trace", traceID}, {"trace", traceID}}, f.calls())
 
 	code, out, errOut = aicoded("traces", "--env", "dev", "--limit", "1")
 	require.Equal(t, 0, code, errOut)
 	assert.Equal(t, "2026-09-29T12:00:00.001Z sql.query?[2J  1.5ms  trace "+traceID+"\n", out)
-	assert.Equal(t, devapi.TraceQuery{App: "demo", Limit: 200}, f.calls()[1][1])
+	assert.Equal(t, devapi.TraceQuery{App: "demo", Limit: 200}, f.calls()[2][1])
 }
 
 func TestLocalCommandsWithoutDev(t *testing.T) {
