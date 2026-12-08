@@ -435,7 +435,7 @@ func toolError(err error) error {
 }
 
 func (s *server) appCreate(ctx context.Context, in appCreateIn) (appCreateOut, error) {
-	dir, err := scaffold.Create(ctx, s.dir, in.Name, s.fw, s.logs)
+	dir, err := scaffold.Create(ctx, s.dir, in.Name, s.fw, s.logs, platform.AppFile{})
 	if err != nil {
 		return appCreateOut{}, err
 	}

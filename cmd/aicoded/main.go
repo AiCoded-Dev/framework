@@ -35,11 +35,12 @@ commands:
   explain [topic] print a page of the docs, such as guides/overview, changelog or E-DEV-001, or list them all
   generate [dir]  generate the code of the app in dir from pages/, rpc/ and .aicoded/services/
   health [dir]    print the requests, latency and failures of the app in dir on the platform, by page and outside service (--env preview|production, production by default, --app, --since, --until, --json)
-  init <name>     create the app <name> in a new folder of that name in the current directory
+  init <name>     create the app <name> in a new folder of that name in the current directory (--org <organisation> also writes .aicoded/platform.json, which names the app's organisation)
   login           sign in to an organisation on the platform, in the browser or with a code (--org <organisation>, --device)
   logout          revoke a sign-in to the platform and forget it (--org <organisation>, --all)
   logs [dir]      print the log lines of the app in dir on the platform (--env preview|production, --app, --since, --until, --level, --trace, --limit, --json)
   mcp [dir]       serve the AI assistant's tools for the apps in dir over MCP on stdin and stdout
+  org <org> [dir] write .aicoded/platform.json in the app in dir, which names the organisation <org> whose sign-in its commands use; commit it with the app
   preview <id>    run the publish <id> as its app's preview on the platform; preview end [dir] ends the preview of the app in dir and deletes its data
   publish [dir]   send the commit of the app in dir to the platform's delivery pipeline, wait for the outcome and start its preview, where it is held until you release it (--app <name>, -m <summary>, --release to skip the preview, --no-wait)
   release <id>    ask for the release of the publish <id>, held for its preview, and wait until it goes live or waits for an approver (--no-wait)
@@ -137,20 +138,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return exitOK
 	case "init":
-		rest, code, ok := parseArgs(newFlags("init", stderr), args, 1, 1)
-		if !ok {
-			return code
-		}
-		fw, err := scaffold.Detect(frameworkDir)
-		if err != nil {
-			return fail(stderr, err)
-		}
-		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		defer stop()
-		if _, err := scaffold.Create(ctx, ".", rest[0], fw, stdout); err != nil {
-			return fail(stderr, err)
-		}
-		return exitOK
+		return runInit(args, stdout, stderr)
 	case "l7-runner":
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
@@ -165,6 +153,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runLogs(args, stdout, stderr)
 	case "mcp":
 		return runMCP(args, stdout, stderr)
+	case "org":
+		return runOrg(args, stdout, stderr)
 	case "preview":
 		return runPreview(args, stdout, stderr)
 	case "publish":
@@ -263,6 +253,37 @@ func dirArg(rest []string) string {
 func fail(stderr io.Writer, err error) int {
 	fmt.Fprintln(stderr, err)
 	return exitFail
+}
+
+// runInit runs aicoded init with the arguments after the command.
+func runInit(args []string, stdout, stderr io.Writer) int {
+	fs := newFlags("init", stderr)
+	org := fs.String("org", "", "the `organisation` the app is built for, written to its .aicoded/platform.json")
+	rest, code, ok := parseArgs(fs, args, 1, 1)
+	if !ok {
+		return code
+	}
+	if *org != "" && !platform.ValidOrg(*org) {
+		return usageError(fs, stderr, "--org must name an organisation: "+orgRule)
+	}
+	fw, err := scaffold.Detect(frameworkDir)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	var file platform.AppFile
+	if *org != "" {
+		address, err := platform.Address()
+		if err != nil {
+			return fail(stderr, err)
+		}
+		file = platform.AppFile{Platform: address, Org: *org}
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if _, err := scaffold.Create(ctx, ".", rest[0], fw, stdout, file); err != nil {
+		return fail(stderr, err)
+	}
+	return exitOK
 }
 
 // runCheck runs aicoded check with the arguments after the command.

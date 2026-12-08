@@ -16,6 +16,7 @@ import (
 
 	"aicoded.dev/framework/cmd/aicoded/internal/generate"
 	"aicoded.dev/framework/cmd/aicoded/internal/gotool"
+	"aicoded.dev/framework/cmd/aicoded/internal/platform"
 	"aicoded.dev/framework/internal/errs"
 	"aicoded.dev/framework/lint"
 	"aicoded.dev/framework/manifest"
@@ -43,7 +44,7 @@ func TestCreate(t *testing.T) {
 	require.NoError(t, err)
 	parent := t.TempDir()
 	var out bytes.Buffer
-	dir, err := Create(t.Context(), parent, "notes", Framework{Dir: checkout}, &out)
+	dir, err := Create(t.Context(), parent, "notes", Framework{Dir: checkout}, &out, platform.AppFile{})
 	require.NoError(t, err)
 	assert.Equal(t, filepath.Join(parent, "notes"), dir)
 	assert.Equal(t, "aicoded init: created "+dir+"\n"+
@@ -55,6 +56,7 @@ func TestCreate(t *testing.T) {
 	assert.Contains(t, gomod, "require aicoded.dev/framework v0.0.0-00010101000000-000000000000\n")
 	assert.Contains(t, gomod, "\nreplace aicoded.dev/framework => "+checkout+"\n")
 	assert.FileExists(t, filepath.Join(dir, "go.sum"))
+	assert.NoFileExists(t, filepath.Join(dir, ".aicoded", "platform.json"), "a zero organisation writes no file")
 	assert.Equal(t, `package main
 
 import (
@@ -175,10 +177,10 @@ func TestCreateRefuses(t *testing.T) {
 	require.NoError(t, os.Mkdir(filepath.Join(parent, "taken"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(parent, "taken-file"), nil, 0o600))
 	for _, name := range []string{"Bad_Name", "../x", "taken", "taken-file"} {
-		_, err := Create(t.Context(), parent, name, Framework{Version: "v1.0.0"}, io.Discard)
+		_, err := Create(t.Context(), parent, name, Framework{Version: "v1.0.0"}, io.Discard, platform.AppFile{})
 		assert.Equal(t, "E-CLI-002", errs.Code(err), name)
 	}
-	_, err := Create(t.Context(), parent, "notes", Framework{}, io.Discard)
+	_, err := Create(t.Context(), parent, "notes", Framework{}, io.Discard, platform.AppFile{})
 	assert.Equal(t, "E-CLI-003", errs.Code(err), "no framework to require")
 
 	entries, err := os.ReadDir(parent)
@@ -194,7 +196,7 @@ func TestCreateCleansUpOnFailure(t *testing.T) {
 	offline(t)
 	parent := t.TempDir()
 	var out bytes.Buffer
-	_, err := Create(t.Context(), parent, "notes", Framework{Version: "v9.9.9"}, &out)
+	_, err := Create(t.Context(), parent, "notes", Framework{Version: "v9.9.9"}, &out, platform.AppFile{})
 	var e *errs.Error
 	require.ErrorAs(t, err, &e)
 	assert.Equal(t, "E-CHK-006", e.Code, "go mod tidy cannot find v9.9.9")

@@ -16,6 +16,7 @@ import (
 
 	"aicoded.dev/framework/cmd/aicoded/internal/generate"
 	"aicoded.dev/framework/cmd/aicoded/internal/gotool"
+	"aicoded.dev/framework/cmd/aicoded/internal/platform"
 	"aicoded.dev/framework/internal/errs"
 	"aicoded.dev/framework/lint"
 	"aicoded.dev/framework/manifest"
@@ -28,9 +29,10 @@ const fixName = "choose a name of lowercase letters, digits and dashes that no f
 //go:embed AGENTS.md
 var agents string
 
-// Create makes the app name in a new folder under parent and returns the folder. It writes
-// nothing when it fails.
-func Create(ctx context.Context, parent, name string, fw Framework, out io.Writer) (string, error) {
+// Create makes the app name in a new folder under parent and returns the folder. With an org
+// other than the zero AppFile, the app gets it as its organisation file. It writes nothing when
+// it fails.
+func Create(ctx context.Context, parent, name string, fw Framework, out io.Writer, org platform.AppFile) (string, error) {
 	if !manifest.ValidApp(name) {
 		return "", errs.New("E-CLI-002", fmt.Sprintf("%q is not a valid app name", name), fixName)
 	}
@@ -51,7 +53,7 @@ func Create(ctx context.Context, parent, name string, fw Framework, out io.Write
 	if err != nil {
 		return "", err
 	}
-	if err := fill(ctx, tmp, name, fw); err != nil {
+	if err := fill(ctx, tmp, name, fw, org); err != nil {
 		_ = os.RemoveAll(tmp)
 		return "", err
 	}
@@ -66,8 +68,9 @@ func Create(ctx context.Context, parent, name string, fw Framework, out io.Write
 	return dir, nil
 }
 
-// fill writes the files of the app name into dir, generates it and tidies its go.mod.
-func fill(ctx context.Context, dir, name string, fw Framework) error {
+// fill writes the files of the app name, and its organisation file org unless it is zero, into
+// dir, generates it and tidies its go.mod.
+func fill(ctx context.Context, dir, name string, fw Framework, org platform.AppFile) error {
 	files := map[string]string{
 		".gitignore":       gitignore,
 		"AGENTS.md":        agents,
@@ -78,6 +81,11 @@ func fill(ctx context.Context, dir, name string, fw Framework) error {
 	}
 	for _, rel := range slices.Sorted(maps.Keys(files)) {
 		if err := generate.WriteFile(dir, rel, []byte(files[rel])); err != nil {
+			return err
+		}
+	}
+	if org != (platform.AppFile{}) {
+		if err := platform.WriteAppFile(dir, org); err != nil {
 			return err
 		}
 	}
