@@ -10,6 +10,7 @@ import (
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"aicoded.dev/framework/cmd/aicoded/internal/mcp"
+	"aicoded.dev/framework/cmd/aicoded/internal/platform"
 	"aicoded.dev/framework/cmd/aicoded/internal/scaffold"
 )
 
@@ -29,7 +30,7 @@ func runMCP(args []string, stdout, stderr io.Writer) int {
 	fw, _ := scaffold.Detect(frameworkDir)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	mcp.Version = version
+	mcp.Version = platform.Version()
 	t := &mcpsdk.IOTransport{Reader: os.Stdin, Writer: nopCloser{stdout}}
 	if err := mcp.Serve(ctx, dirArg(rest), t, stderr, fw); err != nil {
 		return fail(stderr, err)

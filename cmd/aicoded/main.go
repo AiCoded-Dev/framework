@@ -19,6 +19,7 @@ import (
 	"aicoded.dev/framework/cmd/aicoded/internal/explain"
 	"aicoded.dev/framework/cmd/aicoded/internal/generate"
 	"aicoded.dev/framework/cmd/aicoded/internal/l7runner"
+	"aicoded.dev/framework/cmd/aicoded/internal/platform"
 	"aicoded.dev/framework/cmd/aicoded/internal/rpcadd"
 	"aicoded.dev/framework/cmd/aicoded/internal/scaffold"
 	"aicoded.dev/framework/docs"
@@ -55,8 +56,6 @@ const (
 	exitFail  = 1
 	exitUsage = 2
 )
-
-var version = "devel"
 
 // frameworkDir is the framework checkout this aicoded was installed from by make install, or "".
 var frameworkDir string
@@ -193,7 +192,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if _, code, ok := parseArgs(newFlags("version", stderr), args, 0, 0); !ok {
 			return code
 		}
-		fmt.Fprintln(stdout, "aicoded", version)
+		fmt.Fprintln(stdout, "aicoded", platform.Version())
 		return exitOK
 	case "whoami":
 		return runWhoami(args, stdout, stderr)

@@ -4,6 +4,10 @@ Changes to the API that AI assistants build apps with. Newest first.
 
 ## Unreleased
 
+- `aicoded` sends its version to the platform with every request, in the header
+  `Aicoded-CLI-Version`, and `aicoded version` prints the version it was installed with, or
+  `(devel)`. A platform that no longer accepts this `aicoded` refuses it with E-CLI-011, whose
+  message names the `go install` command of the version to install; the sign-in is kept.
 - Your domain: `domains` in the permission list lists the app's own addresses under the
   organisation's domain, `production` for the app's and `preview` for its preview's, such as
   `domains: {production: [rooms.acme.example], preview: [beta.rooms.acme.example]}`. Each list

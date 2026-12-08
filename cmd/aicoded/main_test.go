@@ -26,7 +26,7 @@ import (
 func TestRun(t *testing.T) {
 	var out, errOut bytes.Buffer
 	assert.Equal(t, 0, run([]string{"version"}, &out, &errOut))
-	assert.Equal(t, "aicoded devel\n", out.String())
+	assert.Equal(t, "aicoded (devel)\n", out.String())
 
 	assert.Equal(t, 2, run(nil, &out, &errOut))
 	assert.Equal(t, 2, run([]string{"nope"}, &out, &errOut))

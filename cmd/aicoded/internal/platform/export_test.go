@@ -9,6 +9,9 @@ import (
 // releases it.
 var Lock = lock
 
+// VersionOf is versionOf.
+var VersionOf = versionOf
+
 // SetLockWait sets how long the lock on the credentials file is waited for, until the test ends.
 func SetLockWait(t testing.TB, d time.Duration) {
 	old := lockWait

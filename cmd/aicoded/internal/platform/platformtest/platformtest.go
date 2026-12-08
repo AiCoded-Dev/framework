@@ -48,6 +48,8 @@ type Platform struct {
 	devices       map[string]int
 	revoked       []string
 	tokenRequests int
+	cliRefusal    string
+	cliVersions   []string
 	builder
 }
 
@@ -86,7 +88,7 @@ func New(t testing.TB) *Platform {
 	mux.HandleFunc("GET /v1/apps/{app}/spans", p.readTelemetry)
 	mux.HandleFunc("GET /v1/apps/{app}/traces/{trace}", p.readTelemetry)
 	mux.HandleFunc("GET /v1/apps/{app}/health", p.readTelemetry)
-	p.srv = httptest.NewServer(mux)
+	p.srv = httptest.NewServer(p.checkCLI(mux))
 	t.Cleanup(p.srv.Close)
 	p.URL = p.srv.URL
 	return p
@@ -137,6 +139,47 @@ func (p *Platform) DeviceAnswer(edit func(map[string]any)) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.deviceAnswer = edit
+}
+
+// RefuseCLI refuses every aicoded as older than the platform accepts, with description: the
+// builder API answers 426 with E-CLI-011, and the token and device endpoints 400
+// unsupported_cli_version.
+func (p *Platform) RefuseCLI(description string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.cliRefusal = description
+}
+
+// CLIVersions returns the header Aicoded-CLI-Version of each request it got, oldest first, but
+// those of /oauth/authorize, which a browser sends.
+func (p *Platform) CLIVersions() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return append([]string(nil), p.cliVersions...)
+}
+
+// checkCLI records the header Aicoded-CLI-Version of each request and refuses it as RefuseCLI
+// says before next serves it.
+func (p *Platform) checkCLI(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p.mu.Lock()
+		if r.URL.Path != "/oauth/authorize" {
+			p.cliVersions = append(p.cliVersions, r.Header.Get("Aicoded-CLI-Version"))
+		}
+		refusal := p.cliRefusal
+		p.mu.Unlock()
+		switch {
+		case refusal == "":
+		case strings.HasPrefix(r.URL.Path, "/v1/"):
+			writeJSON(w, http.StatusUpgradeRequired, map[string]string{"error": "upgrade_required",
+				"error_description": refusal, "code": "E-CLI-011"})
+			return
+		case r.URL.Path == "/oauth/token" || r.URL.Path == "/oauth/device":
+			oauthError(w, http.StatusBadRequest, "unsupported_cli_version", "E-CLI-011: "+refusal)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // Revoked returns the tokens it was asked to revoke.

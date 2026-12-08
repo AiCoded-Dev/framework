@@ -44,8 +44,9 @@ var (
 	pubCode   = regexp.MustCompile(`^E-PUB-[0-9]{3}$`)
 )
 
-// fixes are the fixes of the codes of publishing.
+// fixes are the fixes of the codes of publishing, and of E-CLI-011.
 var fixes = map[string]string{
+	"E-CLI-011": "run the go install command the message names",
 	"E-PUB-001": "make the app's folder a git repository of its own, with git init and git commit in it",
 	"E-PUB-002": "commit them, or remove them, then run aicoded publish again",
 	"E-PUB-003": "leave --app out, or run aicoded publish in the folder of the app it names",
@@ -476,7 +477,8 @@ func cleanProblems(qs []problem.Problem) []problem.Problem {
 // builder API at path with hc and the access token of the sign-in, and returns the answer's status and body, of at most limit bytes. When the
 // platform does not accept the token, as when this computer's clock is off, or refuses it for want
 // of a scope, call refreshes the sign-in once, which also brings the scopes of the apps the
-// builder owns now, and posts again. A token the platform still does not accept is E-CLI-004.
+// builder owns now, and posts again. A token the platform still does not accept is E-CLI-004, and
+// an aicoded the platform no longer accepts, which it answers 426, E-CLI-011.
 func (c *Client) call(ctx context.Context, hc *http.Client, method, path, contentType string, body []byte, limit int64) (int, []byte, error) {
 	tok, err := c.Token(ctx)
 	if err != nil {
@@ -500,6 +502,8 @@ func (c *Client) call(ctx context.Context, hc *http.Client, method, path, conten
 		switch {
 		case err != nil:
 			return 0, nil, err
+		case status == http.StatusUpgradeRequired:
+			return 0, nil, refusal(parseError(answer), "E-CLI-011", outdatedMsg)
 		case status == http.StatusUnauthorized && refreshed:
 			return 0, nil, signedOut("the platform at " + c.address + " no longer accepts your sign-in")
 		case status == http.StatusUnauthorized:

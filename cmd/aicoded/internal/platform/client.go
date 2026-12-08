@@ -55,12 +55,12 @@ type Client struct {
 }
 
 // New returns a client of the platform at address, which Address returned, that gives a sign-in
-// in the browser 5 minutes. It tells the person what to do to sign in on out.
+// in the browser 5 minutes and sends VersionHeader with every request. It tells the person what
+// to do to sign in on out.
 func New(address string, out io.Writer) *Client {
 	return &Client{
-		HTTP: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		}},
+		HTTP: &http.Client{Timeout: 30 * time.Second, Transport: versionTransport{http.DefaultTransport, Version()},
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		Timeout: 5 * time.Minute,
 		address: address,
 		out:     out,
@@ -158,7 +158,8 @@ func credentials(org string, tok *oauth2.Token) (Credentials, error) {
 // commands that run at once only one refreshes the sign-in, and the others use its new token.
 // Without a sign-in it is E-CLI-004. When the platform no longer refreshes the sign-in, Token
 // deletes its tokens, keeps its organisation, and returns E-CLI-004 too. When the platform cannot
-// refresh it right now, Token keeps it and returns E-CLI-009.
+// refresh it right now, Token keeps it and returns E-CLI-009, and when the platform no longer
+// accepts this aicoded, Token keeps it and returns E-CLI-011.
 func (c *Client) Token(ctx context.Context) (string, error) {
 	return c.token(ctx, "")
 }
@@ -189,6 +190,9 @@ func (c *Client) token(ctx context.Context, stale string) (string, error) {
 		return cr.AccessToken, nil
 	}
 	tok, err := c.config("").TokenSource(c.ctx(ctx), &oauth2.Token{RefreshToken: cr.RefreshToken}).Token()
+	if old := outdated(err); old != nil {
+		return "", old
+	}
 	var re *oauth2.RetrieveError
 	switch {
 	case errors.As(err, &re) && re.ErrorCode == "invalid_grant":
@@ -280,6 +284,8 @@ func (c *Client) whoami(ctx context.Context, token string) (Whoami, error) {
 	case http.StatusOK:
 	case http.StatusUnauthorized:
 		return Whoami{}, signedOut("the platform at " + c.address + " no longer accepts your sign-in")
+	case http.StatusUpgradeRequired:
+		return Whoami{}, refusal(parseError(body), "E-CLI-011", outdatedMsg)
 	default:
 		return Whoami{}, fmt.Errorf("the platform answered %d%s", status, reason(body))
 	}
@@ -371,9 +377,13 @@ func (c *Client) ctx(ctx context.Context) context.Context {
 	return context.WithValue(ctx, oauth2.HTTPClient, c.HTTP)
 }
 
-// failed returns the error of a request to the platform's OAuth endpoints: E-CLI-006 when the
-// platform refused it with an RFC 6749 error.
+// failed returns the error of a request to the platform's OAuth endpoints: E-CLI-011 when the
+// platform no longer accepts this aicoded, and E-CLI-006 when it refused it with another RFC 6749
+// error.
 func failed(what string, err error) error {
+	if old := outdated(err); old != nil {
+		return old
+	}
 	var re *oauth2.RetrieveError
 	switch {
 	case errors.As(err, &re) && re.ErrorCode != "":

@@ -78,6 +78,7 @@ Signing in to the platform uses these codes:
 - E-CLI-009: a sign-in that the platform could not refresh right now.
 - E-CLI-010: a platform older than this `aicoded`, which does not hold publishes for their
   owner's preview.
+- E-CLI-011: an `aicoded` older than the platform accepts.
 
 Publishing uses these codes:
 
