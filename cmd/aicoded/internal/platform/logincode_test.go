@@ -1,0 +1,164 @@
+package platform_test
+
+import (
+	"bytes"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"aicoded.dev/framework/cmd/aicoded/internal/platform"
+	"aicoded.dev/framework/cmd/aicoded/internal/platform/platformtest"
+	"aicoded.dev/framework/cmd/aicoded/internal/testhome"
+	"aicoded.dev/framework/internal/errs"
+)
+
+// codeClient returns a fake platform and a client of it, in a home of its own.
+func codeClient(t *testing.T) (*platformtest.Platform, *platform.Client) {
+	testhome.Set(t)
+	p := platformtest.New(t)
+	return p, platform.New(p.URL, &bytes.Buffer{})
+}
+
+// begin runs Begin for p at now and returns the challenge.
+func begin(t *testing.T, p *platformtest.Platform, now time.Time) string {
+	challenge, err := platform.Begin(p.URL, now)
+	require.NoError(t, err)
+	return challenge
+}
+
+// verifierFile returns the verifier file and whether it exists.
+func verifierFile(t *testing.T) (os.FileInfo, bool) {
+	path, err := platform.VerifierPath()
+	require.NoError(t, err)
+	fi, err := os.Stat(path)
+	if os.IsNotExist(err) {
+		return nil, false
+	}
+	require.NoError(t, err)
+	return fi, true
+}
+
+func TestLoginCode(t *testing.T) {
+	p, c := codeClient(t)
+	challenge := begin(t, p, time.Now())
+	assert.Regexp(t, `^[A-Za-z0-9_-]{43}$`, challenge)
+	fi, ok := verifierFile(t)
+	require.True(t, ok)
+	assert.Equal(t, os.FileMode(0o600), fi.Mode().Perm())
+
+	cr, err := c.LoginCode(t.Context(), strings.ToUpper(p.LoginCode(challenge, "acme", time.Minute)))
+	require.NoError(t, err)
+	assert.Equal(t, "acme", cr.Org)
+	stored, err := platform.Load(p.URL, "acme")
+	require.NoError(t, err)
+	assert.Equal(t, cr, stored)
+	_, ok = verifierFile(t)
+	assert.False(t, ok, "the verifier is gone")
+}
+
+func TestLoginCodeRefused(t *testing.T) {
+	for name, tc := range map[string]struct {
+		code func(t *testing.T, p *platformtest.Platform, c *platform.Client) string
+		sent bool
+	}{
+		"expired": {sent: true, code: func(t *testing.T, p *platformtest.Platform, _ *platform.Client) string {
+			return p.LoginCode(begin(t, p, time.Now()), "acme", -time.Second)
+		}},
+		"used": {sent: true, code: func(t *testing.T, p *platformtest.Platform, c *platform.Client) string {
+			code := p.LoginCode(begin(t, p, time.Now()), "acme", time.Minute)
+			path, err := platform.VerifierPath()
+			require.NoError(t, err)
+			kept, err := os.ReadFile(path)
+			require.NoError(t, err)
+			_, err = c.LoginCode(t.Context(), code)
+			require.NoError(t, err)
+			require.NoError(t, os.WriteFile(path, kept, 0o600))
+			return code
+		}},
+		"unknown": {sent: true, code: func(t *testing.T, p *platformtest.Platform, _ *platform.Client) string {
+			begin(t, p, time.Now())
+			return "abcdefghijklmnopqrstuvwxyz"
+		}},
+		"wrong verifier": {sent: true, code: func(t *testing.T, p *platformtest.Platform, _ *platform.Client) string {
+			other := begin(t, p, time.Now())
+			begin(t, p, time.Now())
+			return p.LoginCode(other, "acme", time.Minute)
+		}},
+		"no begin": {code: func(t *testing.T, p *platformtest.Platform, _ *platform.Client) string {
+			return p.LoginCode(strings.Repeat("a", 43), "acme", time.Minute)
+		}},
+		"verifier older than 10 minutes": {code: func(t *testing.T, p *platformtest.Platform, _ *platform.Client) string {
+			return p.LoginCode(begin(t, p, time.Now().Add(-10*time.Minute-time.Second)), "acme", time.Minute)
+		}},
+		"verifier of another platform": {code: func(t *testing.T, p *platformtest.Platform, _ *platform.Client) string {
+			challenge, err := platform.Begin("https://api.other.example", time.Now())
+			require.NoError(t, err)
+			return p.LoginCode(challenge, "acme", time.Minute)
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, c := codeClient(t)
+			code := tc.code(t, p, c)
+			before := p.TokenRequests()
+			_, err := c.LoginCode(t.Context(), code)
+			assert.Equal(t, "E-CLI-013", errs.Code(err), err)
+			require.ErrorContains(t, err, "E-CLI-013: the sign-in code is not valid\n")
+			assert.Equal(t, tc.sent, p.TokenRequests() > before, "a request was sent")
+			_, ok := verifierFile(t)
+			assert.False(t, ok, "the verifier is gone")
+			cr, err := platform.Load(p.URL, "acme")
+			require.NoError(t, err)
+			if name != "used" {
+				assert.Empty(t, cr.RefreshToken, "no sign-in was stored")
+			}
+		})
+	}
+}
+
+func TestLoginCodeMalformed(t *testing.T) {
+	p, c := codeClient(t)
+	begin(t, p, time.Now())
+	for _, code := range []string{"", "abcdefghijklmnopqrstuvwxy", "abcdefghijklmnopqrstuvwxy1", "abcdefghijklmnopqrstuvwxyza"} {
+		_, err := c.LoginCode(t.Context(), code)
+		assert.Equal(t, "E-CLI-013", errs.Code(err), code)
+	}
+	assert.Zero(t, p.TokenRequests())
+	_, ok := verifierFile(t)
+	assert.True(t, ok, "the verifier is kept for the right code")
+}
+
+func TestLoginCodeRevokesReplaced(t *testing.T) {
+	p, c := codeClient(t)
+	p.SignInOrg(t, "acme")
+	old, err := platform.Load(p.URL, "acme")
+	require.NoError(t, err)
+	_, err = c.LoginCode(t.Context(), p.LoginCode(begin(t, p, time.Now()), "acme", time.Minute))
+	require.NoError(t, err)
+	assert.Equal(t, []string{old.RefreshToken}, p.Revoked())
+}
+
+func TestLoginCodeKeepsOtherOrgs(t *testing.T) {
+	p, c := codeClient(t)
+	p.SignInOrg(t, "beta")
+	beta, err := platform.Load(p.URL, "beta")
+	require.NoError(t, err)
+	acme, err := c.LoginCode(t.Context(), p.LoginCode(begin(t, p, time.Now()), "acme", time.Minute))
+	require.NoError(t, err)
+	all, err := platform.LoadAll(p.URL)
+	require.NoError(t, err)
+	assert.Equal(t, []platform.Credentials{acme, beta}, all)
+	assert.Empty(t, p.Revoked())
+}
+
+func TestLoginCodeOldCLI(t *testing.T) {
+	p, c := codeClient(t)
+	code := p.LoginCode(begin(t, p, time.Now()), "acme", time.Minute)
+	p.RefuseCLI(install)
+	_, err := c.LoginCode(t.Context(), code)
+	assert.Equal(t, "E-CLI-011", errs.Code(err))
+	assert.Equal(t, []string{platform.Version()}, p.CLIVersions())
+}

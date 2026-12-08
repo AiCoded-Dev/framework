@@ -18,3 +18,6 @@ func SetLockWait(t testing.TB, d time.Duration) {
 	lockWait = d
 	t.Cleanup(func() { lockWait = old })
 }
+
+// VerifierPath is verifierPath.
+var VerifierPath = verifierPath

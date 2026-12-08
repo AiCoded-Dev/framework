@@ -57,11 +57,20 @@ const outdatedMsg = "this aicoded is older than the platform accepts"
 // OAuth endpoints, or nil.
 func outdated(err error) error {
 	var re *oauth2.RetrieveError
-	if !errors.As(err, &re) || re.ErrorCode != "unsupported_cli_version" {
+	if !errors.As(err, &re) {
+		return nil
+	}
+	return unsupported(re.ErrorCode, re.ErrorDescription)
+}
+
+// unsupported returns E-CLI-011 when code, an RFC 6749 error of the platform's OAuth endpoints, is
+// unsupported_cli_version, or nil.
+func unsupported(code, description string) error {
+	if code != "unsupported_cli_version" {
 		return nil
 	}
 	msg := outdatedMsg
-	if d := strings.TrimSpace(strings.TrimPrefix(re.ErrorDescription, "E-CLI-011:")); d != "" {
+	if d := strings.TrimSpace(strings.TrimPrefix(description, "E-CLI-011:")); d != "" {
 		msg = clean(d, 300)
 	}
 	return errs.New("E-CLI-011", msg, Fix("E-CLI-011"))

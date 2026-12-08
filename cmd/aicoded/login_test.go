@@ -2,8 +2,12 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -94,6 +98,43 @@ func TestRunLoginWithACode(t *testing.T) {
 	assert.Contains(t, out, "\nSigned in to acme as ana@acme.example.\n")
 }
 
+func TestRunLoginWithAOneTimeCode(t *testing.T) {
+	p, aicoded := fakePlatform(t)
+	code, out, errOut := aicoded("login", "--begin")
+	require.Equal(t, 0, code, errOut)
+	challenge, _, _ := strings.Cut(strings.TrimPrefix(out, "challenge: "), "\n")
+	require.Len(t, challenge, 43)
+
+	code, out, errOut = aicoded("login", "--code", p.LoginCode(challenge, "beta", time.Minute))
+	require.Equal(t, 0, code, errOut)
+	assert.Equal(t, "Signed in to beta as ana@acme.example.\n", out)
+
+	code, _, errOut = aicoded("login", "--code", "")
+	assert.Equal(t, 1, code)
+	assert.Contains(t, errOut, "E-CLI-013")
+	code, _, errOut = aicoded("login", "--code", "abcdefghijklmnopqrstuvwxyz")
+	assert.Equal(t, 1, code)
+	assert.Contains(t, errOut, "E-CLI-013: the sign-in code is not valid\n"+
+		"  fix: run aicoded login --begin again and ask your assistant for a new code\n")
+	assert.Equal(t, "run aicoded login --begin again and ask your assistant for a new code",
+		strings.ReplaceAll(platform.Fix("E-CLI-013"), "`", ""), "the fix of the docs page")
+}
+
+func TestBeginPrintsNoVerifier(t *testing.T) {
+	_, aicoded := fakePlatform(t)
+	code, out, errOut := aicoded("login", "--begin")
+	require.Equal(t, 0, code, errOut)
+	config, err := os.UserConfigDir()
+	require.NoError(t, err)
+	b, err := os.ReadFile(filepath.Join(config, "aicoded", "login-verifier.json"))
+	require.NoError(t, err)
+	var kept struct{ Verifier string }
+	require.NoError(t, json.Unmarshal(b, &kept))
+	require.Len(t, kept.Verifier, 43)
+	assert.NotContains(t, out+errOut, kept.Verifier)
+	assert.Regexp(t, `^challenge: [A-Za-z0-9_-]{43}\n\n[^\n]*aicoded login --code <code>[^\n]*\n$`, out)
+}
+
 func TestRunLoginUsage(t *testing.T) {
 	_, aicoded := fakePlatform(t)
 	code, _, errOut := aicoded("login", "--org", "Acme Corp")
@@ -101,6 +142,12 @@ func TestRunLoginUsage(t *testing.T) {
 	assert.Contains(t, errOut, "aicoded login: --org must name an organisation: 2 to 39 lowercase letters, digits and dashes\n")
 	code, _, _ = aicoded("login", "acme")
 	assert.Equal(t, 2, code)
+	for _, args := range [][]string{{"--begin", "--code", "x"}, {"--begin", "--org", "acme"}, {"--begin", "--device"},
+		{"--code", "x", "--org", "acme"}, {"--code", "x", "--device"}} {
+		code, _, errOut = aicoded(append([]string{"login"}, args...)...)
+		assert.Equal(t, 2, code, args)
+		assert.Contains(t, errOut, "aicoded login: --begin, --code and --org or --device exclude each other\n", args)
+	}
 	code, _, _ = aicoded("whoami", "me")
 	assert.Equal(t, 2, code)
 	code, _, _ = aicoded("logout", "--all", "--org", "acme")

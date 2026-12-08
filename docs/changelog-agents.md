@@ -4,6 +4,11 @@ Changes to the API that AI assistants build apps with. Newest first.
 
 ## Unreleased
 
+- `aicoded login --begin` prints `challenge: <challenge>`; give it and the organisation to
+  `cli_login` of the aicoded.cloud MCP, then run `aicoded login --code <code>` with the code it
+  gives, within a minute. It prints `Signed in to <organisation> as <email>.` and keeps the
+  sign-in next to those to other organisations. A code that is not valid, or one without a
+  current `--begin`, fails with E-CLI-013; run `aicoded login --begin` again and ask for a new code.
 - `aicoded login` keeps a sign-in per organisation next to the others; signing in to an
   organisation again revokes only its own sign-in before. `aicoded whoami` prints one line per
   sign-in, `<org>  <email>  <scopes>`, and `--json` prints an array.

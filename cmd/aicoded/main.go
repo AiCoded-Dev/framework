@@ -36,7 +36,7 @@ commands:
   generate [dir]  generate the code of the app in dir from pages/, rpc/ and .aicoded/services/
   health [dir]    print the requests, latency and failures of the app in dir on the platform, by page and outside service (--env preview|production, production by default, --app, --since, --until, --json, --org)
   init <name>     create the app <name> in a new folder of that name in the current directory (--org <organisation> also writes .aicoded/platform.json, which names the app's organisation)
-  login           sign in to an organisation on the platform, in the browser or with a code (--org <organisation>, the folder's by default; --device)
+  login           sign in to an organisation on the platform, in the browser or with a code (--org <organisation>, the folder's by default; --device); or with a one-time code from your assistant (--begin, then --code <code>)
   logout          revoke a sign-in to the platform and forget it (--org <organisation>, the folder's by default; --all)
   logs [dir]      print the log lines of the app in dir on the platform (--env preview|production, --app, --since, --until, --level, --trace, --limit, --json, --org)
   mcp [dir]       serve the AI assistant's tools for the apps in dir over MCP on stdin and stdout

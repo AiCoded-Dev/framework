@@ -1,6 +1,6 @@
 // Package platformtest fakes the platform on 127.0.0.1, for the tests of aicoded: its sign-in,
-// token, revocation and whoami endpoints, and the builder API that aicoded publish, status,
-// logs, traces, preview and release call.
+// token, revocation and whoami endpoints, the one-time sign-in codes of cli_login, and the
+// builder API that aicoded publish, status, logs, traces, preview and release call.
 package platformtest
 
 import (
@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base32"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -19,6 +20,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"aicoded.dev/framework/cmd/aicoded/internal/platform"
 )
 
 // The organisations of the fake, and the person who signs in to them.
@@ -47,6 +50,7 @@ type Platform struct {
 	expiresIn     int
 	deviceAnswer  func(map[string]any)
 	codes         map[string]grant
+	loginCodes    map[string]loginCode
 	access        map[string]session
 	refresh       map[string]string
 	devices       map[string]*deviceSignIn
@@ -66,6 +70,13 @@ type session struct {
 
 type grant struct{ challenge, redirect, org string }
 
+// loginCode is a one-time sign-in code of cli_login for a challenge, to an organisation, until it
+// expires.
+type loginCode struct {
+	challenge, org string
+	expires        time.Time
+}
+
 // deviceSignIn is a sign-in with a code to an organisation, and how often it was polled.
 type deviceSignIn struct {
 	org   string
@@ -79,8 +90,8 @@ type failure struct {
 
 // New starts a fake platform, closed when the test ends.
 func New(t testing.TB) *Platform {
-	p := &Platform{expiresIn: 900, codes: map[string]grant{}, access: map[string]session{}, refresh: map[string]string{},
-		devices: map[string]*deviceSignIn{}, builder: newBuilder()}
+	p := &Platform{expiresIn: 900, codes: map[string]grant{}, loginCodes: map[string]loginCode{}, access: map[string]session{},
+		refresh: map[string]string{}, devices: map[string]*deviceSignIn{}, builder: newBuilder()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /oauth/authorize", p.authorize)
 	mux.HandleFunc("POST /oauth/token", p.token)
@@ -191,6 +202,19 @@ func (p *Platform) checkCLI(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// LoginCode issues a one-time sign-in code to the organisation org for the challenge, as the
+// aicoded.cloud MCP's cli_login does, which the token endpoint redeems once, within ttl, with the
+// verifier whose S256 challenge it is.
+func (p *Platform) LoginCode(challenge, org string, ttl time.Duration) string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	code := strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b))
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.loginCodes[code] = loginCode{challenge: challenge, org: org, expires: time.Now().Add(ttl)}
+	return code
 }
 
 // Revoked returns the tokens it was asked to revoke.
@@ -310,6 +334,19 @@ func (p *Platform) token(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		org = g.org
+	case platform.LoginCodeGrant:
+		code := r.PostFormValue("code")
+		lc, ok := p.loginCodes[code]
+		delete(p.loginCodes, code)
+		sum := sha256.Sum256([]byte(r.PostFormValue("code_verifier")))
+		if !ok || !time.Now().Before(lc.expires) || base64.RawURLEncoding.EncodeToString(sum[:]) != lc.challenge {
+			oauthError(w, http.StatusBadRequest, "invalid_grant", "E-CLI-013: the sign-in code is not valid")
+			return
+		}
+		access, refresh := p.issue(lc.org)
+		writeJSON(w, http.StatusOK, map[string]any{"access_token": access, "token_type": "Bearer", "expires_in": p.expiresIn,
+			"refresh_token": refresh, "scope": strings.Join(p.access[access].scopes, " "), "org": lc.org})
+		return
 	case "refresh_token":
 		if f := p.refreshError; f != nil {
 			if f.code == "" {

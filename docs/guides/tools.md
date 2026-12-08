@@ -218,6 +218,13 @@ E-CLI-014 in a folder without one. Sign-ins to several organisations are kept si
 - When the platform refuses you, the error quotes its reason (E-CLI-006). When you are not in
   your organisation's builder group, or not invited, ask your administrator to add you to it.
   When no organisation has the name you gave, check the name with your administrator.
+- Your assistant signs you in with a one-time code from the aicoded.cloud MCP instead: it runs
+  `aicoded login --begin`, which keeps a secret on this computer for 10 minutes and prints only
+  `challenge: <challenge>`, gives the challenge and the organisation to the MCP's `cli_login`,
+  and runs `aicoded login --code <code>` with the code it gets, which works once, for one minute.
+  The code is useless without the secret, which never leaves this computer. A code that is not
+  valid, or one without a current `--begin`, fails with E-CLI-013. `--begin`, `--code` and
+  `--org` or `--device` exclude each other.
 - Ctrl-C stops the sign-in, and `aicoded login` prints `sign-in cancelled`.
 - It prints `Signed in to <organisation> as <email>.` A new sign-in to an organisation replaces
   and revokes the one to it before; the sign-ins to other organisations stay.

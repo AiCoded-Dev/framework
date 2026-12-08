@@ -79,6 +79,8 @@ Signing in to the platform uses these codes:
 - E-CLI-010: a platform older than this `aicoded`, which does not hold publishes for their
   owner's preview.
 - E-CLI-011: an `aicoded` older than the platform accepts.
+- E-CLI-013: a one-time sign-in code that is not valid, or `aicoded login --code` without a
+  current `aicoded login --begin`.
 - E-CLI-014: `aicoded login` or `logout` without `--org`, in a folder with no
   `.aicoded/platform.json`.
 

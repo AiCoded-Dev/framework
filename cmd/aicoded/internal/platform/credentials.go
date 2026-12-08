@@ -260,17 +260,17 @@ func folder(dir string) error {
 	return nil
 }
 
-// write writes f to p through a new file that replaces it, readable by the user only.
-func write(p string, f file) error {
+// write writes v as JSON to p through a new file that replaces it, readable by the user only.
+func write(p string, v any) error {
 	dir := filepath.Dir(p)
 	if err := folder(dir); err != nil {
 		return err
 	}
-	b, err := json.MarshalIndent(f, "", "  ")
+	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, "credentials-*.json")
+	tmp, err := os.CreateTemp(dir, strings.TrimSuffix(filepath.Base(p), ".json")+"-*.json")
 	if err != nil {
 		return err
 	}
