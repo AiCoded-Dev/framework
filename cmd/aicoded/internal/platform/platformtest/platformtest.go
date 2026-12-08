@@ -49,6 +49,7 @@ type Platform struct {
 	pending       int
 	expiresIn     int
 	deviceAnswer  func(map[string]any)
+	codeAnswer    func(map[string]any) int
 	codes         map[string]grant
 	loginCodes    map[string]loginCode
 	access        map[string]session
@@ -161,6 +162,14 @@ func (p *Platform) DeviceAnswer(edit func(map[string]any)) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.deviceAnswer = edit
+}
+
+// CodeAnswer lets edit change the answer to a redeemed one-time sign-in code before it is sent,
+// with the status edit returns.
+func (p *Platform) CodeAnswer(edit func(answer map[string]any) (status int)) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.codeAnswer = edit
 }
 
 // RefuseCLI refuses every aicoded as older than the platform accepts, with description: the
@@ -344,8 +353,13 @@ func (p *Platform) token(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		access, refresh := p.issue(lc.org)
-		writeJSON(w, http.StatusOK, map[string]any{"access_token": access, "token_type": "Bearer", "expires_in": p.expiresIn,
-			"refresh_token": refresh, "scope": strings.Join(p.access[access].scopes, " "), "org": lc.org})
+		answer := map[string]any{"access_token": access, "token_type": "Bearer", "expires_in": p.expiresIn,
+			"refresh_token": refresh, "scope": strings.Join(p.access[access].scopes, " "), "org": lc.org}
+		status := http.StatusOK
+		if p.codeAnswer != nil {
+			status = p.codeAnswer(answer)
+		}
+		writeJSON(w, status, answer)
 		return
 	case "refresh_token":
 		if f := p.refreshError; f != nil {

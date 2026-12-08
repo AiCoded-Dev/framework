@@ -2,6 +2,8 @@ package platform_test
 
 import (
 	"bytes"
+	"encoding/json"
+	"net/http"
 	"os"
 	"strings"
 	"testing"
@@ -161,4 +163,74 @@ func TestLoginCodeOldCLI(t *testing.T) {
 	_, err := c.LoginCode(t.Context(), code)
 	assert.Equal(t, "E-CLI-011", errs.Code(err))
 	assert.Equal(t, []string{platform.Version()}, p.CLIVersions())
+}
+
+// rewriteVerifier sets the field key of the kept verifier to value.
+func rewriteVerifier(t *testing.T, key string, value any) {
+	path, err := platform.VerifierPath()
+	require.NoError(t, err)
+	b, err := os.ReadFile(path)
+	require.NoError(t, err)
+	var v map[string]any
+	require.NoError(t, json.Unmarshal(b, &v))
+	v[key] = value
+	b, err = json.Marshal(v)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, b, 0o600))
+}
+
+func TestLoginCodeFails(t *testing.T) {
+	answer := func(edit func(map[string]any)) func(map[string]any) int {
+		return func(a map[string]any) int { edit(a); return http.StatusOK }
+	}
+	for name, tc := range map[string]struct {
+		prepare func(t *testing.T, p *platformtest.Platform)
+		code    string // the error's code, "" for an error without one
+		sent    bool   // a request reached the platform
+		kept    bool   // the verifier is kept
+	}{
+		"verifier others can read": {code: "E-CLI-013", prepare: func(t *testing.T, _ *platformtest.Platform) {
+			path, err := platform.VerifierPath()
+			require.NoError(t, err)
+			require.NoError(t, os.Chmod(path, 0o640))
+		}},
+		"verifier not a file": {code: "E-CLI-013", prepare: func(t *testing.T, _ *platformtest.Platform) {
+			path, err := platform.VerifierPath()
+			require.NoError(t, err)
+			require.NoError(t, os.Remove(path))
+			require.NoError(t, os.Mkdir(path, 0o700))
+		}},
+		"verifier expires more than 10 minutes ahead": {code: "E-CLI-013", prepare: func(t *testing.T, _ *platformtest.Platform) {
+			rewriteVerifier(t, "expires", time.Now().Add(time.Hour))
+		}},
+		"no answer": {kept: true, prepare: func(_ *testing.T, p *platformtest.Platform) { p.Close() }},
+		"answer without org": {sent: true, prepare: func(_ *testing.T, p *platformtest.Platform) {
+			p.CodeAnswer(answer(func(a map[string]any) { delete(a, "org") }))
+		}},
+		"answer with an invalid org": {sent: true, prepare: func(_ *testing.T, p *platformtest.Platform) {
+			p.CodeAnswer(answer(func(a map[string]any) { a["org"] = "Acme Corp" }))
+		}},
+		"other refusal": {code: "E-CLI-006", sent: true, prepare: func(_ *testing.T, p *platformtest.Platform) {
+			p.CodeAnswer(func(a map[string]any) int {
+				clear(a)
+				a["error"], a["error_description"] = "access_denied", "not in the builder group"
+				return http.StatusBadRequest
+			})
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, c := codeClient(t)
+			code := p.LoginCode(begin(t, p, time.Now()), "acme", time.Minute)
+			tc.prepare(t, p)
+			_, err := c.LoginCode(t.Context(), code)
+			require.Error(t, err)
+			assert.Equal(t, tc.code, errs.Code(err), err)
+			assert.Equal(t, tc.sent, p.TokenRequests() > 0, "a request was sent")
+			_, ok := verifierFile(t)
+			assert.Equal(t, tc.kept, ok, "the verifier is kept")
+			all, err := platform.LoadAll(p.URL)
+			require.NoError(t, err)
+			assert.Empty(t, all, "no sign-in was stored")
+		})
+	}
 }
