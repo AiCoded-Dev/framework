@@ -4,6 +4,14 @@ Changes to the API that AI assistants build apps with. Newest first.
 
 ## Unreleased
 
+- `aicoded what-broke [--app <name>] [--json]` prints the problems of failed apps, the last error
+  log lines and the last failed spans of the running `aicoded dev`. `aicoded mail list <app>`,
+  `mail get <app> <id>` and `mail receive <app> --from <address> --subject <subject> --text <text>`
+  read and fill its mail catcher. `aicoded logs --env dev` and `aicoded traces --env dev` read its
+  logs and spans of one app, as `--env preview` and `--env production` read the platform's, with
+  `--contains` for logs in dev only; `--since`, `--until` and `--org` are for the platform only.
+  `--env` is now `dev`, `preview` or `production`, and any other value is a usage error. Without a
+  running `aicoded dev` they fail with E-DEV-022; run `aicoded dev --detach`.
 - `aicoded dev --detach` runs `aicoded dev` in the background, waits until no app is `starting`
   and prints `<name>  <state>  <address>` for each app, with its problems; it exits with 1 when
   an app failed, and `aicoded dev` keeps running. Its output goes to `dev.log` in the

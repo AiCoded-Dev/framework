@@ -39,7 +39,10 @@ commands:
   init <name>     create the app <name> in a new folder of that name in the current directory (--org <organisation> also writes .aicoded/platform.json, which names the app's organisation)
   login           sign in to an organisation on the platform, in the browser or with a code (--org <organisation>, the folder's by default; --device); or with a one-time code from your assistant (--begin, then --code <code>)
   logout          revoke a sign-in to the platform and forget it (--org <organisation>, the folder's by default; --all)
-  logs [dir]      print the log lines of the app in dir on the platform (--env preview|production, --app, --since, --until, --level, --trace, --limit, --json, --org)
+  logs [dir]      print the log lines of the app in dir, in the aicoded dev that runs for dir or on the platform (--env dev|preview|production, --app, --level, --trace, --limit, --json; --contains in dev; --since, --until, --org on the platform)
+  mail list <app>           list the mail that the app <app> sent and received in the aicoded dev that runs for the current folder, newest first (--limit, --json)
+  mail get <app> <id>       print the message <id> of the app <app> in the aicoded dev that runs for the current folder (--json)
+  mail receive <app>        deliver a test message to the inbox of the app <app> in the aicoded dev that runs for the current folder (--from, --subject, --text)
   mcp [dir]       serve the AI assistant's tools for the apps in dir over MCP on stdin and stdout
   org <org> [dir] write .aicoded/platform.json in the app in dir, which names the organisation <org> whose sign-in its commands use; commit it with the app
   preview <id>    run the publish <id> as its app's preview on the platform; preview end [dir] ends the preview of the app in dir and deletes its data (--org)
@@ -47,8 +50,9 @@ commands:
   release <id>    ask for the release of the publish <id>, held for its preview, and wait until it goes live or waits for an approver (--no-wait, --org)
   rpc add <app>   let the app in the current directory call the functions of the app named <app>
   status <id>     print the steps, problems and outcome of a publish (--json, --org)
-  traces [dir]    print the spans of the app in dir on the platform, or of one trace (--env preview|production, --app, --since, --until, --trace, --limit, --json, --org)
+  traces [dir]    print the spans of the app in dir, in the aicoded dev that runs for dir or on the platform, or of one trace (--env dev|preview|production, --app, --trace, --limit, --json; --since, --until, --org on the platform)
   version         print the aicoded version
+  what-broke [dir]          print the problems of the failed apps, the last error log lines and the last failed spans in the aicoded dev that runs for dir (--app, --json)
   whoami          print the organisation, email and scopes of each sign-in to the platform (--json)
 `
 
@@ -134,6 +138,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runLogout(args, stdout, stderr)
 	case "logs":
 		return runLogs(args, stdout, stderr)
+	case "mail":
+		return runMail(args, stdout, stderr)
 	case "mcp":
 		return runMCP(args, stdout, stderr)
 	case "org":
@@ -167,6 +173,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprintln(stdout, "aicoded", platform.Version())
 		return exitOK
+	case "what-broke":
+		return runWhatBroke(args, stdout, stderr)
 	case "whoami":
 		return runWhoami(args, stdout, stderr)
 	default:
