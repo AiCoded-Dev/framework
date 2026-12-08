@@ -38,10 +38,10 @@ func TestRunLoginWhoamiLogout(t *testing.T) {
 
 	code, out, _ = aicoded("whoami")
 	assert.Equal(t, 0, code)
-	assert.Equal(t, "org: acme\nemail: ana@acme.example\nscopes: app:create\n", out)
+	assert.Equal(t, "acme  ana@acme.example  app:create\n", out)
 	code, out, _ = aicoded("whoami", "--json")
 	assert.Equal(t, 0, code)
-	assert.JSONEq(t, `{"org": "acme", "email": "ana@acme.example", "scopes": ["app:create"]}`, out)
+	assert.JSONEq(t, `[{"org": "acme", "email": "ana@acme.example", "scopes": ["app:create"]}]`, out)
 
 	code, out, _ = aicoded("logout")
 	assert.Equal(t, 0, code)
@@ -55,19 +55,38 @@ func TestRunLoginWhoamiLogout(t *testing.T) {
 	assert.Equal(t, "Not signed in to "+p.URL+".\n", out)
 }
 
-func TestRunLogoutKeepsTheOrg(t *testing.T) {
+func TestWhoamiLists(t *testing.T) {
 	p, aicoded := fakePlatform(t)
-	code, _, _ := aicoded("login", "--org", "acme")
-	require.Equal(t, 0, code)
-	code, _, _ = aicoded("logout")
-	require.Equal(t, 0, code)
-	cr, err := platform.Load(p.URL)
-	require.NoError(t, err)
-	assert.Equal(t, platform.Credentials{Org: "acme"}, cr, "no token is kept")
+	p.SignInOrg(t, "beta")
+	p.SignInOrg(t, "acme")
+	code, out, _ := aicoded("whoami")
+	assert.Equal(t, 0, code)
+	assert.Equal(t, "acme  ana@acme.example  app:create\nbeta  ana@acme.example  app:create\n", out)
+}
 
-	code, out, errOut := aicoded("login")
-	require.Equal(t, 0, code, errOut)
-	assert.Contains(t, out, "\nSigned in to acme as ana@acme.example.\n")
+func TestRunLogoutSeveral(t *testing.T) {
+	p, aicoded := fakePlatform(t)
+	p.SignInOrg(t, "acme")
+	p.SignInOrg(t, "beta")
+	code, _, errOut := aicoded("logout")
+	assert.Equal(t, 2, code)
+	assert.Contains(t, errOut, "aicoded logout: signed in to several organisations: name one with --org <organisation>, or sign out of all with --all\n")
+
+	code, out, _ := aicoded("logout", "--org", "beta")
+	assert.Equal(t, 0, code)
+	assert.Equal(t, "Signed out of beta at "+p.URL+".\n", out)
+	code, out, _ = aicoded("logout", "--org", "beta")
+	assert.Equal(t, 0, code)
+	assert.Equal(t, "Not signed in to beta at "+p.URL+".\n", out)
+
+	p.SignInOrg(t, "beta")
+	code, out, _ = aicoded("logout", "--all")
+	assert.Equal(t, 0, code)
+	assert.Equal(t, "Signed out of every organisation at "+p.URL+".\n", out)
+	assert.Len(t, p.Revoked(), 3)
+	all, err := platform.LoadAll(p.URL)
+	require.NoError(t, err)
+	assert.Empty(t, all)
 }
 
 func TestRunLoginWithACode(t *testing.T) {
@@ -82,7 +101,7 @@ func TestRunLoginUsage(t *testing.T) {
 	_, aicoded := fakePlatform(t)
 	code, _, errOut := aicoded("login")
 	assert.Equal(t, 2, code)
-	assert.Contains(t, errOut, "aicoded login: the first login needs --org <organisation>\n")
+	assert.Contains(t, errOut, "aicoded login: name the organisation with --org <organisation>\n")
 	code, _, errOut = aicoded("login", "--org", "Acme Corp")
 	assert.Equal(t, 2, code)
 	assert.Contains(t, errOut, "aicoded login: --org must name an organisation: 2 to 39 lowercase letters, digits and dashes\n")
@@ -90,8 +109,11 @@ func TestRunLoginUsage(t *testing.T) {
 	assert.Equal(t, 2, code)
 	code, _, _ = aicoded("whoami", "me")
 	assert.Equal(t, 2, code)
-	code, _, _ = aicoded("logout", "--all")
+	code, _, _ = aicoded("logout", "--all", "--org", "acme")
 	assert.Equal(t, 2, code)
+	code, _, errOut = aicoded("logout", "--org", "Acme Corp")
+	assert.Equal(t, 2, code)
+	assert.Contains(t, errOut, "aicoded logout: --org must name an organisation")
 }
 
 func TestRunLogoutWithoutThePlatform(t *testing.T) {
@@ -101,7 +123,7 @@ func TestRunLogoutWithoutThePlatform(t *testing.T) {
 	p.Close()
 	code, out, _ := aicoded("logout")
 	assert.Equal(t, 0, code)
-	assert.Equal(t, "Signed out of "+p.URL+" on this computer, but the platform did not revoke the sign-in: "+
+	assert.Equal(t, "Signed out of "+p.URL+" on this computer, but the platform did not revoke the sign-in to acme: "+
 		"it stays valid there until it expires, within 30 days.\n", out)
 	code, _, errOut := aicoded("whoami")
 	assert.Equal(t, 1, code)

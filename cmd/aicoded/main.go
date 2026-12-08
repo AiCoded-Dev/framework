@@ -36,8 +36,8 @@ commands:
   generate [dir]  generate the code of the app in dir from pages/, rpc/ and .aicoded/services/
   health [dir]    print the requests, latency and failures of the app in dir on the platform, by page and outside service (--env preview|production, production by default, --app, --since, --until, --json)
   init <name>     create the app <name> in a new folder of that name in the current directory
-  login           sign in to the platform, in the browser or with a code (--org <organisation>, --device)
-  logout          revoke the sign-in to the platform and forget it
+  login           sign in to an organisation on the platform, in the browser or with a code (--org <organisation>, --device)
+  logout          revoke a sign-in to the platform and forget it (--org <organisation>, --all)
   logs [dir]      print the log lines of the app in dir on the platform (--env preview|production, --app, --since, --until, --level, --trace, --limit, --json)
   mcp [dir]       serve the AI assistant's tools for the apps in dir over MCP on stdin and stdout
   preview <id>    run the publish <id> as its app's preview on the platform; preview end [dir] ends the preview of the app in dir and deletes its data
@@ -47,7 +47,7 @@ commands:
   status <id>     print the steps, problems and outcome of a publish (--json)
   traces [dir]    print the spans of the app in dir on the platform, or of one trace (--env preview|production, --app, --since, --until, --trace, --limit, --json)
   version         print the aicoded version
-  whoami          print the organisation, email and scopes of the sign-in to the platform (--json)
+  whoami          print the organisation, email and scopes of each sign-in to the platform (--json)
 `
 
 // Exit codes: success, a failure the command reports, and a command line that is not valid.

@@ -145,7 +145,7 @@ func TestCacheHoldsNoToken(t *testing.T) {
 	assert.Equal(t, published, steps)
 	data, err := os.ReadFile(filepath.Join(dir, Cache))
 	require.NoError(t, err)
-	cr, err := platform.Load(p.URL)
+	cr, err := platform.Load(p.URL, platformtest.Org)
 	require.NoError(t, err)
 	assert.NotContains(t, string(data), cr.AccessToken)
 	assert.NotContains(t, string(data), cr.RefreshToken)

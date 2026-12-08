@@ -9,6 +9,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"aicoded.dev/framework/internal/errs"
@@ -23,9 +25,12 @@ type Credentials struct {
 	Expires      time.Time `json:"expires,omitzero"`
 }
 
-// file is the credentials file: the credentials of each platform, by its address.
+// file is the credentials file: the sign-ins at each platform, by its address and then by the
+// organisation, and the last sign-in saved at each platform, which older versions of aicoded read
+// and write.
 type file struct {
-	Platforms map[string]Credentials `json:"platforms"`
+	Platforms map[string]Credentials            `json:"platforms"`
+	SignIns   map[string]map[string]Credentials `json:"sign_ins,omitempty"`
 }
 
 // credentialsPath returns the credentials file, in the user's configuration folder.
@@ -37,41 +42,58 @@ func credentialsPath() (string, error) {
 	return filepath.Join(dir, "aicoded", "credentials.json"), nil
 }
 
-// Load returns the credentials kept for the platform at address, empty when there are none. A
-// file that others can read is E-CLI-007.
-func Load(address string) (Credentials, error) {
+// Load returns the sign-in to the organisation org kept for the platform at address, empty when
+// there is none. A file that others can read is E-CLI-007.
+func Load(address, org string) (Credentials, error) {
 	f, _, err := read()
-	return f.Platforms[address], err
+	return f.SignIns[address][org], err
 }
 
-// Save keeps cr as the credentials for the platform at address, in a file only the user can
-// read, in a folder only the user can open, while it holds the lock on the file. A folder that
-// others can open is E-CLI-007.
+// LoadAll returns the sign-ins kept for the platform at address, by organisation, without those
+// that have no refresh token. A file that others can read is E-CLI-007.
+func LoadAll(address string) ([]Credentials, error) {
+	f, _, err := read()
+	if err != nil {
+		return nil, err
+	}
+	var all []Credentials
+	for _, cr := range f.SignIns[address] {
+		if cr.RefreshToken != "" {
+			all = append(all, cr)
+		}
+	}
+	slices.SortFunc(all, func(a, b Credentials) int { return strings.Compare(a.Org, b.Org) })
+	return all, nil
+}
+
+// Save keeps cr as the sign-in to its organisation at the platform at address, and as the last
+// sign-in saved there, in a file only the user can read, in a folder only the user can open,
+// while it holds the lock on the file. A folder that others can open is E-CLI-007.
 func Save(address string, cr Credentials) error {
 	_, err := swap(address, cr)
 	return err
 }
 
-// Delete deletes the credentials for the platform at address, and the file when it keeps no
-// others, while it holds the lock on the file.
-func Delete(address string) error {
+// Delete deletes the sign-in to the organisation org at the platform at address, and the last
+// sign-in saved there when it is that one, and the file when it keeps no others, while it holds
+// the lock on the file.
+func Delete(address, org string) error {
 	unlock, err := lock(context.Background())
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	return remove(address)
+	return remove(address, org)
 }
 
-// swap keeps cr as the credentials for the platform at address, as Save does, and returns the
-// ones it replaced.
+// swap keeps cr as Save does, and returns the sign-in to its organisation that it replaced.
 func swap(address string, cr Credentials) (Credentials, error) {
 	unlock, err := lock(context.Background())
 	if err != nil {
 		return Credentials{}, err
 	}
 	defer unlock()
-	old, err := Load(address)
+	old, err := Load(address, cr.Org)
 	if err != nil {
 		return Credentials{}, err
 	}
@@ -87,21 +109,59 @@ func save(address string, cr Credentials) error {
 	if f.Platforms == nil {
 		f.Platforms = map[string]Credentials{}
 	}
+	if f.SignIns == nil {
+		f.SignIns = map[string]map[string]Credentials{}
+	}
+	if f.SignIns[address] == nil {
+		f.SignIns[address] = map[string]Credentials{}
+	}
 	f.Platforms[address] = cr
+	f.SignIns[address][cr.Org] = cr
 	return write(p, f)
 }
 
 // remove is Delete for a caller that holds the lock.
-func remove(address string) error {
+func remove(address, org string) error {
 	f, p, err := read()
 	if err != nil {
 		return err
 	}
-	if _, ok := f.Platforms[address]; !ok {
+	_, kept := f.SignIns[address][org]
+	saved, ok := f.Platforms[address]
+	last := ok && saved.Org == org
+	if !kept && !last {
 		return nil
 	}
+	delete(f.SignIns[address], org)
+	if len(f.SignIns[address]) == 0 {
+		delete(f.SignIns, address)
+	}
+	if last {
+		delete(f.Platforms, address)
+	}
+	return rewrite(p, f)
+}
+
+// removeAll deletes every sign-in kept for the platform at address, for a caller that holds the
+// lock, and the file when it keeps no others.
+func removeAll(address string) error {
+	f, p, err := read()
+	if err != nil {
+		return err
+	}
+	_, kept := f.SignIns[address]
+	_, last := f.Platforms[address]
+	if !kept && !last {
+		return nil
+	}
+	delete(f.SignIns, address)
 	delete(f.Platforms, address)
-	if len(f.Platforms) == 0 {
+	return rewrite(p, f)
+}
+
+// rewrite writes f to p, or deletes p when f keeps no sign-in.
+func rewrite(p string, f file) error {
+	if len(f.Platforms) == 0 && len(f.SignIns) == 0 {
 		return os.Remove(p)
 	}
 	return write(p, f)
@@ -126,7 +186,10 @@ func lock(ctx context.Context) (unlock func(), err error) {
 	return lockFile(ctx, filepath.Join(dir, "credentials.lock"), lockWait)
 }
 
-// read reads the credentials file and returns it with its path. A missing file is empty.
+// read reads the credentials file and returns it with its path. A missing file is empty. The last
+// sign-in saved at a platform is also its organisation's sign-in when the two differ in their
+// refresh token, since an older aicoded wrote it last, or when the file has none for that
+// organisation, as a file that an older aicoded wrote has none.
 func read() (file, string, error) {
 	p, err := credentialsPath()
 	if err != nil {
@@ -154,6 +217,27 @@ func read() (file, string, error) {
 	var f file
 	if err := json.NewDecoder(io.LimitReader(fh, 1<<20)).Decode(&f); err != nil {
 		return file{}, "", fmt.Errorf("%s is damaged: delete it, then run aicoded login", p)
+	}
+	for address, orgs := range f.SignIns {
+		for org, cr := range orgs {
+			cr.Org = org
+			orgs[org] = cr
+		}
+		if len(orgs) == 0 {
+			delete(f.SignIns, address)
+		}
+	}
+	for address, last := range f.Platforms {
+		if cur, ok := f.SignIns[address][last.Org]; last.Org == "" || ok && cur.RefreshToken == last.RefreshToken {
+			continue
+		}
+		if f.SignIns == nil {
+			f.SignIns = map[string]map[string]Credentials{}
+		}
+		if f.SignIns[address] == nil {
+			f.SignIns[address] = map[string]Credentials{}
+		}
+		f.SignIns[address][last.Org] = last
 	}
 	return f, p, nil
 }

@@ -21,11 +21,15 @@ import (
 	"time"
 )
 
-// The organisation of the fake, and the person who signs in to it.
+// The organisations of the fake, and the person who signs in to them.
 const (
-	Org   = "acme"
-	Email = "ana@acme.example"
+	Org      = "acme"
+	OtherOrg = "beta"
+	Email    = "ana@acme.example"
 )
+
+// known reports whether org is an organisation of the fake.
+func known(org string) bool { return org == Org || org == OtherOrg }
 
 // Platform is a fake platform. Everyone who signs in gets the scope app:create, and the scopes
 // app:<id>:release:request, app:<id>:status, app:<id>:logs and app:<id>:preview of each app they
@@ -44,8 +48,8 @@ type Platform struct {
 	deviceAnswer  func(map[string]any)
 	codes         map[string]grant
 	access        map[string]session
-	refresh       map[string]bool
-	devices       map[string]int
+	refresh       map[string]string
+	devices       map[string]*deviceSignIn
 	revoked       []string
 	tokenRequests int
 	cliRefusal    string
@@ -53,13 +57,20 @@ type Platform struct {
 	builder
 }
 
-// session is what an access token grants until it expires.
+// session is what an access token grants, in an organisation, until it expires.
 type session struct {
+	org     string
 	expires time.Time
 	scopes  []string
 }
 
-type grant struct{ challenge, redirect string }
+type grant struct{ challenge, redirect, org string }
+
+// deviceSignIn is a sign-in with a code to an organisation, and how often it was polled.
+type deviceSignIn struct {
+	org   string
+	polls int
+}
 
 type failure struct {
 	status int
@@ -68,8 +79,8 @@ type failure struct {
 
 // New starts a fake platform, closed when the test ends.
 func New(t testing.TB) *Platform {
-	p := &Platform{expiresIn: 900, codes: map[string]grant{}, access: map[string]session{}, refresh: map[string]bool{},
-		devices: map[string]int{}, builder: newBuilder()}
+	p := &Platform{expiresIn: 900, codes: map[string]grant{}, access: map[string]session{}, refresh: map[string]string{},
+		devices: map[string]*deviceSignIn{}, builder: newBuilder()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /oauth/authorize", p.authorize)
 	mux.HandleFunc("POST /oauth/token", p.token)
@@ -267,13 +278,13 @@ func (p *Platform) authorize(w http.ResponseWriter, r *http.Request) {
 	defer p.mu.Unlock()
 	answer := "state=" + url.QueryEscape(q.Get("state"))
 	switch {
-	case q.Get("org") != Org:
+	case !known(q.Get("org")):
 		answer += "&error=invalid_request&error_description=" + url.QueryEscape("no organisation has that name")
 	case p.refusal != nil:
 		answer += "&error=" + url.QueryEscape(p.refusal[0]) + "&error_description=" + url.QueryEscape(p.refusal[1])
 	default:
 		code := secret("aicoded_ac_")
-		p.codes[code] = grant{challenge: q.Get("code_challenge"), redirect: q.Get("redirect_uri")}
+		p.codes[code] = grant{challenge: q.Get("code_challenge"), redirect: q.Get("redirect_uri"), org: q.Get("org")}
 		answer += "&code=" + url.QueryEscape(code)
 	}
 	http.Redirect(w, r, "http://127.0.0.1:"+strconv.Itoa(port)+"/callback?"+answer, http.StatusFound)
@@ -287,6 +298,7 @@ func (p *Platform) token(w http.ResponseWriter, r *http.Request) {
 		oauthError(w, http.StatusUnauthorized, "invalid_client", "public clients send client_id in the form")
 		return
 	}
+	var org string
 	switch r.PostFormValue("grant_type") {
 	case "authorization_code":
 		code := r.PostFormValue("code")
@@ -297,6 +309,7 @@ func (p *Platform) token(w http.ResponseWriter, r *http.Request) {
 			oauthError(w, http.StatusBadRequest, "invalid_grant", "the code is not valid")
 			return
 		}
+		org = g.org
 	case "refresh_token":
 		if f := p.refreshError; f != nil {
 			if f.code == "" {
@@ -307,14 +320,15 @@ func (p *Platform) token(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		rt := r.PostFormValue("refresh_token")
-		if !p.refresh[rt] {
+		var ok bool
+		if org, ok = p.refresh[rt]; !ok {
 			oauthError(w, http.StatusBadRequest, "invalid_grant", "the refresh token is not valid")
 			return
 		}
 		delete(p.refresh, rt)
 	case "urn:ietf:params:oauth:grant-type:device_code":
 		dc := r.PostFormValue("device_code")
-		polls, ok := p.devices[dc]
+		d, ok := p.devices[dc]
 		switch {
 		case !ok:
 			oauthError(w, http.StatusBadRequest, "invalid_grant", "the device code is not valid")
@@ -322,39 +336,40 @@ func (p *Platform) token(w http.ResponseWriter, r *http.Request) {
 		case p.deviceError != "":
 			oauthError(w, http.StatusBadRequest, p.deviceError, "the device sign-in ended")
 			return
-		case polls < p.pending:
-			p.devices[dc]++
+		case d.polls < p.pending:
+			d.polls++
 			oauthError(w, http.StatusBadRequest, "authorization_pending", "the sign-in is not finished yet")
 			return
 		}
 		delete(p.devices, dc)
+		org = d.org
 	default:
 		oauthError(w, http.StatusBadRequest, "unsupported_grant_type", "unknown grant_type")
 		return
 	}
-	access, refresh := p.issue()
+	access, refresh := p.issue(org)
 	writeJSON(w, http.StatusOK, map[string]any{"access_token": access, "token_type": "Bearer", "expires_in": p.expiresIn,
 		"refresh_token": refresh, "scope": strings.Join(p.access[access].scopes, " ")})
 }
 
-// issue issues an access token and a refresh token, with the scopes of the person who signs in.
-// The caller holds p.mu.
-func (p *Platform) issue() (access, refresh string) {
+// issue issues an access token and a refresh token to the organisation org, with the scopes of
+// the person who signs in. The caller holds p.mu.
+func (p *Platform) issue(org string) (access, refresh string) {
 	access, refresh = secret("aicoded_at_"), secret("aicoded_rt_")
-	p.access[access] = session{expires: time.Now().Add(time.Duration(p.expiresIn) * time.Second), scopes: p.scopes()}
-	p.refresh[refresh] = true
+	p.access[access] = session{org: org, expires: time.Now().Add(time.Duration(p.expiresIn) * time.Second), scopes: p.scopes()}
+	p.refresh[refresh] = org
 	return access, refresh
 }
 
 func (p *Platform) device(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if r.PostFormValue("client_id") != "aicoded" || r.PostFormValue("org") != Org || r.PostFormValue("scope") != "app:create" {
+	if r.PostFormValue("client_id") != "aicoded" || !known(r.PostFormValue("org")) || r.PostFormValue("scope") != "app:create" {
 		oauthError(w, http.StatusBadRequest, "invalid_request", "no organisation has that name")
 		return
 	}
 	dc := secret("aicoded_dc_")
-	p.devices[dc] = 0
+	p.devices[dc] = &deviceSignIn{org: r.PostFormValue("org")}
 	answer := map[string]any{"device_code": dc, "user_code": "BCDF-GHJK", "verification_uri": p.URL + "/device",
 		"expires_in": 600, "interval": 1}
 	if p.deviceAnswer != nil {
@@ -379,7 +394,7 @@ func (p *Platform) whoami(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"org": Org, "email": Email, "client": "aicoded", "scopes": s.scopes,
+	writeJSON(w, http.StatusOK, map[string]any{"org": s.org, "email": Email, "client": "aicoded", "scopes": s.scopes,
 		"expires": s.expires.UTC()})
 }
 

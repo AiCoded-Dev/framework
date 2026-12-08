@@ -30,8 +30,16 @@ const (
 	maxCodeWait = 15 * time.Minute
 )
 
-// ErrNoOrg is Login's error when it has no organisation to sign in to: the first login needs one.
+// ErrNoOrg is Login's error when it has no organisation to sign in to.
 var ErrNoOrg = errors.New("no organisation to sign in to")
+
+// ErrSeveralSignIns is the error of a client with no organisation when the platform has sign-ins
+// to several organisations, so that it cannot tell which one to use.
+var ErrSeveralSignIns = errors.New("signed in to several organisations: name one with --org <organisation>")
+
+// ErrNotRevoked is the error of Logout and LogoutAll when they deleted a sign-in but the platform
+// did not revoke it.
+var ErrNotRevoked = errors.New("the platform did not revoke the sign-in")
 
 // ErrCancelled is Login's error when its context ends before the sign-in does.
 var ErrCancelled = errors.New("sign-in cancelled")
@@ -43,7 +51,8 @@ type Whoami struct {
 	Scopes []string `json:"scopes"`
 }
 
-// Client signs a builder in to the platform at one address and keeps the sign-in.
+// Client signs a builder in to the platform at one address and keeps the sign-ins. It uses the
+// sign-in to its organisation, or, without one, the only sign-in kept for the platform.
 type Client struct {
 	// HTTP makes the requests to the platform. It must not follow redirects.
 	HTTP *http.Client
@@ -51,6 +60,7 @@ type Client struct {
 	Timeout time.Duration
 
 	address string
+	org     string
 	out     io.Writer
 }
 
@@ -67,48 +77,52 @@ func New(address string, out io.Writer) *Client {
 	}
 }
 
+// WithOrg returns a copy of the client that uses the sign-in to the organisation org.
+func (c *Client) WithOrg(org string) *Client {
+	cp := *c
+	cp.org = org
+	return &cp
+}
+
 // Login signs in to the organisation org: in a browser on this computer, or, with device, with a
-// code entered in a browser on any device. An empty org is the organisation of the
-// last sign-in; without one, Login returns ErrNoOrg. It keeps the new sign-in, revokes the one it
-// replaces, and returns who it is for. When ctx ends first, it returns ErrCancelled.
-func (c *Client) Login(ctx context.Context, org string, device bool) (Whoami, error) {
-	old, err := Load(c.address)
-	if err != nil {
-		return Whoami{}, err
-	}
+// code entered in a browser on any device. Without org, it returns ErrNoOrg. It keeps the new
+// sign-in next to those to other organisations, revokes the one to org it replaces, and returns
+// it. When ctx ends first, it returns ErrCancelled.
+func (c *Client) Login(ctx context.Context, org string, device bool) (Credentials, error) {
 	if org == "" {
-		org = old.Org
-	}
-	if org == "" {
-		return Whoami{}, ErrNoOrg
+		return Credentials{}, ErrNoOrg
 	}
 	if !ValidOrg(org) {
-		return Whoami{}, fmt.Errorf("%q is not an organisation's name: 2 to 39 lowercase letters, digits and dashes", clean(org, 64))
+		return Credentials{}, fmt.Errorf("%q is not an organisation's name: 2 to 39 lowercase letters, digits and dashes", clean(org, 64))
+	}
+	if _, _, err := read(); err != nil {
+		return Credentials{}, err
 	}
 	var tok *oauth2.Token
+	var err error
 	if device {
 		tok, err = c.codeLogin(ctx, org)
 	} else {
 		tok, err = c.browserLogin(ctx, org)
 	}
 	if err != nil && ctx.Err() != nil {
-		return Whoami{}, ErrCancelled
+		return Credentials{}, ErrCancelled
 	}
 	if err != nil {
-		return Whoami{}, err
+		return Credentials{}, err
 	}
 	cr, err := credentials(org, tok)
 	if err != nil {
-		return Whoami{}, err
+		return Credentials{}, err
 	}
 	replaced, err := swap(c.address, cr)
 	if err != nil {
-		return Whoami{}, err
+		return Credentials{}, err
 	}
 	if replaced.RefreshToken != "" {
 		_ = c.revoke(ctx, replaced.RefreshToken)
 	}
-	return c.whoami(ctx, cr.AccessToken)
+	return cr, nil
 }
 
 // userCode is a code the person enters in the browser.
@@ -153,13 +167,13 @@ func credentials(org string, tok *oauth2.Token) (Credentials, error) {
 	return Credentials{Org: org, AccessToken: tok.AccessToken, RefreshToken: tok.RefreshToken, Expires: tok.Expiry.UTC().Round(0)}, nil
 }
 
-// Token returns the access token of the sign-in to the platform, refreshed first when it expires
-// within 30 seconds. It holds the lock on the credentials file meanwhile, so that of the aicoded
+// Token returns the access token of the client's sign-in, refreshed first when it expires within
+// 30 seconds. It holds the lock on the credentials file meanwhile, so that of the aicoded
 // commands that run at once only one refreshes the sign-in, and the others use its new token.
-// Without a sign-in it is E-CLI-004. When the platform no longer refreshes the sign-in, Token
-// deletes its tokens, keeps its organisation, and returns E-CLI-004 too. When the platform cannot
-// refresh it right now, Token keeps it and returns E-CLI-009, and when the platform no longer
-// accepts this aicoded, Token keeps it and returns E-CLI-011.
+// Without a sign-in it is E-CLI-004, and with several and no organisation, ErrSeveralSignIns.
+// When the platform no longer refreshes the sign-in, Token deletes it and returns E-CLI-004 too.
+// When the platform cannot refresh it right now, Token keeps it and returns E-CLI-009, and when
+// the platform no longer accepts this aicoded, Token keeps it and returns E-CLI-011.
 func (c *Client) Token(ctx context.Context) (string, error) {
 	return c.token(ctx, "")
 }
@@ -179,12 +193,9 @@ func (c *Client) token(ctx context.Context, stale string) (string, error) {
 		return "", err
 	}
 	defer unlock()
-	cr, err := Load(c.address)
+	cr, err := c.chosen()
 	if err != nil {
 		return "", err
-	}
-	if cr.AccessToken == "" || cr.RefreshToken == "" {
-		return "", signedOut("not signed in to the platform at " + c.address)
 	}
 	if time.Until(cr.Expires) > refreshBefore && cr.AccessToken != stale {
 		return cr.AccessToken, nil
@@ -196,10 +207,10 @@ func (c *Client) token(ctx context.Context, stale string) (string, error) {
 	var re *oauth2.RetrieveError
 	switch {
 	case errors.As(err, &re) && re.ErrorCode == "invalid_grant":
-		if err := save(c.address, Credentials{Org: cr.Org}); err != nil {
+		if err := remove(c.address, cr.Org); err != nil {
 			return "", err
 		}
-		msg := "your sign-in to the platform at " + c.address + " has ended"
+		msg := "your sign-in to " + c.where(cr.Org) + " has ended"
 		if re.ErrorDescription != "" {
 			msg += ": " + clean(re.ErrorDescription, 300)
 		}
@@ -219,6 +230,37 @@ func (c *Client) token(ctx context.Context, stale string) (string, error) {
 		return "", err
 	}
 	return next.AccessToken, nil
+}
+
+// chosen returns the client's sign-in, which it reads without the lock on the credentials file:
+// the one to its organisation, or, without one, the only one kept for the platform. None is
+// E-CLI-004, and several when the client has no organisation, ErrSeveralSignIns.
+func (c *Client) chosen() (Credentials, error) {
+	if c.org != "" {
+		cr, err := Load(c.address, c.org)
+		if err == nil && cr.RefreshToken == "" {
+			err = signedOut("not signed in to " + c.where(c.org))
+		}
+		return cr, err
+	}
+	all, err := LoadAll(c.address)
+	switch {
+	case err != nil:
+		return Credentials{}, err
+	case len(all) == 0:
+		return Credentials{}, signedOut("not signed in to " + c.where(""))
+	case len(all) > 1:
+		return Credentials{}, ErrSeveralSignIns
+	}
+	return all[0], nil
+}
+
+// where names the platform, and the organisation org at it when org is set.
+func (c *Client) where(org string) string {
+	if org == "" {
+		return "the platform at " + c.address
+	}
+	return org + " at the platform at " + c.address
 }
 
 // temporary reports whether err, of a request to the platform's OAuth endpoints, is a failure
@@ -260,13 +302,34 @@ func signedOut(msg string) error {
 	return errs.New("E-CLI-004", msg, "run aicoded login --org <your organisation>")
 }
 
-// Whoami asks the platform who the sign-in is for, after refreshing it when needed.
+// Whoami asks the platform who the client's sign-in is for, after refreshing it when needed.
 func (c *Client) Whoami(ctx context.Context) (Whoami, error) {
 	tok, err := c.Token(ctx)
 	if err != nil {
 		return Whoami{}, err
 	}
 	return c.whoami(ctx, tok)
+}
+
+// WhoamiAll asks the platform who each sign-in kept for it is for, by organisation. Without a
+// sign-in it is E-CLI-004.
+func (c *Client) WhoamiAll(ctx context.Context) ([]Whoami, error) {
+	all, err := LoadAll(c.address)
+	if err != nil {
+		return nil, err
+	}
+	if len(all) == 0 {
+		return nil, signedOut("not signed in to " + c.where(""))
+	}
+	who := make([]Whoami, 0, len(all))
+	for _, cr := range all {
+		w, err := c.WithOrg(cr.Org).Whoami(ctx)
+		if err != nil {
+			return nil, err
+		}
+		who = append(who, w)
+	}
+	return who, nil
 }
 
 func (c *Client) whoami(ctx context.Context, token string) (Whoami, error) {
@@ -283,7 +346,7 @@ func (c *Client) whoami(ctx context.Context, token string) (Whoami, error) {
 	switch status {
 	case http.StatusOK:
 	case http.StatusUnauthorized:
-		return Whoami{}, signedOut("the platform at " + c.address + " no longer accepts your sign-in")
+		return Whoami{}, signedOut(c.where(c.org) + " no longer accepts your sign-in")
 	case http.StatusUpgradeRequired:
 		return Whoami{}, refusal(parseError(body), "E-CLI-011", outdatedMsg)
 	default:
@@ -302,26 +365,55 @@ func (c *Client) whoami(ctx context.Context, token string) (Whoami, error) {
 	return w, nil
 }
 
-// Logout deletes the tokens of the sign-in, keeping its organisation for the next login, and
-// revokes the sign-in at the platform (RFC 7009). It deletes them even when the platform cannot
-// revoke them, and then returns revoked false. signedIn is false when there was no sign-in.
-func (c *Client) Logout(ctx context.Context) (signedIn, revoked bool, err error) {
+// Logout deletes the sign-in to the organisation org, or, without org, the client's sign-in, and
+// revokes it at the platform (RFC 7009). Without a sign-in it is E-CLI-004, and with several and no
+// organisation, ErrSeveralSignIns. It deletes the sign-in even when the platform cannot revoke it,
+// and then returns ErrNotRevoked.
+func (c *Client) Logout(ctx context.Context, org string) error {
+	if org != "" {
+		c = c.WithOrg(org)
+	}
 	unlock, err := lock(ctx)
 	if err != nil {
-		return false, false, err
+		return err
 	}
-	cr, err := Load(c.address)
-	if err == nil && cr.Org == "" {
-		err = remove(c.address)
-	} else if err == nil {
-		err = save(c.address, Credentials{Org: cr.Org})
+	cr, err := c.chosen()
+	if err == nil {
+		err = remove(c.address, cr.Org)
 	}
 	unlock()
-	if cr.RefreshToken != "" {
-		signedIn = true
-		revoked = c.revoke(ctx, cr.RefreshToken) == nil
+	if cr.RefreshToken != "" && c.revoke(ctx, cr.RefreshToken) != nil && err == nil {
+		err = fmt.Errorf("%w to %s", ErrNotRevoked, cr.Org)
 	}
-	return signedIn, revoked, err
+	return err
+}
+
+// LogoutAll deletes every sign-in kept for the platform and revokes each at the platform. Without
+// one it is E-CLI-004. It deletes them even when the platform cannot revoke them, and then returns
+// ErrNotRevoked, naming their organisations.
+func (c *Client) LogoutAll(ctx context.Context) error {
+	unlock, err := lock(ctx)
+	if err != nil {
+		return err
+	}
+	all, err := LoadAll(c.address)
+	if err == nil {
+		err = removeAll(c.address)
+	}
+	unlock()
+	if err == nil && len(all) == 0 {
+		return signedOut("not signed in to " + c.where(""))
+	}
+	var kept []string
+	for _, cr := range all {
+		if c.revoke(ctx, cr.RefreshToken) != nil {
+			kept = append(kept, cr.Org)
+		}
+	}
+	if err == nil && len(kept) > 0 {
+		err = fmt.Errorf("%w to %s", ErrNotRevoked, strings.Join(kept, ", "))
+	}
+	return err
 }
 
 // revoke asks the platform to revoke the refresh token and the sign-in it belongs to.

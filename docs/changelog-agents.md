@@ -4,6 +4,12 @@ Changes to the API that AI assistants build apps with. Newest first.
 
 ## Unreleased
 
+- `aicoded login` needs `--org <organisation>` every time, and keeps a sign-in per organisation
+  next to the others; signing in to an organisation again revokes only its own sign-in before.
+  `aicoded whoami` prints one line per sign-in, `<org>  <email>  <scopes>`, and `--json` prints
+  an array. `aicoded logout --org <organisation>` signs out of one organisation, `--all` out of
+  every one, and bare `logout` out of the only one. A sign-in the platform no longer refreshes
+  is deleted; its organisation is no longer remembered.
 - `aicoded` sends its version to the platform with every request, in the header
   `Aicoded-CLI-Version`, and `aicoded version` prints the version it was installed with, or
   `(devel)`. A platform that no longer accepts this `aicoded` refuses it with E-CLI-011, whose

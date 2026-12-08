@@ -36,7 +36,7 @@ func TestTokenRefreshesOnce(t *testing.T) {
 	require.NoError(t, fails[0])
 	require.NoError(t, fails[1])
 	assert.Equal(t, 1, p.TokenRequests()-requests, "one refreshes, and the other uses its token")
-	cr, err := platform.Load(p.URL)
+	cr, err := platform.Load(p.URL, "acme")
 	require.NoError(t, err)
 	assert.Equal(t, []string{cr.AccessToken, cr.AccessToken}, tokens)
 }
@@ -54,8 +54,7 @@ func TestLockWait(t *testing.T) {
 	_, err = c.Token(t.Context())
 	require.ErrorContains(t, err, name)
 	require.ErrorContains(t, platform.Save(p.URL, platform.Credentials{Org: "acme"}), name, "login waits for it too")
-	_, _, err = c.Logout(t.Context())
-	require.ErrorContains(t, err, name, "and logout")
+	require.ErrorContains(t, c.Logout(t.Context(), ""), name, "and logout")
 
 	unlock()
 	_, err = c.Token(t.Context())

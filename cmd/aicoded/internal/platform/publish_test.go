@@ -146,10 +146,10 @@ func TestBuilderAPISignedOut(t *testing.T) {
 		RefreshToken: "aicoded_rt_revoked", Expires: time.Now().Add(time.Hour)}))
 	_, _, err := c.App(t.Context(), "demo")
 	assert.Equal(t, "E-CLI-004", errs.Code(err))
-	require.ErrorContains(t, err, "your sign-in to the platform at "+p.URL+" has ended: the refresh token is not valid")
-	cr, err := platform.Load(p.URL)
+	require.ErrorContains(t, err, "your sign-in to acme at the platform at "+p.URL+" has ended: the refresh token is not valid")
+	all, err := platform.LoadAll(p.URL)
 	require.NoError(t, err)
-	assert.Equal(t, platform.Credentials{Org: "acme"}, cr, "the refresh refused for good ends the sign-in")
+	assert.Empty(t, all, "the refresh refused for good ends the sign-in")
 }
 
 func TestPublishIsCleaned(t *testing.T) {

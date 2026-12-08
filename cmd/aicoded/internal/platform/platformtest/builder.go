@@ -215,14 +215,21 @@ func newBuilder() builder {
 		health: map[string]any{}, migrations: map[string][]migrate.Step{}, previews: map[string]*fakePreview{}}
 }
 
-// SignIn keeps a sign-in to the fake in the test's home, as aicoded login does.
+// SignIn keeps a sign-in to Org at the fake in the test's home, as aicoded login does.
 func (p *Platform) SignIn(t testing.TB) {
 	t.Helper()
+	p.SignInOrg(t, Org)
+}
+
+// SignInOrg keeps a sign-in to the organisation org at the fake in the test's home, next to the
+// others, as aicoded login does.
+func (p *Platform) SignInOrg(t testing.TB, org string) {
+	t.Helper()
 	p.mu.Lock()
-	access, refresh := p.issue()
+	access, refresh := p.issue(org)
 	expires := p.access[access].expires
 	p.mu.Unlock()
-	if err := platform.Save(p.URL, platform.Credentials{Org: Org, AccessToken: access, RefreshToken: refresh, Expires: expires}); err != nil {
+	if err := platform.Save(p.URL, platform.Credentials{Org: org, AccessToken: access, RefreshToken: refresh, Expires: expires}); err != nil {
 		t.Fatal(err)
 	}
 }

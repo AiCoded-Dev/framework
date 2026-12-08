@@ -16,8 +16,8 @@ aicoded explain [topic]
 aicoded rpc add <app>
 aicoded dev [--manual <app>] [dir]
 aicoded mcp [dir]
-aicoded login [--org <organisation>] [--device]
-aicoded logout
+aicoded login --org <organisation> [--device]
+aicoded logout [--org <organisation> | --all]
 aicoded whoami [--json]
 aicoded publish [--app <name>] [-m <summary>] [--release] [--no-wait] [dir]
 aicoded status [--json] <id>
@@ -202,9 +202,9 @@ and need no network. An unknown topic is E-CLI-001.
 
 ## aicoded login
 
-`aicoded login [--org <organisation>] [--device]` signs you in to the platform, as a builder of
-your organisation. The first login needs `--org`, the organisation's name on the platform, and
-later ones remember it.
+`aicoded login --org <organisation> [--device]` signs you in to the platform, as a builder of
+your organisation; `--org` is the organisation's name on the platform. Sign-ins to several
+organisations are kept side by side.
 
 - It prints the address of the sign-in: open it in a browser on this computer. You sign in with
   your organisation's company login or, in an organisation that invites its builders, with the
@@ -218,8 +218,8 @@ later ones remember it.
   your organisation's builder group, or not invited, ask your administrator to add you to it.
   When no organisation has the name you gave, check the name with your administrator.
 - Ctrl-C stops the sign-in, and `aicoded login` prints `sign-in cancelled`.
-- It prints `Signed in to <organisation> as <email>.` A new sign-in replaces and revokes the one
-  before it.
+- It prints `Signed in to <organisation> as <email>.` A new sign-in to an organisation replaces
+  and revokes the one to it before; the sign-ins to other organisations stay.
 
 ```text
 To sign in to acme, open this address in a browser on this computer, or run aicoded login --device on a computer without one:
@@ -230,7 +230,7 @@ Signed in to acme as ana@acme.example.
 ```
 
 The sign-in lives in `credentials.json` in your user configuration folder, next to `dev.yaml`,
-with one entry per platform address. It works like a password: the file must have mode 600 and
+with one entry per platform address and organisation. It works like a password: the file must have mode 600 and
 its folder mode 700, and `aicoded` refuses to use them while others can read them (E-CLI-007).
 Commands that use the sign-in at the same time take turns through `credentials.lock`, a file
 next to it, so that only one of them refreshes the sign-in and the others use the result; a
@@ -243,22 +243,22 @@ There is no MCP tool for signing in: it needs a person and a browser.
 
 ## aicoded logout
 
-`aicoded logout` deletes your sign-in from this computer and asks the platform to revoke it. It
-deletes it even when the platform cannot be reached, and then says that the sign-in stays valid
-on the platform until it expires, within 30 days. It keeps the name of your organisation, so the
-next `aicoded login` needs no `--org`.
+`aicoded logout [--org <organisation> | --all]` deletes a sign-in from this computer and asks the
+platform to revoke it: the one to `--org`, every one with `--all`, and, with neither, the only
+one; with several and neither flag, it fails and asks for one of them. It deletes the sign-in
+even when the platform cannot be reached, and then says that it stays valid on the platform
+until it expires, within 30 days.
 
 ## aicoded whoami
 
-`aicoded whoami [--json]` prints the organisation, the email address and the scopes of your
-sign-in, as the platform sees them. It refreshes the sign-in first when it is about to expire;
+`aicoded whoami [--json]` prints the organisation, the email address and the scopes of each of
+your sign-ins, one line each, as the platform sees them; `--json` prints them as an array. It refreshes the sign-in first when it is about to expire;
 when the platform cannot refresh it right now, it fails with E-CLI-009 and keeps the sign-in.
 Without a sign-in, or with one the platform no longer accepts, it fails with E-CLI-004.
 
 ```text
-org: acme
-email: ana@acme.example
-scopes: app:create
+acme  ana@acme.example  app:create
+beta  ana@acme.example  app:create
 ```
 
 ## aicoded publish

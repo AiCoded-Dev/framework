@@ -41,10 +41,9 @@ func TestVersionHeaderSent(t *testing.T) {
 	require.NoError(t, err)
 	_, err = c.Publish(t.Context(), id)
 	require.NoError(t, err)
-	_, _, err = c.Logout(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, slices.Repeat([]string{platform.Version()}, 5), p.CLIVersions(),
-		"the code's exchange, the sign-in's whoami, Whoami, the publish and the revocation")
+	require.NoError(t, c.Logout(t.Context(), ""))
+	assert.Equal(t, slices.Repeat([]string{platform.Version()}, 4), p.CLIVersions(),
+		"the code's exchange, Whoami, the publish and the revocation")
 }
 
 func TestOldCLIRefused(t *testing.T) {

@@ -505,7 +505,7 @@ func (c *Client) call(ctx context.Context, hc *http.Client, method, path, conten
 		case status == http.StatusUpgradeRequired:
 			return 0, nil, refusal(parseError(answer), "E-CLI-011", outdatedMsg)
 		case status == http.StatusUnauthorized && refreshed:
-			return 0, nil, signedOut("the platform at " + c.address + " no longer accepts your sign-in")
+			return 0, nil, signedOut(c.where(c.org) + " no longer accepts your sign-in")
 		case status == http.StatusUnauthorized:
 		case status != http.StatusForbidden || refreshed || parseError(answer).Error != "insufficient_scope":
 			return status, answer, nil
