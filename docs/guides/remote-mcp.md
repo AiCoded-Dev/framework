@@ -10,10 +10,19 @@ the `aicoded` CLI in the assistant's own shell. No tool runs a shell command or 
 ## Connecting
 
 Add the server to your assistant once, as [connect your AI assistant](assistant-setup.md) shows
-for Claude Code, Codex and Cursor. The assistant then signs you in through your browser: Google,
+for Claude Code, Codex and Cursor, or in the Claude desktop app as a connector on its Plugins
+page, which its Code tab uses. The assistant then signs you in through your browser: Google,
 Microsoft, or your company's SSO by your organisation's name, then a consent page that names the
 assistant and the organisations it will act in. One sign-in reaches every organisation where you
 are a builder; each tool that acts in one names it in its `org` argument.
+
+A connector added on the Claude desktop app's Plugins page belongs to your Claude account, not to
+one computer. Claude's servers keep its sign-in and call the MCP for you, so the consent page names
+"Claude" from claude.ai and returns to `https://claude.ai`. The connector then appears in every
+Claude app you sign in to: in the desktop app's Code tab the assistant also has a shell and works
+with `aicoded` as below; in a Claude chat, on the web or on your phone, it has no shell, so only
+the MCP's tools work there, such as `orgs`, `apps`, `release_status`, `release`, previews, logs
+and `howto`. To stop it, disconnect or remove the connector on the Plugins page.
 
 What the assistant can do through it is what you can do as a builder: create apps, ask for their
 release, run their previews, read their logs, traces and health, and sign in your `aicoded` CLI.
@@ -205,8 +214,8 @@ input and output, is gone: it fails with E-CLI-012. Connect your assistant to
 
 ## See also
 
-- [Connect your AI assistant](assistant-setup.md): adding the server to Claude Code, Codex and
-  Cursor.
+- [Connect your AI assistant](assistant-setup.md): adding the server to Claude Code, the Claude
+  desktop app, Codex and Cursor.
 - [Tools](tools.md): the `aicoded` commands the assistant runs in its shell.
 - [Publishing](publishing.md): what a publish sends, and its outcome.
 - [aicoded dev](dev.md): running the apps on your computer.

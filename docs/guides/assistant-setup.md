@@ -2,7 +2,8 @@
 
 Your AI assistant needs one thing added: the aicoded.cloud MCP, at
 `https://api.aicoded.cloud/mcp`. This page gives the command or the configuration for Claude
-Code, Codex and Cursor, says what the sign-in asks of you, and lists what your computer needs.
+Code, the Claude desktop app, Codex and Cursor, says what the sign-in asks of you, and lists what
+your computer needs.
 From then on the assistant installs the `aicoded` CLI itself, signs it in, and builds your apps
 with it.
 
@@ -28,6 +29,16 @@ claude mcp add --transport http aicoded https://api.aicoded.cloud/mcp
 
 The server is then available in the folder you ran the command in; add `--scope user` after
 `add` to have it in every folder. In Claude Code, `/mcp` shows the server and starts its sign-in.
+
+## Claude desktop app
+
+On the Plugins page, choose Add, add a custom connector named `Aicoded MCP` with the URL
+`https://api.aicoded.cloud/mcp`, and connect it: the sign-in opens in your browser. The Code tab
+then has the server, next to its shell.
+
+The connector belongs to your Claude account: Claude's servers keep its sign-in, and it appears in
+your Claude chats on the web and on your phone too, where with no shell only the MCP's tools
+work. See [the aicoded.cloud MCP](remote-mcp.md).
 
 ## Codex
 
