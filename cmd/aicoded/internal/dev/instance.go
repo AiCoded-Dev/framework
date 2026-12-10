@@ -18,6 +18,7 @@ import (
 
 	"aicoded.dev/framework/cmd/aicoded/internal/devconfig"
 	"aicoded.dev/framework/cmd/aicoded/internal/draft"
+	"aicoded.dev/framework/cmd/aicoded/internal/fds"
 	"aicoded.dev/framework/cmd/aicoded/internal/generate"
 	"aicoded.dev/framework/cmd/aicoded/internal/gotool"
 	"aicoded.dev/framework/cmd/aicoded/internal/migrations"
@@ -132,8 +133,9 @@ func build(ctx context.Context, dir, bin string) error {
 	return generate.Diagnostics(problems).Err()
 }
 
-// launch runs bin, the built app in dir, with only AICODED_RUNNER_DIR in its environment, and
-// returns once the app reports ready. The app's output lines, spans and mail go to st.
+// launch runs bin, the built app in dir, with only AICODED_RUNNER_DIR in its environment and no
+// files but stdin from /dev/null and its output, and returns once the app reports ready. The
+// app's output lines, spans and mail go to st.
 func launch(ctx context.Context, dir, bin string, m manifest.Manifest, values devconfig.AppValues, svc Services, signer *Signer, st *store) (*Instance, error) {
 	if err := checkStart(m, values, svc); err != nil {
 		return nil, err
@@ -170,6 +172,9 @@ func (i *Instance) run(ctx context.Context, bin string, svc Services, signer *Si
 		return err
 	}
 
+	if err := fds.CloseOnExec(); err != nil {
+		return err
+	}
 	// Stop ends the app with SIGTERM; the context only bounds the start-up.
 	i.cmd = exec.CommandContext(context.WithoutCancel(ctx), bin)
 	i.cmd.Dir = i.dir

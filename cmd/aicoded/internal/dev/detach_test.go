@@ -1,9 +1,11 @@
-//go:build unix
+//go:build linux || darwin
 
 package dev
 
 import (
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"syscall"
@@ -59,6 +61,40 @@ func TestDetach(t *testing.T) {
 	entries, err := os.ReadDir(root)
 	require.NoError(t, err)
 	assert.Empty(t, entries, "nothing is written in the workspace")
+}
+
+// inheritable returns a descriptor of a new file without the close-on-exec mark, as a file that
+// aicoded inherited may have, and a shell command that prints whether the shell got it.
+func inheritable(t *testing.T) (fd int, probe string) {
+	f, err := os.Open(t.TempDir())
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = f.Close() })
+	fd, err = syscall.Dup(int(f.Fd()))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = syscall.Close(fd) })
+	probe = fmt.Sprintf("if [ -e /dev/fd/%d ]; then echo inherited; else echo kept; fi", fd)
+	out, err := exec.CommandContext(t.Context(), "/bin/sh", "-c", probe).Output()
+	require.NoError(t, err)
+	require.Equal(t, "inherited\n", string(out), "a plain child gets the file")
+	return fd, probe
+}
+
+func TestDetachKeepsInheritedFiles(t *testing.T) {
+	testhome.Set(t)
+	root := t.TempDir()
+	fd, probe := inheritable(t)
+	proc, err := Detach(t.Context(), "/bin/sh", []string{"-c", probe}, root)
+	require.NoError(t, err)
+	_, err = proc.Wait()
+	require.NoError(t, err)
+
+	path, err := LogPath(root)
+	require.NoError(t, err)
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "kept\n", string(data), "the detached child does not get the inherited file")
+	var st syscall.Stat_t
+	assert.NoError(t, syscall.Fstat(fd, &st), "the caller keeps the file")
 }
 
 func TestDetachRefusesALinkedLog(t *testing.T) {

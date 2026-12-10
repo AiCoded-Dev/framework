@@ -138,7 +138,10 @@ folder, or the one named.
 - The tests run with `-race` when cgo works (`go env CGO_ENABLED` is `1` and its C compiler is on
   `PATH`, as the first app that passes the precheck sees them); otherwise they run without it and
   `check` says so, since the delivery pipeline will run them with `-race`. They always run with
-  `-count=1`: a result in the go command's test cache never stands for a run.
+  `-count=1`: a result in the go command's test cache never stands for a run. They get none of
+  the files `aicoded` inherited from your shell or your AI assistant, and where `aicoded` cannot
+  keep those, on a system other than Linux and macOS or on Linux without `/proc`, they do not
+  run (E-CLI-015).
 - With `--no-tests` it skips the tests and does not probe `-race`; every other step runs. The
   report says so: `no_tests` is `true` in JSON, and the text ends with
   `tests did not run (--no-tests)`.

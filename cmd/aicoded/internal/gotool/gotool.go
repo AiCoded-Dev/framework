@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"aicoded.dev/framework/cmd/aicoded/internal/fds"
 	"aicoded.dev/framework/internal/errs"
 )
 
@@ -53,8 +54,13 @@ func Vet(ctx context.Context, dir string) ([]*errs.Error, error) {
 
 // Test runs the tests of every package of the module in dir, with the race detector when race
 // is set, and with env, each KEY=value, in their environment in place of the variables of those
-// names. It takes no result from the test cache, where a test could have written one.
+// names. It takes no result from the test cache, where a test could have written one. The tests
+// get none of the files the process inherited; where Test cannot keep them, it fails with
+// E-CLI-015.
 func Test(ctx context.Context, dir string, race bool, env []string) ([]*errs.Error, error) {
+	if err := fds.CloseOnExec(); err != nil {
+		return nil, err
+	}
 	args := []string{"test", "-json", "-count=1", "./..."}
 	if race {
 		args = []string{"test", "-json", "-count=1", "-race", "./..."}

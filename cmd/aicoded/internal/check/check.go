@@ -21,6 +21,7 @@ import (
 	"aicoded.dev/framework/cmd/aicoded/internal/dev"
 	"aicoded.dev/framework/cmd/aicoded/internal/devconfig"
 	"aicoded.dev/framework/cmd/aicoded/internal/draft"
+	"aicoded.dev/framework/cmd/aicoded/internal/fds"
 	"aicoded.dev/framework/cmd/aicoded/internal/generate"
 	"aicoded.dev/framework/cmd/aicoded/internal/gotool"
 	"aicoded.dev/framework/cmd/aicoded/internal/migrations"
@@ -116,7 +117,8 @@ var (
 	goTest    = gotool.Test
 )
 
-// Run checks the apps under dir. Its error is one of the whole workspace: no app, a permission
+// Run checks the apps under dir. Its error is one of the whole run: E-CLI-015 first, when the
+// tests would run where aicoded cannot keep its inherited files from them, no app, a permission
 // list that does not load, two apps with one name, an unknown Options.App, no go command, a
 // package that lint cannot load once the app builds, or ctx ending. Everything else is a problem
 // of an app, such as E-CHK-007 when lint cannot run with this go command. Lint's precheck of
@@ -125,6 +127,11 @@ var (
 // it, unless Options.NoTests skips the tests. A step that fails skips the later steps of its app,
 // and every app is checked.
 func Run(ctx context.Context, dir string, opts Options) (Report, error) {
+	if !opts.NoTests {
+		if err := fds.CloseOnExec(); err != nil {
+			return Report{}, err
+		}
+	}
 	root, err := filepath.Abs(dir)
 	if err != nil {
 		return Report{}, err

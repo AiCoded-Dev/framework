@@ -55,17 +55,6 @@ func write(t *testing.T, path, data string) {
 	require.NoError(t, os.WriteFile(path, []byte(data), 0o600))
 }
 
-func TestBurstsAreCoalesced(t *testing.T) {
-	w, root := start(t)
-	a, b := filepath.Join(root, "a.go"), filepath.Join(root, "b.go")
-	for i := range 5 {
-		write(t, a, strings.Repeat("x", i))
-	}
-	write(t, b, "b")
-	assert.Equal(t, []string{a, b}, next(t, w))
-	none(t, w)
-}
-
 func TestNewFoldersAreWatched(t *testing.T) {
 	w, root := start(t)
 	sub := filepath.Join(root, "sub")

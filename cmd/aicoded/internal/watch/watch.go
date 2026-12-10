@@ -36,11 +36,16 @@ func New(root string, skip func(rel string) bool, quiet time.Duration) (*Watcher
 		_ = fw.Close()
 		return nil, err
 	}
-	w := &Watcher{fs: fw, root: root, skip: skip, quiet: quiet, changes: make(chan []string),
-		errs: make(chan error, 16), done: make(chan struct{}), stopped: make(chan struct{})}
+	w := newWatcher(fw, root, skip, quiet)
 	w.addTree(root, nil)
 	go w.run()
 	return w, nil
+}
+
+// newWatcher returns a watcher of root that reads the events of fw once run starts.
+func newWatcher(fw *fsnotify.Watcher, root string, skip func(rel string) bool, quiet time.Duration) *Watcher {
+	return &Watcher{fs: fw, root: root, skip: skip, quiet: quiet, changes: make(chan []string),
+		errs: make(chan error, 16), done: make(chan struct{}), stopped: make(chan struct{})}
 }
 
 // Changes gets the changed paths of each burst: absolute, sorted and each once. It is closed

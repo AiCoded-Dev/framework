@@ -2,6 +2,13 @@
 
 Changes to the API that AI assistants build apps with. Newest first.
 
+## Unreleased
+
+- `aicoded dev` runs apps on Linux and macOS only, and `aicoded check` runs the tests there only.
+  An app and its tests get none of the files `aicoded` inherited from your shell or your AI
+  assistant; where `aicoded` cannot keep them, it starts nothing and fails with E-CLI-015 (new
+  code).
+
 ## v0.20.0
 
 - `aicoded login --begin` takes the organisation: `--org <organisation>`, else the one the

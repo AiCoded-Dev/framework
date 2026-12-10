@@ -87,6 +87,8 @@ Signing in to the platform uses these codes:
   or `aicoded login --code` without a current `aicoded login --begin --org <organisation>`.
 - E-CLI-014: `aicoded login`, `login --begin` or `logout` without `--org`, in a folder with no
   `.aicoded/platform.json`.
+- E-CLI-015: `aicoded dev` or the tests of `aicoded check` on a system where `aicoded` cannot
+  keep its inherited files from the apps: not Linux or macOS, or Linux without `/proc`.
 
 The aicoded.cloud MCP uses these codes:
 

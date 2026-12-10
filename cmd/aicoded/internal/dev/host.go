@@ -13,6 +13,7 @@ import (
 
 	"aicoded.dev/framework/cmd/aicoded/internal/control"
 	"aicoded.dev/framework/cmd/aicoded/internal/devconfig"
+	"aicoded.dev/framework/cmd/aicoded/internal/fds"
 	"aicoded.dev/framework/cmd/aicoded/internal/migrations"
 	"aicoded.dev/framework/cmd/aicoded/internal/platform"
 	"aicoded.dev/framework/cmd/aicoded/internal/workspace"
@@ -44,15 +45,19 @@ func Run(ctx context.Context, dir string, out io.Writer, opts Options) error {
 	return nil
 }
 
-// Host starts aicoded dev for dir with the settings in dev.yaml, watching, and serves its
-// control socket until Close, which comes by itself when ctx is done or Shutdown is called. It
+// Host starts aicoded dev for dir with the settings in dev.yaml, watching, and serves its control
+// socket until Close, which comes by itself when ctx is done or Shutdown is called. It first keeps
+// the files the process inherited from the apps, and fails with E-CLI-015 where it cannot. It
 // refuses a dir with no app before it reads dev.yaml, and, with E-DEV-012, a dir that an aicoded
 // dev runs for already, directly or through a folder above it, or that holds a folder an aicoded
 // dev runs for. It claims the control socket before it starts any app, so that two starts never
-// both build, and serves it while the apps start, each in state starting. A Shutdown then ends
-// the start, and Host returns the closed workspace; when ctx ends it, Host returns ctx's error.
+// both build, and serves it while the apps start, each in state starting. A Shutdown then ends the
+// start, and Host returns the closed workspace; when ctx ends it, Host returns ctx's error.
 // dev.yaml is read again at every start of an app, for its values.
 func Host(ctx context.Context, dir string, out io.Writer, opts Options) (*Workspace, error) {
+	if err := fds.CloseOnExec(); err != nil {
+		return nil, err
+	}
 	root, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, err

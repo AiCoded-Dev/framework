@@ -16,6 +16,10 @@ aicoded dev restart <app> [dir]
 aicoded dev stop [dir]
 ```
 
+`aicoded dev` runs apps on Linux and macOS only. An app gets only the files `aicoded dev` gives
+it, never one that `aicoded dev` inherited from your shell or your AI assistant; where
+`aicoded dev` cannot keep those, it starts nothing (E-CLI-015).
+
 `dir` is the workspace, the current folder by default. `aicoded dev` takes every app below it:
 
 - It finds every folder below it that has an `aicoded.yaml`, without following symbolic links
@@ -42,8 +46,7 @@ an app failed; `aicoded dev` keeps running and rebuilds the app when its files c
 `aicoded dev` stops before that, it prints the last 40 lines of `dev.log` and exits with 1. When
 one already runs for the folder, also one that is still starting, it starts no other: it waits
 for that one's apps in the same way, prints their state and exits with 0. When it stops waiting,
-after 10 minutes or at Ctrl+C, `aicoded dev` goes on in the background, and it says so. It runs
-on Linux and macOS only.
+after 10 minutes or at Ctrl+C, `aicoded dev` goes on in the background, and it says so.
 
 `aicoded dev status` prints one line per app, `<name>  <state>  <address>`, followed by each of
 its problems with code, `file:line` and fix. `aicoded dev restart <app>` builds and starts the
