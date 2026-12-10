@@ -328,6 +328,14 @@ func waitLogs(t *testing.T, w *Workspace, q devapi.LogQuery) []devapi.LogEntry {
 	return entries
 }
 
+// waitOutput waits for line in out. The app's output is kept and printed line by line, so a
+// line written after the log entry a test waited for may not be there yet.
+func waitOutput(t *testing.T, out *syncBuffer, line string) {
+	t.Helper()
+	require.Eventually(t, func() bool { return strings.Contains(out.String(), line) },
+		10*time.Second, 20*time.Millisecond, "no output line %q", line)
+}
+
 func TestLogsSurviveRestart(t *testing.T) {
 	requireGo(t)
 	root := copyHello(t, t.TempDir(), "hello")
@@ -341,7 +349,7 @@ func TestLogsSurviveRestart(t *testing.T) {
 	assert.Equal(t, sourceApp, entries[0].Source)
 	assert.Equal(t, "ERROR", entries[0].Level)
 	assert.Len(t, entries[0].TraceID, 32)
-	assert.Contains(t, out.String(), "hello | plain abc\n")
+	waitOutput(t, &out, "hello | plain abc\n")
 
 	_, err := w.Restart(t.Context(), "hello")
 	require.NoError(t, err)
@@ -382,7 +390,7 @@ func TestNoSecretInAnyQuery(t *testing.T) {
 	assert.Contains(t, jsonOf(t, logs), `"headers":["Bearer [secret token]"]`)
 	assert.Contains(t, jsonOf(t, trace), `"token":"[secret token]"`)
 	assert.Contains(t, jsonOf(t, broke), `"error":"leaked [secret token]"`)
-	assert.Contains(t, out.String(), "hello | plain [secret token]\n")
+	waitOutput(t, &out, "hello | plain [secret token]\n")
 	assert.NotContains(t, out.String(), leaked, "nor does the terminal")
 }
 
