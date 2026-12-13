@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"aicoded.dev/framework/manifest"
 	"aicoded.dev/framework/runnerproto/runnerv1"
 	"aicoded.dev/framework/runnerproto/runnerv1/runnerv1connect"
 )
@@ -96,7 +97,7 @@ func TestFiles(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "b.txt", st.Msg.GetInfo().GetName())
 
-	for _, planted := range []string{"a/" + tmpPrefix + "x", "a/c\x01d", "a/" + strings.Repeat("e", maxElem+1)} {
+	for _, planted := range []string{"a/" + ".aicoded-tmp-" + "x", "a/c\x01d", "a/" + strings.Repeat("e", manifest.MaxFileElem+1)} {
 		f.files.put("docs", planted, &fakeEntry{})
 	}
 	require.NoError(t, mkdir(ctx, c, "a/z"))
@@ -117,8 +118,8 @@ func TestFiles(t *testing.T) {
 func TestFilesRefuseNames(t *testing.T) {
 	cs, f := serve(t)
 	c, ctx := cs.files, t.Context()
-	for _, name := range []string{"../x", "/etc/passwd", "a/../../x", "", "a//b", "a/", tmpPrefix + "x", "a/" + tmpPrefix + "y",
-		"a/" + tmpPrefix + "z/b", "a\x00b", "a\nb", "a/\x7f", strings.Repeat("a", maxElem+1), strings.Repeat("a/", maxName/2) + "a"} {
+	for _, name := range []string{"../x", "/etc/passwd", "a/../../x", "", "a//b", "a/", ".aicoded-tmp-" + "x", "a/" + ".aicoded-tmp-" + "y",
+		"a/" + ".aicoded-tmp-" + "z/b", "a\x00b", "a\nb", "a/\x7f", strings.Repeat("a", manifest.MaxFileElem+1), strings.Repeat("a/", manifest.MaxFileName/2) + "a"} {
 		for op, err := range map[string]error{
 			"stat":   stat(ctx, c, name),
 			"write":  putFile(ctx, c, name, "x"),
@@ -139,7 +140,7 @@ func TestFilesRefuseNames(t *testing.T) {
 	_, err := c.Stat(ctx, connect.NewRequest(&runnerv1.StatRequest{Store: "other", Name: "."}))
 	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err), "an undeclared store")
 	assert.Empty(t, f.files.seen(), "Files never saw a refused call")
-	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(stat(ctx, c, strings.Repeat("a/", maxName/2-1)+"a")), "a name of 1023 bytes reaches Files")
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(stat(ctx, c, strings.Repeat("a/", manifest.MaxFileName/2-1)+"a")), "a name of 1023 bytes reaches Files")
 }
 
 func TestFileWrites(t *testing.T) {

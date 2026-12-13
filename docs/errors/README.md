@@ -297,6 +297,9 @@ E-FILE-003 refuses an app's list, or removal, of a folder of a file store that h
 runner lists of files and folders directly in it: 10 000 entries In your own cloud, a listing of
 4 MiB Hosted by us.
 
+E-FILE-004 refuses a pin file, `.aicoded/files.json`, that breaks one of its rules or limits; the
+message names which.
+
 E-MAIL-009 refuses the operator's adding or verifying a mail domain of an organisation that has no
 target to register it at: one placed on no server, or whose server's target the platform cannot
 reach.

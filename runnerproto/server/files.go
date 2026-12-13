@@ -10,23 +10,17 @@ import (
 	"slices"
 	"strings"
 	"syscall"
-	"unicode"
 
 	"connectrpc.com/connect"
 
+	"aicoded.dev/framework/manifest"
 	"aicoded.dev/framework/runnerproto/runnerv1"
 )
 
 // maxFileSize is MaxFileSize, lowered by tests.
 var maxFileSize int64 = MaxFileSize
 
-const (
-	fileChunk = 256 << 10
-	tmpPrefix = ".aicoded-tmp-"
-	// maxName and maxElem bound a file name in a store and each of its elements, in bytes.
-	maxName = 1024
-	maxElem = 255
-)
+const fileChunk = 256 << 10
 
 // fileService serves the app's declared file stores through files.
 type fileService struct {
@@ -40,22 +34,10 @@ func (s *fileService) check(store, name string, change bool) error {
 	if !slices.Contains(s.stores, store) {
 		return connect.NewError(connect.CodePermissionDenied, fmt.Errorf("the file store %s is not declared in aicoded.yaml", quote(store)))
 	}
-	if !validName(name) || change && name == "." {
+	if (name != "." || change) && manifest.CheckFileName(name) != nil {
 		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("E-FILE-001: %s is not a valid file name in a store", quote(name)))
 	}
 	return nil
-}
-
-// validName reports whether name is a valid file name in a store: a path that fs.ValidPath
-// accepts, of at most maxName bytes, whose elements are at most maxElem bytes, hold no control
-// character and do not start with tmpPrefix.
-func validName(name string) bool {
-	if len(name) > maxName || !fs.ValidPath(name) {
-		return false
-	}
-	return !slices.ContainsFunc(strings.Split(name, "/"), func(e string) bool {
-		return len(e) > maxElem || strings.HasPrefix(e, tmpPrefix) || strings.ContainsFunc(e, unicode.IsControl)
-	})
 }
 
 // fileError turns err, an error of Files from op on name, into the app's error. Its message
@@ -113,7 +95,7 @@ func fileInfo(name string, fi FileInfo) *runnerv1.FileInfo {
 // entry reports whether name, from a folder listing, is an entry the app may see: one element
 // of a valid file name, which no file of the provider's own is.
 func entry(name string) bool {
-	return name != "." && !strings.Contains(name, "/") && validName(name)
+	return !strings.Contains(name, "/") && manifest.CheckFileName(name) == nil
 }
 
 func (s *fileService) Stat(ctx context.Context, req *connect.Request[runnerv1.StatRequest]) (*connect.Response[runnerv1.StatResponse], error) {
