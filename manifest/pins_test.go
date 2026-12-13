@@ -113,6 +113,31 @@ func TestPinsSHA256(t *testing.T) {
 	assert.Empty(t, manifest.PinsSHA256(nil))
 }
 
+func TestCheckPinsSHA256(t *testing.T) {
+	got, err := manifest.CheckPinsSHA256(validPins, stores)
+	require.NoError(t, err)
+	assert.Equal(t, manifest.PinsSHA256(validPins), got)
+	got, err = manifest.CheckPinsSHA256(nil, stores)
+	require.NoError(t, err)
+	assert.Empty(t, got)
+
+	// "a\tb" in docs would hash as the store "docs\ta", name "b".
+	for name, files := range map[string][]manifest.Pin{
+		"tab in a name":    {pin("docs", "a\tb", 1)},
+		"newline in name":  {pin("docs", "a\n", 1)},
+		"undeclared store": {pin("x", "a", 1)},
+		"unsorted":         {pin("docs", "b", 1), pin("docs", "a", 1)},
+		"duplicate":        {pin("docs", "a", 1), pin("docs", "a", 1)},
+		"size 0":           {pin("docs", "a", 0)},
+		"upper-case hex":   {{Store: "docs", Name: "a", Size: 1, SHA256: strings.ToUpper(helloSHA)}},
+		"1001 files":       many(1001, 1),
+		"over 10 GiB":      many(11, 1<<30),
+	} {
+		_, err := manifest.CheckPinsSHA256(files, stores)
+		require.ErrorContains(t, err, "E-FILE-004: ", name)
+	}
+}
+
 func TestMarshalPinsRoundTrip(t *testing.T) {
 	in := manifest.Pins{Version: 1, Files: []manifest.Pin{validPins[1], validPins[0]}}
 	data, err := manifest.MarshalPins(in)

@@ -22,6 +22,9 @@ Changes to the API that AI assistants build apps with. Newest first.
   (`preview_trouble` in `--json`) when the preview could not start. New codes: E-FILE-004,
   E-FILE-005, E-PUB-028 to E-PUB-033, E-REL-050 and E-RUN-024 to E-RUN-026; E-REL-041 now names
   the feature that needs a newer runner.
+- For runners and the platform: `manifest.CheckPinsSHA256` checks a list of pinned files as
+  `ReadPins` checks `.aicoded/files.json` and only then returns its canonical hash, so that a
+  verifier never hashes a list whose names would collide in the canonical lines.
 - `aicoded dev` runs apps on Linux and macOS only, and `aicoded check` runs the tests there only.
   An app and its tests get none of the files `aicoded` inherited from your shell or your AI
   assistant; where `aicoded` cannot keep them, it starts nothing and fails with E-CLI-015 (new

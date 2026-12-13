@@ -112,38 +112,49 @@ func ReadPins(data []byte, stores []string) (Pins, error) {
 	if p.Version != pinsVersion {
 		return Pins{}, badPins(fmt.Sprintf("the version is %d, not %d", p.Version, pinsVersion))
 	}
-	if len(p.Files) > MaxPins {
-		return Pins{}, badPins(fmt.Sprintf("more than %d files", MaxPins))
+	if err := checkPins(p.Files, stores); err != nil {
+		return Pins{}, err
+	}
+	return p, nil
+}
+
+// checkPins refuses, with an E-FILE-004 error, more than MaxPins files or MaxPinsTotal bytes,
+// files not sorted by store and then name or given twice, and a file whose store is not one of
+// stores, whose name CheckFileName refuses, whose size is not 1 to MaxPinSize, or whose sha256 is
+// not 64 lower-case hex digits.
+func checkPins(files []Pin, stores []string) error {
+	if len(files) > MaxPins {
+		return badPins(fmt.Sprintf("more than %d files", MaxPins))
 	}
 	var total int64
-	for i, f := range p.Files {
+	for i, f := range files {
 		at := fmt.Sprintf("files[%d]: ", i)
 		switch why := nameProblem(f.Name); {
 		case !slices.Contains(stores, f.Store):
-			return Pins{}, badPins(at + "the store " + quote(f.Store) + " is not declared in aicoded.yaml")
+			return badPins(at + "the store " + quote(f.Store) + " is not declared in aicoded.yaml")
 		case why != "":
-			return Pins{}, badPins(at + "the name " + quote(f.Name) + " is not valid: " + why)
+			return badPins(at + "the name " + quote(f.Name) + " is not valid: " + why)
 		case f.Size < 1:
-			return Pins{}, badPins(at + fmt.Sprintf("the size is %d; a pinned file holds at least 1 byte", f.Size))
+			return badPins(at + fmt.Sprintf("the size is %d; a pinned file holds at least 1 byte", f.Size))
 		case f.Size > MaxPinSize:
-			return Pins{}, badPins(at + fmt.Sprintf("the size %d is over %d GiB (E-FILE-002)", f.Size, MaxPinSize>>30))
+			return badPins(at + fmt.Sprintf("the size %d is over %d GiB (E-FILE-002)", f.Size, MaxPinSize>>30))
 		case !lowerHex(f.SHA256):
-			return Pins{}, badPins(at + "sha256 is not 64 lower-case hex digits")
+			return badPins(at + "sha256 is not 64 lower-case hex digits")
 		}
 		if i > 0 {
-			switch c := comparePins(p.Files[i-1], f); {
+			switch c := comparePins(files[i-1], f); {
 			case c == 0:
-				return Pins{}, badPins(at + "the store " + quote(f.Store) + " and name " + quote(f.Name) + " are pinned twice")
+				return badPins(at + "the store " + quote(f.Store) + " and name " + quote(f.Name) + " are pinned twice")
 			case c > 0:
-				return Pins{}, badPins(at + "not sorted by store, then name")
+				return badPins(at + "not sorted by store, then name")
 			}
 		}
 		total += f.Size
 	}
 	if total > MaxPinsTotal {
-		return Pins{}, badPins(fmt.Sprintf("more than %d GiB in all", MaxPinsTotal>>30))
+		return badPins(fmt.Sprintf("more than %d GiB in all", MaxPinsTotal>>30))
 	}
-	return p, nil
+	return nil
 }
 
 // MarshalPins encodes p as PinsFile holds it: entries sorted by store and then name, indented
@@ -159,7 +170,8 @@ func MarshalPins(p Pins) ([]byte, error) {
 
 // PinsSHA256 returns the canonical hash of files: the hex SHA-256 of one line
 // "<store>\t<name>\t<size>\t<sha256>\n" per entry, sorted by store and then name. It returns ""
-// for no files. It expects files that ReadPins accepted, whose names hold no tab or newline.
+// for no files. It expects files that ReadPins accepted, whose names hold no tab or newline: a list
+// that was not checked is hashed with CheckPinsSHA256.
 func PinsSHA256(files []Pin) string {
 	if len(files) == 0 {
 		return ""
@@ -169,6 +181,17 @@ func PinsSHA256(files []Pin) string {
 		fmt.Fprintf(h, "%s\t%s\t%d\t%s\n", f.Store, f.Name, f.Size, f.SHA256)
 	}
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+// CheckPinsSHA256 returns the canonical hash of files, as PinsSHA256 does, once it checked them
+// as ReadPins checks the entries of PinsFile against the app's declared file stores: files sorted
+// by store and then name, none twice, each valid. A list it refuses gets an E-FILE-004 error and no
+// hash, so that a list whose names smuggle a tab or newline never hashes as another.
+func CheckPinsSHA256(files []Pin, stores []string) (string, error) {
+	if err := checkPins(files, stores); err != nil {
+		return "", err
+	}
+	return PinsSHA256(files), nil
 }
 
 func sortedPins(files []Pin) []Pin {
