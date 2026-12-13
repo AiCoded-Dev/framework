@@ -15,9 +15,9 @@ such as after a newer publish of the app passed.
 
 ```sh
 aicoded files put snapshots ./cells.bin 2026/cells.bin   # the same file, under the same name
-aicoded release <id>                                     # or, if it can no longer be released, commit and publish again
+aicoded release <id>      # or aicoded preview <id>; if it cannot be released, publish again
 ```
 
 See [file stores](../guides/file-stores.md).
 
-**Fix:** the app's owner runs `aicoded files put` for the file the message names, then asks for the release again, or publishes again if this publish can no longer be released; the platform's operator asks the owner to upload it again, then asks for the rollback again.
+**Fix:** the app's owner runs `aicoded files put` for the file the message names, then asks for the release again or starts the preview again, or publishes again if this publish can no longer be released; the platform's operator asks the owner to upload it again, then asks for the rollback again.
