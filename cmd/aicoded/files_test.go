@@ -4,11 +4,13 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -32,6 +34,9 @@ func filesApp(t *testing.T) string {
 // signedInFiles is signedIn with the app demo, which the person owns, in the current folder.
 func signedInFiles(t *testing.T) (*platformtest.Platform, string, func(args ...string) (int, string, string)) {
 	p, aicoded := signedIn(t)
+	wait := resumeWait
+	resumeWait = time.Millisecond
+	t.Cleanup(func() { resumeWait = wait })
 	p.AddApp("demo", platformtest.Email)
 	return p, filesApp(t), aicoded
 }
@@ -81,21 +86,109 @@ func TestPutUploadsAndPins(t *testing.T) {
 	assert.Equal(t, data, got)
 }
 
+func TestPutResumesInOneRun(t *testing.T) {
+	p, dir, aicoded := signedInFiles(t)
+	path, data := dataFile(t, 20<<20)
+	p.DropPart(1, 1)
+
+	code, _, errOut := aicoded("files", "put", "snapshots", path, "cells.bin")
+	require.Equal(t, 0, code, errOut)
+	assert.Equal(t, []int{0, 1, 1, 2}, p.PartRequests(), "the run starts again from the first part the platform does not hold")
+	assert.Equal(t, data, p.UploadedData("demo", hexSHA(data)), "each part stored once")
+	assert.Len(t, pinned(t, dir), 1)
+}
+
 func TestPutResumesAfterKill(t *testing.T) {
 	p, dir, aicoded := signedInFiles(t)
 	path, data := dataFile(t, 20<<20)
-	p.DropPart(1)
+	p.DropPart(1, 5)
 
 	code, _, errOut := aicoded("files", "put", "snapshots", path, "cells.bin")
 	assert.Equal(t, 1, code)
 	assert.Contains(t, errOut, "run aicoded files put again: it continues from the first part the platform does not hold\n")
+	assert.Equal(t, []int{0, 1, 1, 1, 1, 1}, p.PartRequests(), "at most 5 tries in a run")
 	assert.NoFileExists(t, filepath.Join(dir, manifest.PinsFile))
 
 	code, _, errOut = aicoded("files", "put", "snapshots", path, "cells.bin")
 	require.Equal(t, 0, code, errOut)
-	assert.Equal(t, []int{0, 1, 1, 2}, p.PartRequests(), "the second run sends parts 2 and 3 only")
+	assert.Equal(t, []int{1, 2}, p.PartRequests()[6:], "the second run sends parts 2 and 3 only")
 	assert.Equal(t, data, p.UploadedData("demo", hexSHA(data)))
 	assert.Len(t, pinned(t, dir), 1)
+}
+
+func TestPutChangedWhileSent(t *testing.T) {
+	p, dir, aicoded := signedInFiles(t)
+	path, _ := dataFile(t, 20<<20)
+	p.OnPart(func(n int) {
+		if n == 0 {
+			require.NoError(t, os.Truncate(path, 10<<20))
+		}
+	})
+
+	code, _, errOut := aicoded("files", "put", "snapshots", path, "cells.bin")
+	assert.Equal(t, 1, code)
+	assert.Equal(t, path+" changed while it was read\n", errOut)
+	assert.Equal(t, []int{0}, p.PartRequests())
+	assert.NoFileExists(t, filepath.Join(dir, manifest.PinsFile))
+}
+
+func TestPutKeepsPinsWrittenMeanwhile(t *testing.T) {
+	p, dir, aicoded := signedInFiles(t)
+	path, data := dataFile(t, 1000)
+	other := manifest.Pin{Store: "snapshots", Name: "other.bin", Size: 1, SHA256: strings.Repeat("0", 64)}
+	p.OnPart(func(int) { require.NoError(t, pins.Save(dir, manifest.Pins{Version: 1, Files: []manifest.Pin{other}})) })
+
+	code, _, errOut := aicoded("files", "put", "snapshots", path, "cells.bin")
+	require.Equal(t, 0, code, errOut)
+	assert.Equal(t, []manifest.Pin{{Store: "snapshots", Name: "cells.bin", Size: 1000, SHA256: hexSHA(data)}, other}, pinned(t, dir))
+
+	path, _ = dataFile(t, 1000)
+	clash := manifest.Pin{Store: "snapshots", Name: "new.bin", Size: 1000, SHA256: strings.Repeat("1", 64)}
+	p.OnPart(func(int) { require.NoError(t, pins.Save(dir, manifest.Pins{Version: 1, Files: []manifest.Pin{clash}})) })
+	code, _, errOut = aicoded("files", "put", "snapshots", path, "new.bin")
+	assert.Equal(t, 1, code)
+	assert.Contains(t, errOut, "E-FILE-005: \"new.bin\" in the store \"snapshots\" is pinned with other content")
+	assert.Equal(t, []manifest.Pin{clash}, pinned(t, dir))
+}
+
+func TestPutDevStoreLinkReplaced(t *testing.T) {
+	_, aicoded := fakePlatform(t)
+	dir := filesApp(t)
+	path, data := dataFile(t, 10)
+	outside := filepath.Join(t.TempDir(), "outside.bin")
+	require.NoError(t, os.WriteFile(outside, []byte("kept"), 0o600))
+	target := devFile(t, dir, "cells.bin")
+	require.NoError(t, os.MkdirAll(filepath.Dir(target), 0o700))
+	require.NoError(t, os.Symlink(outside, target))
+
+	code, _, errOut := aicoded("files", "put", "--local", "snapshots", path, "cells.bin")
+	require.Equal(t, 0, code, errOut)
+	got, err := os.ReadFile(outside)
+	require.NoError(t, err)
+	assert.Equal(t, "kept", string(got), "the link's target is untouched")
+	info, err := os.Lstat(target)
+	require.NoError(t, err)
+	assert.True(t, info.Mode().IsRegular())
+	got, err = os.ReadFile(target)
+	require.NoError(t, err)
+	assert.Equal(t, data, got)
+}
+
+func TestPutDevStoreFolderLinkRefused(t *testing.T) {
+	_, aicoded := fakePlatform(t)
+	dir := filesApp(t)
+	path, _ := dataFile(t, 10)
+	outside := t.TempDir()
+	link := filepath.Dir(devFile(t, dir, "sub/cells.bin"))
+	require.NoError(t, os.MkdirAll(filepath.Dir(link), 0o700))
+	require.NoError(t, os.Symlink(outside, link))
+
+	code, _, _ := aicoded("files", "put", "--local", "snapshots", path, "sub/cells.bin")
+	assert.Equal(t, 1, code)
+	entries, err := os.ReadDir(outside)
+	require.NoError(t, err)
+	assert.Empty(t, entries, "nothing is written outside the store")
+	assert.NoFileExists(t, filepath.Join(dir, manifest.PinsFile))
 }
 
 func TestPutSkipsFinishedUpload(t *testing.T) {
@@ -241,6 +334,13 @@ func TestRmOnlyUnpins(t *testing.T) {
 	code, _, errOut = aicoded("files", "rm", "snapshots", "cells.bin")
 	assert.Equal(t, 1, code)
 	assert.Equal(t, "aicoded files rm: cells.bin in the store snapshots is not pinned in .aicoded/files.json\n", errOut)
+	gone := manifest.Pin{Store: "gone", Name: "a.bin", Size: 1, SHA256: strings.Repeat("0", 64)}
+	require.NoError(t, pins.Save(dir, manifest.Pins{Version: 1, Files: []manifest.Pin{gone, {Store: "old", Name: "b.bin", Size: 1, SHA256: gone.SHA256}}}))
+	code, _, errOut = aicoded("files", "rm", "gone", "a.bin")
+	require.Equal(t, 0, code, errOut, "a store no longer declared")
+	p, err := pins.LoadAll(dir)
+	require.NoError(t, err)
+	assert.Equal(t, []manifest.Pin{{Store: "old", Name: "b.bin", Size: 1, SHA256: gone.SHA256}}, p.Files)
 }
 
 func TestDropInUse(t *testing.T) {
@@ -276,7 +376,17 @@ func TestStatusShowsPreviewTrouble(t *testing.T) {
 	require.Equal(t, 0, code, errOut)
 	assert.True(t, strings.HasSuffix(out, "Preview trouble: E-RUN-024: the store snapshots holds other content under cells.bin\n"), out)
 
+	code, out, errOut = aicoded("status", "--json", id)
+	require.Equal(t, 0, code, errOut)
+	var got map[string]any
+	require.NoError(t, json.Unmarshal([]byte(out), &got))
+	assert.Equal(t, "E-RUN-024: the store snapshots holds other content under cells.bin", got["preview_trouble"])
+	assert.Equal(t, id, got["id"])
+
 	code, out, errOut = aicoded("status", other)
 	require.Equal(t, 0, code, errOut)
 	assert.NotContains(t, out, "Preview trouble")
+	code, out, errOut = aicoded("status", "--json", other)
+	require.Equal(t, 0, code, errOut)
+	assert.NotContains(t, out, "preview_trouble")
 }

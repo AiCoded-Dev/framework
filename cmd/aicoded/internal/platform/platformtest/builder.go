@@ -219,7 +219,7 @@ type uploadMeta struct {
 
 func newBuilder() builder {
 	return builder{newApps: 10, answers: []Publish{Passed()}, requests: map[string]int{}, orgs: map[string][]string{}, telemetry: map[string][]map[string]any{},
-		health: map[string]any{}, migrations: map[string][]migrate.Step{}, previews: map[string]*fakePreview{}, files: fileUploads{dropPart: -1}}
+		health: map[string]any{}, migrations: map[string][]migrate.Step{}, previews: map[string]*fakePreview{}}
 }
 
 // SignIn keeps a sign-in to Org at the fake in the test's home, as aicoded login does.

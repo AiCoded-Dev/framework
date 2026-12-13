@@ -31,6 +31,10 @@ import (
 // progressEvery is how often aicoded files put reports the parts it sent.
 var progressEvery = 2 * time.Second
 
+// resumeWait is the wait before the first time aicoded files put starts an upload again after a
+// broken connection; it doubles each time.
+var resumeWait = time.Second
+
 var sha256Arg = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // runFiles runs aicoded files put, ls, rm or drop with the arguments after files, for the app in
@@ -119,15 +123,15 @@ func runFilesPut(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	if !*local {
-		if err := sendParts(ctx, c, m.App, f, pin, up, stderr); err != nil {
+		if err := upload(ctx, c, m.App, f, pin, up, stderr); err != nil {
 			code := fail(stderr, err)
-			if errs.Code(err) == "" {
+			if errors.As(err, new(*brokenError)) {
 				fmt.Fprintln(stderr, "run aicoded files put again: it continues from the first part the platform does not hold")
 			}
 			return code
 		}
 	}
-	if err := pins.Save(".", p.Pins); err != nil {
+	if err := savePin(pin, stores); err != nil {
 		return fail(stderr, err)
 	}
 	about := fmt.Sprintf("Data file %s (%s, sha256 %s)", platform.Clean(name, 1024), sizeText(size), sha)
@@ -171,7 +175,7 @@ func hashData(f *os.File, size int64) (string, error) {
 	h := sha256.New()
 	n, err := io.Copy(h, io.NewSectionReader(f, 0, size))
 	if err == nil && n != size {
-		err = errors.New(f.Name() + " changed while it was read")
+		err = changed(f)
 	}
 	return hex.EncodeToString(h.Sum(nil)), err
 }
@@ -215,7 +219,7 @@ func copyToDev(f *os.File, pin manifest.Pin, app string) error {
 	if err := r.MkdirAll(path.Dir(pin.Name), 0o700); err != nil {
 		return err
 	}
-	tmp := path.Join(path.Dir(pin.Name), ".aicoded-tmp-"+rand.Text())
+	tmp := path.Join(path.Dir(pin.Name), dev.TempPrefix+rand.Text())
 	w, err := r.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
@@ -225,7 +229,7 @@ func copyToDev(f *os.File, pin manifest.Pin, app string) error {
 	switch {
 	case err != nil:
 	case n != pin.Size || hex.EncodeToString(h.Sum(nil)) != pin.SHA256:
-		err = errors.New(f.Name() + " changed while it was read")
+		err = changed(f)
 	default:
 		err = w.Sync()
 	}
@@ -234,6 +238,60 @@ func copyToDev(f *os.File, pin manifest.Pin, app string) error {
 	}
 	if err != nil {
 		_ = r.Remove(tmp)
+	}
+	return err
+}
+
+// maxTries is how many times aicoded files put sends the parts of a file in one run when the
+// connection breaks.
+const maxTries = 5
+
+// brokenError is the error of sending a part or finishing an upload that the platform did not
+// answer with a coded refusal, such as a broken connection.
+type brokenError struct{ err error }
+
+func (e *brokenError) Error() string { return e.err.Error() }
+func (e *brokenError) Unwrap() error { return e.err }
+
+// upload sends the parts of the data file f, which pin pins, that the upload up does not hold yet,
+// and finishes it. When the connection breaks, it starts the upload again after resumeWait,
+// doubled each time, and continues from the first part the platform does not hold, in at most
+// maxTries tries.
+func upload(ctx context.Context, c *platform.Client, app string, f *os.File, pin manifest.Pin, up platform.FileUpload, stderr io.Writer) error {
+	wait := resumeWait
+	for try := 1; ; try++ {
+		err := sendParts(ctx, c, app, f, pin, up, stderr)
+		if err == nil || !errors.As(err, new(*brokenError)) || try == maxTries || ctx.Err() != nil {
+			return err
+		}
+		fmt.Fprintf(stderr, "aicoded files put: %s; trying again in %s\n", err, wait)
+		t := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return err
+		case <-t.C:
+		}
+		wait *= 2
+		if up, err = c.StartUpload(ctx, app, pin.SHA256, pin.Size, pin.Store, pin.Name); err != nil {
+			return err
+		}
+	}
+}
+
+// savePin pins pin in the pin file of the app in the current folder, read again just before it is
+// written, so that a pin another aicoded wrote meanwhile is kept, and one that pins the store and
+// name to other content now is E-FILE-005.
+func savePin(pin manifest.Pin, stores []string) error {
+	p, err := pins.Load(".", stores)
+	if err == nil {
+		err = p.Put(pin)
+	}
+	if err == nil {
+		err = checkPins(p.Pins, stores)
+	}
+	if err == nil {
+		err = pins.Save(".", p.Pins)
 	}
 	return err
 }
@@ -270,24 +328,37 @@ func sendParts(ctx context.Context, c *platform.Client, app string, f *os.File, 
 	for n := up.Received; n < up.Parts; n++ {
 		off := int64(n) * up.PartSize
 		b := part[:min(up.PartSize, pin.Size-off)]
-		if _, err := f.ReadAt(b, off); err != nil {
+		if _, err := f.ReadAt(b, off); errors.Is(err, io.EOF) {
+			return changed(f)
+		} else if err != nil {
 			return err
 		}
 		sum := sha256.Sum256(b)
 		if err := c.PutPart(ctx, app, up.ID, n, hex.EncodeToString(sum[:]), bytes.NewReader(b), int64(len(b))); err != nil {
-			return err
+			return asBroken(err)
 		}
 		sent.Add(1)
 	}
 	got, err := c.FinishUpload(ctx, app, up.ID)
 	if err != nil {
-		return err
+		return asBroken(err)
 	}
 	if got != pin.SHA256 {
 		return errors.New("the platform stored sha256 " + got + ", not the file's " + pin.SHA256)
 	}
 	return nil
 }
+
+// asBroken returns err as a brokenError unless it has a code.
+func asBroken(err error) error {
+	if errs.Code(err) != "" {
+		return err
+	}
+	return &brokenError{err}
+}
+
+// changed is the error of reading the data file f when it changed since it was hashed.
+func changed(f *os.File) error { return errors.New(f.Name() + " changed while it was read") }
 
 // runFilesLs runs aicoded files ls: it prints the data files the pin file pins and, signed in,
 // whether each one is in the app's uploads; --uploads lists the app's uploads instead.
@@ -398,11 +469,10 @@ func runFilesRm(args []string, stdout, stderr io.Writer) int {
 		return code
 	}
 	store, name := rest[0], rest[1]
-	m, err := manifest.Load(manifest.FileName)
-	if err != nil {
+	if _, err := manifest.Load(manifest.FileName); err != nil {
 		return fail(stderr, err)
 	}
-	p, err := pins.Load(".", append(m.Stores(), store))
+	p, err := pins.LoadAll(".")
 	if err != nil {
 		return fail(stderr, err)
 	}

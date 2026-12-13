@@ -15,7 +15,9 @@ import (
 	"aicoded.dev/framework/runnerproto/server"
 )
 
-const tmpPrefix = ".aicoded-tmp-"
+// TempPrefix starts the name of a file being written into a store, renamed into place once it
+// is complete.
+const TempPrefix = ".aicoded-tmp-"
 
 // fileStore keeps an app's file stores in folders on disk. Each store is a folder opened as an
 // os.Root, so no name reaches outside it, through ".." or through a symbolic link. A write goes
@@ -67,7 +69,7 @@ func (s *fileStore) close() {
 	}
 }
 
-func isTemp(elem string) bool { return strings.HasPrefix(elem, tmpPrefix) }
+func isTemp(elem string) bool { return strings.HasPrefix(elem, TempPrefix) }
 
 // root returns the folder of store.
 func (s *fileStore) root(store string) (*os.Root, error) {
@@ -149,7 +151,7 @@ func (s *fileStore) Write(_ context.Context, store, name string, data io.Reader)
 	if err != nil {
 		return server.FileInfo{}, err
 	}
-	tmp := path.Join(path.Dir(name), tmpPrefix+rand.Text())
+	tmp := path.Join(path.Dir(name), TempPrefix+rand.Text())
 	f, err := r.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return server.FileInfo{}, err

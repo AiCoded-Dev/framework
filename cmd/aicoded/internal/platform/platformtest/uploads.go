@@ -40,10 +40,12 @@ type fileUploads struct {
 	byApp map[string][]*fakeUpload
 	// partRequests holds the part number of each part request, oldest first.
 	partRequests []int
-	// dropPart is the part whose next request loses its connection, or -1; busy is how many part
-	// requests answer 503.
-	dropPart, busy int
-	refusal        *refusal
+	// dropPart is the part whose next dropTimes requests lose their connection; busy is how many
+	// part requests answer 503.
+	dropPart, dropTimes, busy int
+	refusal                   *refusal
+	// onPart is called with the number of each part request before it is answered, or nil.
+	onPart func(n int)
 }
 
 // AddFileUpload adds to the uploads of the app name an upload of data of which the platform holds
@@ -81,12 +83,20 @@ func (p *Platform) PartRequests() []int {
 	return slices.Clone(p.files.partRequests)
 }
 
-// DropPart closes the connection of the next request of part n without an answer, and without
-// keeping the part.
-func (p *Platform) DropPart(n int) {
+// DropPart closes the connection of the next times requests of part n without an answer, and
+// without keeping the part.
+func (p *Platform) DropPart(n, times int) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.files.dropPart = n
+	p.files.dropPart, p.files.dropTimes = n, times
+}
+
+// OnPart calls f with the number of each part request before the request is answered, as
+// another program would act while the part is sent. f must not call the platform.
+func (p *Platform) OnPart(f func(n int)) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.files.onPart = f
 }
 
 // BusyParts answers the next n part requests 503 with Retry-After: 5, as a busy platform does.
@@ -219,9 +229,12 @@ func (p *Platform) putPart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.files.partRequests = append(p.files.partRequests, n)
+	if p.files.onPart != nil {
+		p.files.onPart(n)
+	}
 	switch {
-	case p.files.dropPart == n:
-		p.files.dropPart = -1
+	case p.files.dropTimes > 0 && p.files.dropPart == n:
+		p.files.dropTimes--
 		conn, _, err := http.NewResponseController(w).Hijack()
 		if err == nil {
 			_ = conn.Close()

@@ -87,3 +87,16 @@ func TestSaveReplacesALink(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, info.Mode().IsRegular())
 }
+
+func TestLoadAll(t *testing.T) {
+	dir := t.TempDir()
+	p := pins.New()
+	require.NoError(t, p.Put(pin("gone", "a.bin", '1')))
+	require.NoError(t, pins.Save(dir, p.Pins))
+
+	_, err := pins.Load(dir, stores)
+	assert.Equal(t, "E-FILE-004", errs.Code(err))
+	got, err := pins.LoadAll(dir)
+	require.NoError(t, err)
+	assert.Equal(t, p, got)
+}

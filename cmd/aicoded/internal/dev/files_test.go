@@ -109,7 +109,7 @@ func TestFileService(t *testing.T) {
 	assert.Equal(t, "new", got, "a write replaces the file")
 
 	assert.Equal(t, []string{"b.txt", "deep"}, listDir(t, c, "a"))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "docs", tmpPrefix+"planted"), nil, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "docs", TempPrefix+"planted"), nil, 0o600))
 	assert.Equal(t, []string{"a"}, listDir(t, c, "."), "temporary files never show")
 
 	require.NoError(t, rename(ctx, c, "a/b.txt", "a/c.txt"))
@@ -128,19 +128,19 @@ func TestFileServiceSweepsTemporaryFiles(t *testing.T) {
 	dir, outside := t.TempDir(), t.TempDir()
 	store := filepath.Join(dir, "docs")
 	require.NoError(t, os.MkdirAll(filepath.Join(store, "a"), 0o700))
-	for _, p := range []string{tmpPrefix + "x", "a/" + tmpPrefix + "y", "keep.txt"} {
+	for _, p := range []string{TempPrefix + "x", "a/" + TempPrefix + "y", "keep.txt"} {
 		require.NoError(t, os.WriteFile(filepath.Join(store, p), []byte("x"), 0o600))
 	}
-	require.NoError(t, os.WriteFile(filepath.Join(outside, tmpPrefix+"z"), []byte("x"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(outside, TempPrefix+"z"), []byte("x"), 0o600))
 	require.NoError(t, os.Symlink(outside, filepath.Join(store, "link")))
 
 	files, err := newFileStore(dir, []string{"docs"})
 	require.NoError(t, err)
 	t.Cleanup(files.close)
-	assert.NoFileExists(t, filepath.Join(store, tmpPrefix+"x"))
-	assert.NoFileExists(t, filepath.Join(store, "a", tmpPrefix+"y"))
+	assert.NoFileExists(t, filepath.Join(store, TempPrefix+"x"))
+	assert.NoFileExists(t, filepath.Join(store, "a", TempPrefix+"y"))
 	assert.FileExists(t, filepath.Join(store, "keep.txt"))
-	assert.FileExists(t, filepath.Join(outside, tmpPrefix+"z"), "a link out of the store is not followed")
+	assert.FileExists(t, filepath.Join(outside, TempPrefix+"z"), "a link out of the store is not followed")
 }
 
 func TestFileServiceConflicts(t *testing.T) {
@@ -179,7 +179,7 @@ func TestFileErrorsNameOnlyTheStorePath(t *testing.T) {
 	err = putFile(ctx, c, "nope/x.txt", "x")
 	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
 	require.ErrorContains(t, err, " nope/x.txt: ")
-	assert.NotContains(t, err.Error(), tmpPrefix)
+	assert.NotContains(t, err.Error(), TempPrefix)
 }
 
 func TestFileServiceRefusesNames(t *testing.T) {

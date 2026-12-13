@@ -5,6 +5,7 @@ package pins
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
@@ -28,6 +29,29 @@ func New() Pins { return Pins{manifest.Pins{Version: 1, Files: []manifest.Pin{}}
 // a regular file, a symbolic link included, is never opened; it and a file that cannot be read
 // are E-FILE-004, as a file that breaks a rule is. Every error it returns has a code.
 func Load(dir string, stores []string) (Pins, error) {
+	return load(dir, func([]byte) []string { return stores })
+}
+
+// LoadAll reads the pin file of the app in dir as Load does, taking every store it names as
+// declared, so that a pin of a store the permission list no longer declares can be removed.
+func LoadAll(dir string) (Pins, error) {
+	return load(dir, func(data []byte) []string {
+		var named struct {
+			Files []struct {
+				Store string `json:"store"`
+			} `json:"files"`
+		}
+		_ = json.Unmarshal(data, &named)
+		var stores []string
+		for _, f := range named.Files {
+			stores = append(stores, f.Store)
+		}
+		return stores
+	})
+}
+
+// load is Load with the declared stores that stores returns for the file's content.
+func load(dir string, stores func(data []byte) []string) (Pins, error) {
 	data, err := readRegular(dir, filepath.FromSlash(manifest.PinsFile), manifest.MaxPinsBytes+1)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -37,7 +61,7 @@ func Load(dir string, stores []string) (Pins, error) {
 	case err != nil:
 		return Pins{}, errs.New("E-FILE-004", "the file cannot be read: "+err.Error(), platform.Fix("E-FILE-004"))
 	}
-	p, err := manifest.ReadPins(data, stores)
+	p, err := manifest.ReadPins(data, stores(data))
 	if err != nil && errs.Code(err) == "" {
 		err = errs.New("E-FILE-004", "the file cannot be read: "+err.Error(), platform.Fix("E-FILE-004"))
 	}
