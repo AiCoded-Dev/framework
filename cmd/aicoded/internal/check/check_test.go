@@ -26,6 +26,7 @@ import (
 	"aicoded.dev/framework/internal/errs"
 	"aicoded.dev/framework/internal/testmysql"
 	"aicoded.dev/framework/lint"
+	"aicoded.dev/framework/manifest"
 	"aicoded.dev/framework/sqldb/sqltest"
 )
 
@@ -925,5 +926,34 @@ func TestCheckPinsOutsideTheApp(t *testing.T) {
 	require.NoError(t, os.Symlink(outside, pins))
 	r, err := Run(t.Context(), root, Options{NoTests: true})
 	require.NoError(t, err)
-	assert.Equal(t, []brief{{"calc", "E-FILE-004", ".aicoded/files.json:1"}}, briefs(r.Apps[0].Problems), "the app is refused, not the whole check")
+	require.Equal(t, []brief{{"calc", "E-FILE-004", ".aicoded/files.json:1"}}, briefs(r.Apps[0].Problems), "the app is refused, not the whole check")
+	assert.Equal(t, "the file is not a regular file", r.Apps[0].Problems[0].Message)
+}
+
+func TestCheckPinsFolder(t *testing.T) {
+	requireGo(t)
+	root := tempRoot(t)
+	dir := pinned(t, root, "snapshots")
+	pins := filepath.Join(dir, ".aicoded", "files.json")
+	require.NoError(t, os.Remove(pins))
+	require.NoError(t, os.Mkdir(pins, 0o750))
+	r, err := Run(t.Context(), root, Options{NoTests: true})
+	require.NoError(t, err)
+	require.Equal(t, []brief{{"calc", "E-FILE-004", ".aicoded/files.json:1"}}, briefs(r.Apps[0].Problems))
+	assert.Equal(t, "the file is not a regular file", r.Apps[0].Problems[0].Message)
+	assert.Equal(t, "pin files with `aicoded files put` and remove them with `aicoded files rm`", r.Apps[0].Problems[0].Fix)
+}
+
+// A pin file one byte over the limit is refused, even when its last byte is a space.
+func TestCheckPinsTooLarge(t *testing.T) {
+	requireGo(t)
+	root := tempRoot(t)
+	dir := pinned(t, root, "snapshots")
+	pins := filepath.Join(dir, ".aicoded", "files.json")
+	data := read(t, pins)
+	write(t, pins, data+strings.Repeat(" ", manifest.MaxPinsBytes+1-len(data)))
+	r, err := Run(t.Context(), root, Options{NoTests: true})
+	require.NoError(t, err)
+	require.Equal(t, []brief{{"calc", "E-FILE-004", ".aicoded/files.json:1"}}, briefs(r.Apps[0].Problems))
+	assert.Equal(t, "the file is more than 256 KiB", r.Apps[0].Problems[0].Message)
 }

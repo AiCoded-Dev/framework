@@ -36,7 +36,7 @@ const (
 	tmpPrefix   = ".aicoded-tmp-"
 	maxQuoted   = 100
 	badNameFix  = "use a relative path inside the store, such as invoices/2026/42.pdf"
-	badPinsFix  = "pin files with aicoded files put and remove them with aicoded files rm"
+	badPinsFix  = "pin files with `aicoded files put` and remove them with `aicoded files rm`"
 )
 
 // Pin is one pinned file: a file the release places in one of the app's stores.

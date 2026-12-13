@@ -332,9 +332,10 @@ func testDatabase(ctx context.Context, dir string, m manifest.Manifest, admin *d
 }
 
 // checkPins checks the pin file of the app in dir, whose permission list is m, and returns its
-// E-FILE-004 problem, or nil when the file is valid or absent.
+// E-FILE-004 problem, or nil when the file is valid or absent. A pin file that is not a regular
+// file, a symbolic link included, is a problem and is never opened.
 func checkPins(dir string, m manifest.Manifest) []*errs.Error {
-	data, err := readLimited(dir, manifest.PinsFile, manifest.MaxPinsBytes+1)
+	data, err := readRegular(dir, manifest.PinsFile, manifest.MaxPinsBytes+1)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -344,9 +345,12 @@ func checkPins(dir string, m manifest.Manifest) []*errs.Error {
 	if err == nil {
 		return nil
 	}
-	msg := "the file cannot be read: " + err.Error()
 	if coded := (*errs.Error)(nil); errors.As(err, &coded) {
-		msg = coded.Msg
+		return []*errs.Error{errs.At(manifest.PinsFile+":1", coded.Code, coded.Msg, coded.Fix)}
+	}
+	msg := "the file cannot be read: " + err.Error()
+	if errors.Is(err, errNotRegular) {
+		msg = "the file is not a regular file"
 	}
 	return []*errs.Error{errs.At(manifest.PinsFile+":1", "E-FILE-004", msg, platform.Fix("E-FILE-004"))}
 }
@@ -382,18 +386,32 @@ func readFile(dir, name string) ([]byte, error) {
 	return root.ReadFile(name)
 }
 
-// readLimited reads at most limit bytes of the file name inside dir.
-func readLimited(dir, name string, limit int64) ([]byte, error) {
+// errNotRegular is the error of readRegular for a file that is not a regular file.
+var errNotRegular = errors.New("not a regular file")
+
+// readRegular reads at most limit bytes of the file name inside dir, which must be a regular file
+// and not a symbolic link; otherwise it returns errNotRegular without opening it.
+func readRegular(dir, name string, limit int64) ([]byte, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, err
 	}
 	defer root.Close()
+	info, err := root.Lstat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errNotRegular
+	}
 	f, err := root.Open(name)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
+	if opened, err := f.Stat(); err != nil || !os.SameFile(info, opened) {
+		return nil, errNotRegular
+	}
 	return io.ReadAll(io.LimitReader(f, limit))
 }
 
