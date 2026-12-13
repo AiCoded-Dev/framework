@@ -9,19 +9,19 @@ Every error the framework, the generator, the CLI or a runner reports on purpose
 | WEB | web runtime |
 | RPC | calls between apps: the generator, `aicoded rpc add`, the runner and the called app |
 | MAN | aicoded.yaml |
-| RUN | app↔runner protocol, what a runner refuses to serve, and a runner's enrolment and connection to the platform |
+| RUN | app↔runner protocol, what a runner refuses to serve, a runner's copy of an app's data files into its file store, and a runner's enrolment and connection to the platform |
 | DEV | `aicoded dev`, its control socket and its dev UI, the commands that reach it (`aicoded dev status`, `restart` and `stop`, `what-broke`, `mail`, and `logs` and `traces` with `--env dev`), and the apps of a workspace in `aicoded check` and `aicoded describe` |
 | CHK | `aicoded check` and the Go build it runs, also in `aicoded dev` |
 | LINT | the rules for app code that `aicoded check` applies after `go vet`, listed in [the rules guide](../guides/rules.md) |
 | CLI | `aicoded init`, `aicoded explain`, `aicoded login`, `logout` and `whoami`, the sign-in and the version of `aicoded` that the platform's commands use, and the `howto` tool of the aicoded.cloud MCP |
-| PUB | `aicoded publish`, `aicoded status`, `aicoded release`, `aicoded preview`, `aicoded logs`, `traces` and `health`, the app's organisation they use, and the tools of the aicoded.cloud MCP that read a publish or an app |
+| PUB | `aicoded publish`, `aicoded status`, `aicoded release`, `aicoded preview`, `aicoded logs`, `traces` and `health`, the app's uploads with `aicoded files`, the app's organisation they use, and the tools of the aicoded.cloud MCP that read a publish or an app |
 | MCP | the tools of the aicoded.cloud MCP, at `https://api.aicoded.cloud/mcp` |
 | GATE | the security checks of the platform's delivery pipeline, in the problems and notes of a publish |
 | REL | the platform's release of a publish to production, the approval of an approval card in the console, and an app's preview |
 | DATA | notes on where the app's data goes, in `aicoded check` and the delivery pipeline: they never stop a check or a publish |
 | MIG | schema changes: the draft `.aicoded/migration.sql` in `aicoded check`, `aicoded dev` and the delivery pipeline, and the migrations applied to a database |
 | SQL | the app's database connection (mysql.sock) |
-| FILE | file stores |
+| FILE | file stores, and the app's data files in `.aicoded/files.json` |
 | MAIL | mail rules, the mailbox where a target keeps none, the messages a runner takes at once, a preview's messages, received messages and folders a runner cannot read, a company mail relay a runner cannot sign in to, and the operator's mail domains |
 | OUT | the requests an app sends to outside services with `outbound.Client()`, which the runner checks against `egress` |
 | LOGIN | company login, which signs people in to the apps of their organisation |
@@ -123,6 +123,10 @@ Publishing uses these codes:
   `--org`, the app's `.aicoded/platform.json` and the sign-ins kept: no sign-in to it, several
   sign-ins and nothing to choose by, an `--org` other than the file's, a file that names another
   platform, and a file that is not valid.
+- E-PUB-028 to E-PUB-033: the app's uploads with `aicoded files put`, `ls` and `drop`, and a
+  publish of data files: uploads over 10 GiB, an upload that does not match, a data file that is
+  not uploaded, uploads not available where the organisation's apps run, an upload still in use,
+  and a name that held other data in an earlier publish.
 - E-GATE-001 to E-GATE-008: `go.mod`, `go.sum` and the modules an app uses.
 - E-GATE-009 and E-GATE-010: the files of the commit.
 - E-GATE-011 and E-GATE-027: the commit's permission list, which must name the app and be
@@ -219,10 +223,10 @@ Releasing uses these codes, each a release that the platform refuses before anyt
 - E-REL-023: a release or a rollback that *Needs approval*, asked for by the platform's operator.
 - E-REL-040: a permission list that names a connector, which no target provides yet; a publish
   with one fails when the platform decides on its release, and a preview is refused the same way.
-- E-REL-041: a permission list with addresses in `domains`, on a server whose runner is older
-  than v0.19.0, with public pages, on one whose runner is older than v0.18.0, or with a data source
-  without `classes`, on one whose runner is older than v0.16.0; or a runner that has not said its
-  version. A preview is refused the same way.
+- E-REL-041: a release that needs a newer runner: one with data files, on a server whose runner
+  is older than v0.23.0, with addresses in `domains`, on one older than v0.19.0, with public pages,
+  on one older than v0.18.0, or with a data source without `classes`, on one older than v0.16.0;
+  or a runner that has not said its version. A preview is refused the same way.
 - E-REL-042 and E-REL-043: public pages that the organisation does not allow, while its *Public
   pages allowed* is off, or that the app type does not allow. Each also fails a publish when the
   platform decides on its release, and refuses a preview the same way.
@@ -236,6 +240,8 @@ Releasing uses these codes, each a release that the platform refuses before anyt
   being freed. Each also fails a publish when the platform decides on its release.
 - E-REL-048: In your own cloud, more custom addresses than the load balancer has room for.
 - E-REL-049: an address that another customer of Hosted by us holds.
+- E-REL-050: a data file of the publish whose upload is no longer in the app's uploads; a
+  rollback and a preview are refused the same way.
 
 Approving an approval card in the console uses these codes, each an approval that the platform
 refuses, so that nothing is released. The card still waits, unless E-REL-026 refuses it because
@@ -298,7 +304,8 @@ runner lists of files and folders directly in it: 10 000 entries In your own clo
 4 MiB Hosted by us.
 
 E-FILE-004 refuses a pin file, `.aicoded/files.json`, that breaks one of its rules or limits; the
-message names which.
+message names which. E-FILE-005 refuses `aicoded files put` of a store and name that the pin file
+pins to other content.
 
 E-MAIL-009 refuses the operator's adding or verifying a mail domain of an organisation that has no
 target to register it at: one placed on no server, or whose server's target the platform cannot
@@ -369,6 +376,11 @@ outside service or a file write over them.
 
 E-RUN-023 is what a runner and `aicoded dev` log for a cookie an app sets whose name does not start
 with `__Host-`, which they drop.
+
+E-RUN-024, E-RUN-025 and E-RUN-026 are the reasons a runner reports for a release or a preview
+whose data files it could not copy into the app's file store: a store that holds other content
+under a data file's name, uploads that returned other bytes than the file's sha256, and an upload
+that is gone.
 
 E-LOGIN-001 refuses to sign a person in to an app when the sign-in provider gives them an issuer or
 a subject of more than 255 characters, or an identity of more than 512 bytes joined.
