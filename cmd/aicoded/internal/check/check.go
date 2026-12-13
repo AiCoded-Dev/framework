@@ -1,13 +1,14 @@
 // Package check runs aicoded check on the apps of a workspace: for each app, the precheck of the
-// lint package, generate, the check of the snapshots it holds, the check of its schema-change
-// draft, go build, go vet, the rules of the lint package and go test, with a test database for an
-// app that declares sqldb.
+// lint package, generate, the check of the snapshots it holds, the check of its pin file, the
+// check of its schema-change draft, go build, go vet, the rules of the lint package and go test,
+// with a test database for an app that declares sqldb.
 package check
 
 import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -25,6 +26,7 @@ import (
 	"aicoded.dev/framework/cmd/aicoded/internal/generate"
 	"aicoded.dev/framework/cmd/aicoded/internal/gotool"
 	"aicoded.dev/framework/cmd/aicoded/internal/migrations"
+	"aicoded.dev/framework/cmd/aicoded/internal/platform"
 	"aicoded.dev/framework/cmd/aicoded/internal/problem"
 	"aicoded.dev/framework/cmd/aicoded/internal/surface"
 	"aicoded.dev/framework/cmd/aicoded/internal/workspace"
@@ -240,6 +242,7 @@ func checkApp(ctx context.Context, a workspace.App, names map[string]string, opt
 		return out, nil, nil
 	}
 	steps := []func() ([]*errs.Error, error){
+		func() ([]*errs.Error, error) { return checkPins(a.Dir, m), nil },
 		func() ([]*errs.Error, error) {
 			_, notes, err := draft.Check(a.Dir, m)
 			out.Notes = append(out.Notes, problem.FromErrs(a.Name, notes)...)
@@ -328,6 +331,26 @@ func testDatabase(ctx context.Context, dir string, m manifest.Manifest, admin *d
 	return cfg.FormatDSN(), drop, nil
 }
 
+// checkPins checks the pin file of the app in dir, whose permission list is m, and returns its
+// E-FILE-004 problem, or nil when the file is valid or absent.
+func checkPins(dir string, m manifest.Manifest) []*errs.Error {
+	data, err := readLimited(dir, manifest.PinsFile, manifest.MaxPinsBytes+1)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err == nil {
+		_, err = manifest.ReadPins(data, m.Stores())
+	}
+	if err == nil {
+		return nil
+	}
+	msg := "the file cannot be read: " + err.Error()
+	if coded := (*errs.Error)(nil); errors.As(err, &coded) {
+		msg = coded.Msg
+	}
+	return []*errs.Error{errs.At(manifest.PinsFile+":1", "E-FILE-004", msg, platform.Fix("E-FILE-004"))}
+}
+
 // codedErrs returns the coded errors that err is or joins, or err itself when one of them has no
 // code.
 func codedErrs(err error) ([]*errs.Error, error) {
@@ -357,6 +380,21 @@ func readFile(dir, name string) ([]byte, error) {
 	}
 	defer root.Close()
 	return root.ReadFile(name)
+}
+
+// readLimited reads at most limit bytes of the file name inside dir.
+func readLimited(dir, name string, limit int64) ([]byte, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	f, err := root.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(io.LimitReader(f, limit))
 }
 
 // classesOptional is the first framework version whose permission list may leave out the classes

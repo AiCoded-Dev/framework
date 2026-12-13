@@ -871,3 +871,59 @@ func TestCheckUsesFileOrg(t *testing.T) {
 	}
 	assert.ElementsMatch(t, []string{"acme", "beta"}, p.Orgs("/v1/apps/migrations"))
 }
+
+// pinned writes an app with the store snapshots into root/calc, with a pin file that pins
+// a file into store, and returns its folder.
+func pinned(t *testing.T, root, store string) string {
+	dir := calc(t, root, "calc", false)
+	yaml := filepath.Join(dir, "aicoded.yaml")
+	write(t, yaml, read(t, yaml)+"data:\n  - source: filestore:snapshots\n")
+	write(t, filepath.Join(dir, ".aicoded", "files.json"), `{"version": 1, "files": [{"store": "`+store+
+		`", "name": "cells.bin", "size": 1, "sha256": "`+strings.Repeat("0", 64)+`"}]}`)
+	return dir
+}
+
+func TestCheckPinsValid(t *testing.T) {
+	requireGo(t)
+	root := tempRoot(t)
+	pinned(t, root, "snapshots")
+	r, err := Run(t.Context(), root, Options{NoTests: true})
+	require.NoError(t, err)
+	assert.True(t, r.OK(), "%+v", r.Apps)
+}
+
+func TestCheckPinsUndeclaredStore(t *testing.T) {
+	requireGo(t)
+	root := tempRoot(t)
+	pinned(t, root, "photos")
+	ran := record(t)
+	r, err := Run(t.Context(), root, Options{NoTests: true})
+	require.NoError(t, err)
+	require.Equal(t, []brief{{"calc", "E-FILE-004", ".aicoded/files.json:1"}}, briefs(r.Apps[0].Problems))
+	assert.Equal(t, `files[0]: the store "photos" is not declared in aicoded.yaml`, r.Apps[0].Problems[0].Message)
+	assert.Equal(t, "pin files with `aicoded files put` and remove them with `aicoded files rm`", r.Apps[0].Problems[0].Fix)
+	assert.Equal(t, []string{"precheck calc"}, *ran, "nothing builds")
+}
+
+func TestCheckNoPinsFile(t *testing.T) {
+	requireGo(t)
+	root := tempRoot(t)
+	dir := pinned(t, root, "snapshots")
+	require.NoError(t, os.Remove(filepath.Join(dir, ".aicoded", "files.json")))
+	r, err := Run(t.Context(), root, Options{NoTests: true})
+	require.NoError(t, err)
+	assert.True(t, r.OK(), "%+v", r.Apps)
+}
+
+func TestCheckPinsOutsideTheApp(t *testing.T) {
+	requireGo(t)
+	root := tempRoot(t)
+	dir := pinned(t, root, "snapshots")
+	pins := filepath.Join(dir, ".aicoded", "files.json")
+	outside := filepath.Join(t.TempDir(), "files.json")
+	require.NoError(t, os.Rename(pins, outside))
+	require.NoError(t, os.Symlink(outside, pins))
+	r, err := Run(t.Context(), root, Options{NoTests: true})
+	require.NoError(t, err)
+	assert.Equal(t, []brief{{"calc", "E-FILE-004", ".aicoded/files.json:1"}}, briefs(r.Apps[0].Problems), "the app is refused, not the whole check")
+}
