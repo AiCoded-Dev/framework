@@ -56,6 +56,12 @@ func TestReadPins(t *testing.T) {
 	assert.Equal(t, manifest.Pins{Version: 1, Files: validPins}, p)
 	_, err = manifest.ReadPins(padded(t, manifest.MaxPinsBytes), stores)
 	require.NoError(t, err, "a file of exactly 256 KiB")
+	p, err = manifest.ReadPins([]byte(`{"version":1,"files":[{"store":"docs","name":"\ud83d\ude00","size":1,"sha256":"`+helloSHA+`"}]}`), stores)
+	require.NoError(t, err, "a surrogate pair")
+	assert.Equal(t, "\U0001F600", p.Files[0].Name)
+	p, err = manifest.ReadPins([]byte(`{"version":1,"files":[]}`), stores)
+	require.NoError(t, err, "an empty list")
+	assert.Empty(t, p.Files)
 
 	for name, tc := range map[string]struct {
 		data []byte
@@ -66,8 +72,16 @@ func TestReadPins(t *testing.T) {
 		"key in other case": {[]byte(`{"Version":1,"files":[]}`), `unknown key "Version"`},
 		"key twice":         {[]byte(`{"version":1,"version":1,"files":[]}`), `the key "version" twice`},
 		"trailing data":     {[]byte(`{"version":1,"files":[]} {}`), "not valid JSON"},
-		"version 2":         {encode(t, 2), "the version is 2, not 1"},
+		"invalid UTF-8":     {[]byte("{\"version\":1,\"files\":[{\"store\":\"docs\",\"name\":\"a\xff\"}]}"), "not valid UTF-8"},
+		"lone surrogate":    {[]byte(`{"version":1,"files":[{"store":"docs","name":"a\udc00","size":1}]}`), "lone UTF-16 surrogate"},
+		"half a pair":       {[]byte(`{"version":1,"files":[{"store":"docs","name":"a\ud83d\u0041","size":1}]}`), "lone UTF-16 surrogate"},
+		"not an object":     {[]byte(`null`), "the file is not a JSON object"},
+		"files missing":     {[]byte(`{"version":1}`), "files must be a list"},
+		"files null":        {[]byte(`{"version":1,"files":null}`), "files must be a list"},
+		"null entry":        {[]byte(`{"version":1,"files":[null]}`), "files[0] is not an object"},
+		"version 2":         {encode(t, 2, validPins...), "the version is 2, not 1"},
 		"size 0":            {encode(t, 1, pin("docs", "a", 0)), "files[0]: the size is 0"},
+		"negative size":     {encode(t, 1, pin("docs", "a", -1)), "files[0]: the size is -1"},
 		"size over 1 GiB":   {encode(t, 1, pin("docs", "a", 1<<30+1)), "files[0]: the size 1073741825 is over 1 GiB"},
 		"over 10 GiB":       {encode(t, 1, many(11, 1<<30)...), "more than 10 GiB in all"},
 		"1001 files":        {encode(t, 1, many(1001, 1)...), "more than 1000 files"},
@@ -78,6 +92,7 @@ func TestReadPins(t *testing.T) {
 		"upper-case hex":    {encode(t, 1, manifest.Pin{Store: "docs", Name: "a", Size: 1, SHA256: strings.ToUpper(helloSHA)}), "files[0]: sha256 is not 64 lower-case hex digits"},
 		"63 hex digits":     {encode(t, 1, manifest.Pin{Store: "docs", Name: "a", Size: 1, SHA256: helloSHA[:63]}), "files[0]: sha256 is not 64 lower-case hex digits"},
 		"undeclared store":  {encode(t, 1, pin("x", "a", 1)), `files[0]: the store "x" is not declared in aicoded.yaml`},
+		"name .":            {encode(t, 1, pin("docs", ".", 1)), `files[0]: the name "." is not valid: it is the store itself`},
 		"name ..":           {encode(t, 1, pin("docs", "..", 1)), `files[0]: the name ".." is not valid`},
 		"name a/../b":       {encode(t, 1, pin("docs", "a/../b", 1)), `files[0]: the name "a/../b" is not valid`},
 		"temporary name":    {encode(t, 1, pin("docs", "x/.aicoded-tmp-y", 1)), "starts with .aicoded-tmp-"},

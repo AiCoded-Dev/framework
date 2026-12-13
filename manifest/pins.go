@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf16"
+	"unicode/utf8"
 
 	"aicoded.dev/framework/internal/errs"
 )
@@ -92,13 +94,19 @@ func nameProblem(name string) string {
 // refuses, whose size is not 1 to MaxPinSize, or whose sha256 is not 64 lower-case hex digits.
 func ReadPins(data []byte, stores []string) (Pins, error) {
 	if len(data) > MaxPinsBytes {
-		return Pins{}, badPins("the file is more than 256 KiB")
+		return Pins{}, badPins(fmt.Sprintf("the file is more than %d KiB", MaxPinsBytes>>10))
+	}
+	if !utf8.Valid(data) {
+		return Pins{}, badPins("the file is not valid UTF-8")
 	}
 	var p Pins
 	if err := json.Unmarshal(data, &p); err != nil {
 		return Pins{}, badPins("not valid JSON: " + err.Error())
 	}
-	if err := checkKeys(data); err != nil {
+	if loneSurrogate(data) {
+		return Pins{}, badPins(`the file holds a \u escape of a lone UTF-16 surrogate`)
+	}
+	if err := checkShape(data); err != nil {
 		return Pins{}, err
 	}
 	if p.Version != pinsVersion {
@@ -110,15 +118,15 @@ func ReadPins(data []byte, stores []string) (Pins, error) {
 	var total int64
 	for i, f := range p.Files {
 		at := fmt.Sprintf("files[%d]: ", i)
-		switch {
+		switch why := nameProblem(f.Name); {
 		case !slices.Contains(stores, f.Store):
 			return Pins{}, badPins(at + "the store " + quote(f.Store) + " is not declared in aicoded.yaml")
-		case nameProblem(f.Name) != "":
-			return Pins{}, badPins(at + "the name " + quote(f.Name) + " is not valid: " + nameProblem(f.Name))
+		case why != "":
+			return Pins{}, badPins(at + "the name " + quote(f.Name) + " is not valid: " + why)
 		case f.Size < 1:
 			return Pins{}, badPins(at + fmt.Sprintf("the size is %d; a pinned file holds at least 1 byte", f.Size))
 		case f.Size > MaxPinSize:
-			return Pins{}, badPins(at + fmt.Sprintf("the size %d is over 1 GiB (E-FILE-002)", f.Size))
+			return Pins{}, badPins(at + fmt.Sprintf("the size %d is over %d GiB (E-FILE-002)", f.Size, MaxPinSize>>30))
 		case !lowerHex(f.SHA256):
 			return Pins{}, badPins(at + "sha256 is not 64 lower-case hex digits")
 		}
@@ -133,7 +141,7 @@ func ReadPins(data []byte, stores []string) (Pins, error) {
 		total += f.Size
 	}
 	if total > MaxPinsTotal {
-		return Pins{}, badPins("more than 10 GiB in all")
+		return Pins{}, badPins(fmt.Sprintf("more than %d GiB in all", MaxPinsTotal>>30))
 	}
 	return p, nil
 }
@@ -151,7 +159,7 @@ func MarshalPins(p Pins) ([]byte, error) {
 
 // PinsSHA256 returns the canonical hash of files: the hex SHA-256 of one line
 // "<store>\t<name>\t<size>\t<sha256>\n" per entry, sorted by store and then name. It returns ""
-// for no files.
+// for no files. It expects files that ReadPins accepted, whose names hold no tab or newline.
 func PinsSHA256(files []Pin) string {
 	if len(files) == 0 {
 		return ""
@@ -196,33 +204,71 @@ var (
 	pinKeys  = []string{"store", "name", "size", "sha256"}
 )
 
-// checkKeys refuses, in data that is valid JSON, a key of the top object or of an entry of its
-// files that is not one of the field names in exact case, or that is given twice. encoding/json
-// matches keys without regard to case and keeps the last of two.
-func checkKeys(data []byte) error {
+// checkShape refuses, in data that is valid JSON, a top value that is not an object, files that
+// is missing or not a list, an entry of files that is not an object, and a key of the top object
+// or of an entry that is not one of the field names in exact case, or that is given twice.
+// encoding/json accepts null for a list or an object, matches keys without regard to case and
+// keeps the last of two.
+func checkShape(data []byte) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
-	return object(dec, pinsKeys, func(key string) error {
+	files := false
+	err := object(dec, pinsKeys, "the file is not a JSON object", func(key string) error {
 		if key != "files" {
 			return skip(dec)
 		}
-		if t, _ := dec.Token(); t != json.Delim('[') {
-			return nil
+		files = true
+		if t, err := dec.Token(); err != nil || t != json.Delim('[') {
+			return badPins("files must be a list")
 		}
-		for dec.More() {
-			if err := object(dec, pinKeys, func(string) error { return skip(dec) }); err != nil {
+		for i := 0; dec.More(); i++ {
+			if err := object(dec, pinKeys, fmt.Sprintf("files[%d] is not an object", i), func(string) error { return skip(dec) }); err != nil {
 				return err
 			}
 		}
 		_, err := dec.Token()
 		return err
 	})
+	if err == nil && !files {
+		return badPins("files must be a list")
+	}
+	return err
 }
 
-// object reads the next value of dec and, when it is an object, checks its keys against keys
-// and calls value with each key to read its value.
-func object(dec *json.Decoder, keys []string, value func(key string) error) error {
+// loneSurrogate reports whether data, valid JSON, holds a \u escape of a UTF-16 surrogate that
+// is not half of a pair, which encoding/json decodes to U+FFFD.
+func loneSurrogate(data []byte) bool {
+	for i := 0; i < len(data); i++ {
+		if data[i] != '\\' {
+			continue
+		}
+		i++
+		if data[i] != 'u' {
+			continue
+		}
+		r := hexRune(data[i+1 : i+5])
+		i += 4
+		if !utf16.IsSurrogate(r) {
+			continue
+		}
+		if i+6 >= len(data) || data[i+1] != '\\' || data[i+2] != 'u' || utf16.DecodeRune(r, hexRune(data[i+3:i+7])) == unicode.ReplacementChar {
+			return true
+		}
+		i += 6
+	}
+	return false
+}
+
+func hexRune(b []byte) rune {
+	var r [2]byte
+	_, _ = hex.Decode(r[:], b)
+	return rune(r[0])<<8 | rune(r[1])
+}
+
+// object reads the next value of dec, refuses it with notObject when it is not an object, checks
+// its keys against keys and calls value with each key to read its value.
+func object(dec *json.Decoder, keys []string, notObject string, value func(key string) error) error {
 	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
-		return err
+		return badPins(notObject)
 	}
 	var seen []string
 	for dec.More() {

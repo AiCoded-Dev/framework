@@ -97,7 +97,7 @@ func TestFiles(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "b.txt", st.Msg.GetInfo().GetName())
 
-	for _, planted := range []string{"a/" + ".aicoded-tmp-" + "x", "a/c\x01d", "a/" + strings.Repeat("e", manifest.MaxFileElem+1)} {
+	for _, planted := range []string{"a/.aicoded-tmp-x", "a/c\x01d", "a/" + strings.Repeat("e", manifest.MaxFileElem+1)} {
 		f.files.put("docs", planted, &fakeEntry{})
 	}
 	require.NoError(t, mkdir(ctx, c, "a/z"))
@@ -118,8 +118,8 @@ func TestFiles(t *testing.T) {
 func TestFilesRefuseNames(t *testing.T) {
 	cs, f := serve(t)
 	c, ctx := cs.files, t.Context()
-	for _, name := range []string{"../x", "/etc/passwd", "a/../../x", "", "a//b", "a/", ".aicoded-tmp-" + "x", "a/" + ".aicoded-tmp-" + "y",
-		"a/" + ".aicoded-tmp-" + "z/b", "a\x00b", "a\nb", "a/\x7f", strings.Repeat("a", manifest.MaxFileElem+1), strings.Repeat("a/", manifest.MaxFileName/2) + "a"} {
+	for _, name := range []string{"../x", "/etc/passwd", "a/../../x", "", "a//b", "a/", ".aicoded-tmp-x", "a/.aicoded-tmp-y",
+		"a/.aicoded-tmp-z/b", "a\x00b", "a\nb", "a/\x7f", strings.Repeat("a", manifest.MaxFileElem+1), strings.Repeat("a/", manifest.MaxFileName/2) + "a"} {
 		for op, err := range map[string]error{
 			"stat":   stat(ctx, c, name),
 			"write":  putFile(ctx, c, name, "x"),
