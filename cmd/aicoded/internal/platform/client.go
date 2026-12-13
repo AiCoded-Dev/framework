@@ -447,19 +447,25 @@ func (c *Client) do(req *http.Request) ([]byte, int, error) {
 // send sends req with hc and returns the answer's body and status. A body longer than limit
 // bytes is an error.
 func send(hc *http.Client, req *http.Request, limit int64) ([]byte, int, error) {
+	body, status, _, err := sendHeader(hc, req, limit)
+	return body, status, err
+}
+
+// sendHeader is send that also returns the answer's header.
+func sendHeader(hc *http.Client, req *http.Request, limit int64) ([]byte, int, http.Header, error) {
 	resp, err := hc.Do(req)
 	if err != nil {
-		return nil, 0, fmt.Errorf("reach the platform: %s", clean(err.Error(), 300))
+		return nil, 0, nil, fmt.Errorf("reach the platform: %s", clean(err.Error(), 300))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
-		return nil, 0, fmt.Errorf("read the platform's answer: %s", clean(err.Error(), 300))
+		return nil, 0, nil, fmt.Errorf("read the platform's answer: %s", clean(err.Error(), 300))
 	}
 	if int64(len(body)) > limit {
-		return nil, 0, fmt.Errorf("the platform's answer is larger than %d MiB, more than aicoded reads", limit>>20)
+		return nil, 0, nil, fmt.Errorf("the platform's answer is larger than %d MiB, more than aicoded reads", limit>>20)
 	}
-	return body, resp.StatusCode, nil
+	return body, resp.StatusCode, resp.Header, nil
 }
 
 // config returns the OAuth configuration of aicoded at the platform, with the loopback address

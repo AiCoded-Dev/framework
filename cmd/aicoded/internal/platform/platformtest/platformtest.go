@@ -1,6 +1,6 @@
 // Package platformtest fakes the platform on 127.0.0.1, for the tests of aicoded: its sign-in,
 // token, revocation and whoami endpoints, the one-time sign-in codes of cli_login, and the
-// builder API that aicoded publish, status, logs, traces, preview and release call.
+// builder API that aicoded publish, status, logs, traces, preview, release and files call.
 package platformtest
 
 import (
@@ -35,8 +35,8 @@ const (
 func known(org string) bool { return org == Org || org == OtherOrg }
 
 // Platform is a fake platform. Everyone who signs in gets the scope app:create, and the scopes
-// app:<id>:release:request, app:<id>:status, app:<id>:logs and app:<id>:preview of each app they
-// own that is not archived, as they are when the token is issued.
+// app:<id>:release:request, app:<id>:status, app:<id>:logs, app:<id>:preview and app:<id>:files
+// of each app they own that is not archived, as they are when the token is issued.
 type Platform struct {
 	// URL is its address, http://127.0.0.1:<port>.
 	URL string
@@ -112,6 +112,11 @@ func New(t testing.TB) *Platform {
 	mux.HandleFunc("GET /v1/apps/{app}/spans", p.readTelemetry)
 	mux.HandleFunc("GET /v1/apps/{app}/traces/{trace}", p.readTelemetry)
 	mux.HandleFunc("GET /v1/apps/{app}/health", p.readTelemetry)
+	mux.HandleFunc("POST /v1/apps/{app}/uploads", p.startUpload)
+	mux.HandleFunc("PUT /v1/apps/{app}/uploads/{id}/parts/{n}", p.putPart)
+	mux.HandleFunc("POST /v1/apps/{app}/uploads/{id}/finish", p.finishUpload)
+	mux.HandleFunc("GET /v1/apps/{app}/uploads", p.listUploads)
+	mux.HandleFunc("POST /v1/apps/{app}/uploads/drop", p.dropUpload)
 	p.srv = httptest.NewServer(p.checkCLI(mux))
 	t.Cleanup(p.srv.Close)
 	p.URL = p.srv.URL

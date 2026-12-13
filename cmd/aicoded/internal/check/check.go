@@ -8,7 +8,6 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -26,6 +25,7 @@ import (
 	"aicoded.dev/framework/cmd/aicoded/internal/generate"
 	"aicoded.dev/framework/cmd/aicoded/internal/gotool"
 	"aicoded.dev/framework/cmd/aicoded/internal/migrations"
+	"aicoded.dev/framework/cmd/aicoded/internal/pins"
 	"aicoded.dev/framework/cmd/aicoded/internal/platform"
 	"aicoded.dev/framework/cmd/aicoded/internal/problem"
 	"aicoded.dev/framework/cmd/aicoded/internal/surface"
@@ -335,24 +335,15 @@ func testDatabase(ctx context.Context, dir string, m manifest.Manifest, admin *d
 // E-FILE-004 problem, or nil when the file is valid or absent. A pin file that is not a regular
 // file, a symbolic link included, is a problem and is never opened.
 func checkPins(dir string, m manifest.Manifest) []*errs.Error {
-	data, err := readRegular(dir, manifest.PinsFile, manifest.MaxPinsBytes+1)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err == nil {
-		_, err = manifest.ReadPins(data, m.Stores())
-	}
+	_, err := pins.Load(dir, m.Stores())
 	if err == nil {
 		return nil
 	}
-	if coded := (*errs.Error)(nil); errors.As(err, &coded) {
-		return []*errs.Error{errs.At(manifest.PinsFile+":1", coded.Code, coded.Msg, coded.Fix)}
+	coded := (*errs.Error)(nil)
+	if !errors.As(err, &coded) {
+		coded = errs.New("E-FILE-004", "the file cannot be read: "+err.Error(), platform.Fix("E-FILE-004"))
 	}
-	msg := "the file cannot be read: " + err.Error()
-	if errors.Is(err, errNotRegular) {
-		msg = "the file is not a regular file"
-	}
-	return []*errs.Error{errs.At(manifest.PinsFile+":1", "E-FILE-004", msg, platform.Fix("E-FILE-004"))}
+	return []*errs.Error{errs.At(manifest.PinsFile+":1", coded.Code, coded.Msg, coded.Fix)}
 }
 
 // codedErrs returns the coded errors that err is or joins, or err itself when one of them has no
@@ -384,35 +375,6 @@ func readFile(dir, name string) ([]byte, error) {
 	}
 	defer root.Close()
 	return root.ReadFile(name)
-}
-
-// errNotRegular is the error of readRegular for a file that is not a regular file.
-var errNotRegular = errors.New("not a regular file")
-
-// readRegular reads at most limit bytes of the file name inside dir, which must be a regular file
-// and not a symbolic link; otherwise it returns errNotRegular without opening it.
-func readRegular(dir, name string, limit int64) ([]byte, error) {
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return nil, err
-	}
-	defer root.Close()
-	info, err := root.Lstat(name)
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, errNotRegular
-	}
-	f, err := root.Open(name)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	if opened, err := f.Stat(); err != nil || !os.SameFile(info, opened) {
-		return nil, errNotRegular
-	}
-	return io.ReadAll(io.LimitReader(f, limit))
 }
 
 // classesOptional is the first framework version whose permission list may leave out the classes

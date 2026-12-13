@@ -16,7 +16,9 @@ var hostName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9
 
 // Preview is the preview of an app on the platform: the publish it runs, at Host, which URL
 // opens, from Started until Expires. Reset is whether this start deleted the preview's data,
-// since the publish it ran had schema changes that this one does not continue.
+// since the publish it ran had schema changes that this one does not continue. Trouble is, in a
+// running preview, the coded reason why it cannot run its publish, such as a data file it could
+// not copy, or "".
 type Preview struct {
 	App     string    `json:"app"`
 	Host    string    `json:"host"`
@@ -25,6 +27,7 @@ type Preview struct {
 	Started time.Time `json:"started"`
 	Expires time.Time `json:"expires"`
 	Reset   bool      `json:"reset"`
+	Trouble string    `json:"trouble,omitempty"`
 }
 
 // PreviewStart runs the publish id as its app's preview on the platform, in place of the version
@@ -57,7 +60,7 @@ func (c *Client) PreviewStart(ctx context.Context, id string) (Preview, error) {
 	if json.Unmarshal(answer, &p) != nil || !p.valid(id) {
 		return Preview{}, errors.New("the platform's answer about the preview of " + id + " is not valid")
 	}
-	p.Started, p.Expires = p.Started.UTC(), p.Expires.UTC()
+	p.Started, p.Expires, p.Trouble = p.Started.UTC(), p.Expires.UTC(), clean(p.Trouble, 500)
 	return p, nil
 }
 
@@ -127,7 +130,7 @@ func (c *Client) RunningPreview(ctx context.Context, app string) (Preview, bool,
 		return Preview{}, false, nil
 	}
 	pv := a.Preview
-	pv.App, pv.Reset = app, false
+	pv.App, pv.Reset, pv.Trouble = app, false, clean(pv.Trouble, 500)
 	if !PublishID.MatchString(pv.Publish) || !pv.valid(pv.Publish) {
 		return Preview{}, false, errors.New("the platform's answer about the preview of " + app + " is not valid")
 	}

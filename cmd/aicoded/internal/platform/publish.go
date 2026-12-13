@@ -480,9 +480,16 @@ func cleanProblems(qs []problem.Problem) []problem.Problem {
 // builder owns now, and posts again. A token the platform still does not accept is E-CLI-004, and
 // an aicoded the platform no longer accepts, which it answers 426, E-CLI-011.
 func (c *Client) call(ctx context.Context, hc *http.Client, method, path, contentType string, body []byte, limit int64) (int, []byte, error) {
+	status, _, answer, err := c.callHeader(ctx, hc, method, path, contentType, body, limit, nil)
+	return status, answer, err
+}
+
+// callHeader is call that also sends the header extra and returns the answer's header.
+func (c *Client) callHeader(ctx context.Context, hc *http.Client, method, path, contentType string, body []byte, limit int64,
+	extra http.Header) (int, http.Header, []byte, error) {
 	tok, err := c.Token(ctx)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, nil, err
 	}
 	for refreshed := false; ; refreshed = true {
 		var r io.Reader
@@ -491,27 +498,30 @@ func (c *Client) call(ctx context.Context, hc *http.Client, method, path, conten
 		}
 		req, err := http.NewRequestWithContext(ctx, method, c.address+path, r)
 		if err != nil {
-			return 0, nil, err
+			return 0, nil, nil, err
+		}
+		for k, v := range extra {
+			req.Header[k] = v
 		}
 		req.Header.Set("Authorization", "Bearer "+tok)
 		if body != nil {
 			req.Header.Set("Content-Type", contentType)
 		}
 		req.Header.Set("Accept", "application/json")
-		answer, status, err := send(hc, req, limit)
+		answer, status, header, err := sendHeader(hc, req, limit)
 		switch {
 		case err != nil:
-			return 0, nil, err
+			return 0, nil, nil, err
 		case status == http.StatusUpgradeRequired:
-			return 0, nil, refusal(parseError(answer), "E-CLI-011", outdatedMsg)
+			return 0, nil, nil, refusal(parseError(answer), "E-CLI-011", outdatedMsg)
 		case status == http.StatusUnauthorized && refreshed:
-			return 0, nil, signedOut(c.where(c.org) + " no longer accepts your sign-in")
+			return 0, nil, nil, signedOut(c.where(c.org) + " no longer accepts your sign-in")
 		case status == http.StatusUnauthorized:
 		case status != http.StatusForbidden || refreshed || parseError(answer).Error != "insufficient_scope":
-			return status, answer, nil
+			return status, header, answer, nil
 		}
 		if tok, err = c.Refresh(ctx, tok); err != nil {
-			return 0, nil, err
+			return 0, nil, nil, err
 		}
 	}
 }

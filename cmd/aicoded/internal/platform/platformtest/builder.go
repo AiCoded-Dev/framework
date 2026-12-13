@@ -169,6 +169,8 @@ type builder struct {
 	// old makes the fake a platform from before publishes were held, which refuses the key
 	// release.
 	old bool
+	// files are the apps' uploads of data files.
+	files fileUploads
 }
 
 // fakePreview is an app's preview: the publish it runs, and since when and until when.
@@ -176,6 +178,8 @@ type fakePreview struct {
 	publish          string
 	started, expires time.Time
 	ended            bool
+	// trouble is why the preview cannot run its publish, or "".
+	trouble string
 }
 
 type fakeApp struct {
@@ -215,7 +219,7 @@ type uploadMeta struct {
 
 func newBuilder() builder {
 	return builder{newApps: 10, answers: []Publish{Passed()}, requests: map[string]int{}, orgs: map[string][]string{}, telemetry: map[string][]map[string]any{},
-		health: map[string]any{}, migrations: map[string][]migrate.Step{}, previews: map[string]*fakePreview{}}
+		health: map[string]any{}, migrations: map[string][]migrate.Step{}, previews: map[string]*fakePreview{}, files: fileUploads{dropPart: -1}}
 }
 
 // SignIn keeps a sign-in to Org at the fake in the test's home, as aicoded login does.
@@ -406,6 +410,14 @@ func (p *Platform) Preview(name string) (string, bool) {
 	return pv.publish, true
 }
 
+// PreviewTrouble makes the running preview of the app name report trouble as why it cannot run
+// its publish, until the next start of a preview.
+func (p *Platform) PreviewTrouble(name, trouble string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.previews[name].trouble = trouble
+}
+
 // Reads returns the reads of telemetry the fake answered, each its path and query, oldest first.
 func (p *Platform) Reads() []string {
 	p.mu.Lock()
@@ -441,7 +453,7 @@ func (p *Platform) scopes() []string {
 	for _, a := range p.apps {
 		if a.owner == Email && !a.archived {
 			scopes = append(scopes, fmt.Sprintf("app:%d:release:request", a.id), fmt.Sprintf("app:%d:status", a.id),
-				fmt.Sprintf("app:%d:logs", a.id), fmt.Sprintf("app:%d:preview", a.id))
+				fmt.Sprintf("app:%d:logs", a.id), fmt.Sprintf("app:%d:preview", a.id), fmt.Sprintf("app:%d:files", a.id))
 		}
 	}
 	return scopes
@@ -699,7 +711,7 @@ func (p *Platform) startPreview(w http.ResponseWriter, r *http.Request) {
 		pv = &fakePreview{started: now, expires: now.Add(336 * time.Hour)}
 		p.previews[a.name] = pv
 	}
-	pv.publish = pub.id
+	pv.publish, pv.trouble = pub.id, ""
 	reset := p.resetNext
 	p.resetNext = false
 	writeJSON(w, http.StatusCreated, map[string]any{"app": a.name, "host": previewHost(a.name), "url": "https://" + previewHost(a.name) + "/",
@@ -743,8 +755,12 @@ func (p *Platform) getPreview(w http.ResponseWriter, r *http.Request) {
 		if pv.ended {
 			state = "ended"
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"state": state, "publish": pv.publish, "host": previewHost(a.name),
-			"url": "https://" + previewHost(a.name) + "/", "started": pv.started.Format(time.RFC3339), "expires": pv.expires.Format(time.RFC3339)})
+		answer := map[string]any{"state": state, "publish": pv.publish, "host": previewHost(a.name),
+			"url": "https://" + previewHost(a.name) + "/", "started": pv.started.Format(time.RFC3339), "expires": pv.expires.Format(time.RFC3339)}
+		if pv.trouble != "" {
+			answer["trouble"] = pv.trouble
+		}
+		writeJSON(w, http.StatusOK, answer)
 	}
 }
 

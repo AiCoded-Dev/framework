@@ -255,6 +255,7 @@ func runStatus(args []string, stdout, stderr io.Writer) int {
 	if !*asJSON {
 		code := report(p, stdout, stderr)
 		printNote(stdout, note)
+		printTrouble(ctx, c, p, stdout)
 		return code
 	}
 	enc := json.NewEncoder(stdout)
@@ -266,6 +267,18 @@ func runStatus(args []string, stdout, stderr io.Writer) int {
 		return exitFail
 	}
 	return exitOK
+}
+
+// printTrouble prints the trouble of the running preview of the app of the publish p, when it
+// runs p. A preview that cannot be read prints nothing: the publish is what status shows.
+func printTrouble(ctx context.Context, c *platform.Client, p platform.Publish, stdout io.Writer) {
+	if p.Status != "passed" {
+		return
+	}
+	pv, running, err := c.RunningPreview(ctx, p.App)
+	if err == nil && running && pv.Publish == p.ID && pv.Trouble != "" {
+		fmt.Fprintln(stdout, "Preview trouble: "+pv.Trouble)
+	}
 }
 
 // settleHere settles, as publish.Settle does, the publish p of the app in the current folder or

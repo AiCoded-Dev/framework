@@ -179,3 +179,16 @@ func TestRunningPreview(t *testing.T) {
 		"url": "https://evil.example/", "started": "2026-10-30T10:00:00Z", "expires": "2026-11-13T10:00:00Z"}).RunningPreview(t.Context(), "demo")
 	require.EqualError(t, err, "the platform's answer about the preview of demo is not valid")
 }
+
+func TestRunningPreviewTrouble(t *testing.T) {
+	p, c := signedIn(t)
+	p.AddApp("demo", platformtest.Email)
+	_, err := c.PreviewStart(t.Context(), p.AddPublish("demo"))
+	require.NoError(t, err)
+	p.PreviewTrouble("demo", "E-RUN-024: the store snapshots holds other content under cells.bin\x1b[2J")
+
+	pv, ok, err := c.RunningPreview(t.Context(), "demo")
+	require.NoError(t, err)
+	require.True(t, ok)
+	assert.Equal(t, "E-RUN-024: the store snapshots holds other content under cells.bin?[2J", pv.Trouble)
+}

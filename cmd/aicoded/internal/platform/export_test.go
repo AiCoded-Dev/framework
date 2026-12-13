@@ -21,3 +21,10 @@ func SetLockWait(t testing.TB, d time.Duration) {
 
 // VerifierPath is verifierPath.
 var VerifierPath = verifierPath
+
+// SetRetryCap sets the longest wait before an upload call is sent again, until the test ends.
+func SetRetryCap(t testing.TB, d time.Duration) {
+	old := retryCap
+	retryCap = d
+	t.Cleanup(func() { retryCap = old })
+}
