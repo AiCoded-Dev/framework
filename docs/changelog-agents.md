@@ -6,13 +6,14 @@ Changes to the API that AI assistants build apps with. Newest first.
 
 - Data files: data that an app only reads and that is prepared elsewhere, such as statistics of
   several hundred MiB, reaches one of its file stores through a release. `aicoded files put
-  [--local] <store> <file> <name>` uploads the file into the app's uploads on the platform, copies
-  it into the `aicoded dev` store of the app's folder and pins it in `.aicoded/files.json`; commit
+  [--local] [--dev <folder>] <store> <file> <name>` uploads the file into the app's uploads on the
+  platform, copies it into the store of the `aicoded dev` that runs for the app's folder, or for the
+  folder above it that `--dev` names, and pins it in `.aicoded/files.json`; commit
   that file and publish, and the preview, then the release, copies each pinned file into its store
   before the app starts. `aicoded files ls [--uploads]` shows the pins and the uploads,
   `aicoded files rm <store> <name>` unpins a file and `aicoded files drop <sha256>` deletes an
   upload that nothing keeps. Only the app's owner uploads, with the new scope `app:<id>:files`,
-  which a sign-in gets at its next refresh. Data files are only for apps Hosted by us for now. The
+  which a sign-in gets at its next refresh, and only once the app was published (E-PUB-019). Data files are only for apps Hosted by us for now. The
   app starts without them, in the simulated attacks and in `aicoded dev` on another computer too:
   load them in the background with `filestore.Open`, which streams, and serve pages until they are
   there (`tasks/ship-data-files`). A name always holds the same content; unpin a file before the

@@ -10,15 +10,18 @@ by us for now: In your own cloud, the upload is refused (E-PUB-031).
 ## Steps
 
 1. Declare the store in the permission list, under `data`: `- source: filestore:snapshots`. The
-   app must be on the platform, and you its owner: publish it once before its first data file.
+   app must have been published once, which makes you its owner, before its first data file
+   (E-PUB-019).
 2. Upload the file and pin it, in the app's folder:
 
    ```sh
    aicoded files put snapshots ./rents.csv 2026-12/rents.csv
    ```
 
-   It uploads the file into the app's uploads on the platform, copies it into the `aicoded dev`
-   store and pins it in `.aicoded/files.json`, with its size and sha256, and prints the sha256.
+   It uploads the file into the app's uploads on the platform, copies it into the store of the
+   `aicoded dev` that runs for the app's folder, or for the folder `--dev <folder>` names, such as
+   a workspace above the app, and pins it in `.aicoded/files.json`, with its size and sha256, and
+   prints the sha256.
    A broken upload continues where it stopped when you run the command again. Pin new data under
    a new name, such as `2026-12/rents.csv` after `2026-11/rents.csv`: a name always holds the same
    content (E-FILE-005, E-PUB-033).
@@ -70,9 +73,15 @@ by us for now: In your own cloud, the upload is refused (E-PUB-031).
    const loadEvery = 5 * time.Minute
    ```
 
+   <!-- code: filestore/example_test.go errNotPinned -->
+   ```go
+   // errNotPinned is the error of a data file whose sha256 is not the one the app pins.
+   var errNotPinned = errors.New("the data file is not the one the app pins")
+   ```
+
    <!-- code: filestore/example_test.go Deps.watch -->
    ```go
-   // watch loads the data file at once and then every loadEvery, until it has loaded it.
+   // watch loads the data file at once and then every loadEvery, until it is done.
    func (d *Deps) watch(ctx context.Context) {
    	t := time.NewTicker(loadEvery)
    	defer t.Stop()
@@ -86,14 +95,17 @@ by us for now: In your own cloud, the upload is refused (E-PUB-031).
    }
    ```
 
-6. Look for the file with `Stat`. A missing file is no error: try again later. An error of the
-   store names the file, so record it on a span and never log it (E-LINT-008):
+6. Look for the file with `Stat`. A missing file is no error: try again later. A file with
+   another sha256 does not change while the app runs, so stop reading it: only new code that pins
+   another file, in its next release, changes what the app should read. An error of the store
+   names the file, so record it on a span and never log it (E-LINT-008):
 
    <!-- code: filestore/example_test.go Deps.load -->
    ```go
-   // load loads the data file when the store holds it, and reports whether the rents are loaded. A
-   // missing file is no error: the app runs before its preview or release copied it, and in
-   // aicoded dev and the simulated attacks it may never come.
+   // load loads the data file when the store holds it, and reports whether watch is done: the rents
+   // are loaded, or the store holds other content under the name, which a pinned name keeps, so
+   // reading it again would find the same. A missing file is no error: the app runs before its
+   // preview or release copied it, and in aicoded dev and the simulated attacks it may never come.
    func (d *Deps) load(ctx context.Context) bool {
    	_, span := telemetry.Start(ctx, "rents.load")
    	defer span.End()
@@ -106,7 +118,7 @@ by us for now: In your own cloud, the upload is refused (E-PUB-031).
    	rents, err := readRents(d.snapshots)
    	if err != nil {
    		span.RecordError(err)
-   		return false
+   		return errors.Is(err, errNotPinned)
    	}
    	d.rents.Store(&rents)
    	return true
@@ -151,7 +163,7 @@ by us for now: In your own cloud, the upload is refused (E-PUB-031).
    		return nil, err
    	}
    	if hex.EncodeToString(h.Sum(nil)) != rentsSHA256 {
-   		return nil, errors.New("the data file is not the one the app pins")
+   		return nil, errNotPinned
    	}
    	return rents, nil
    }
@@ -197,9 +209,9 @@ by us for now: In your own cloud, the upload is refused (E-PUB-031).
 
 - `aicoded check` checks `.aicoded/files.json` (E-FILE-004) with the rest of the app.
 - `aicoded files ls` shows each pinned file and whether it is uploaded.
-- With `aicoded dev` running in the app's folder, the page shows the data once
-  `aicoded files put` has copied the file. Started in a folder above several apps, `aicoded dev`
-  does not see it: run it in the app's folder.
+- With `aicoded dev` running, the page shows the data within `loadEvery` once
+  `aicoded files put` has copied the file; pass `--dev <folder>` when `aicoded dev` runs for a
+  folder above the app.
 - `aicoded status <id>` shows `Preview trouble:` with a coded reason when the preview could not
   copy a data file, such as E-RUN-024 when the store holds other content under its name.
 

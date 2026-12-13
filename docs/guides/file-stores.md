@@ -76,7 +76,8 @@ aicoded files put snapshots ./rents.csv 2026-12/rents.csv
 ```
 
 - **Hosted by us only, for now.** In your own cloud, the platform refuses the upload before any
-  byte is sent (E-PUB-031).
+  byte is sent (E-PUB-031). The app must have been published once, which makes you its owner
+  (E-PUB-019).
 - **Start without them.** The delivery pipeline's simulated attacks, and `aicoded dev` on another
   person's computer, run the app with none of its data files. Open the store in `OnStart`, load
   the files in the background, and serve every page until they are there, such as with "Data is
@@ -101,13 +102,14 @@ aicoded files put snapshots ./rents.csv 2026-12/rents.csv
   of the last three releases that went live, a release that is starting, the newest publish that
   can still be released or the running preview pins it; any other upload is deleted 30 days after
   it was last pinned or finished, or at once with `aicoded files drop`.
-- Data files change no risk tier. The change record and any approval card list the files pinned
-  and unpinned, with their store, name, size and sha256.
+- Data files do not change whether a release is Pre-approved or Needs approval. The change
+  record and any approval card list the files pinned and unpinned, with their store, name, size
+  and sha256.
 
-`aicoded files put` also copies the file into the `aicoded dev` store of the app's folder, and
-`--local` does only that, without signing in or uploading. An `aicoded dev` that runs in a folder
-above several apps keeps its stores in that folder's state folder, where the file is not: to try
-the app with its data files, run `aicoded dev` in the app's folder.
+`aicoded files put` also copies the file into the store of the `aicoded dev` that runs for the
+app's folder, and `--local` does only that, without signing in or uploading. When you run
+`aicoded dev` for a folder above the app, such as a workspace of several apps, name that folder
+with `--dev <folder>`. A running `aicoded dev` sees the file at once.
 
 ## Names
 

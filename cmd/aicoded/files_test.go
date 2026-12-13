@@ -236,6 +236,31 @@ func TestPutLocal(t *testing.T) {
 		"Sign in to see whether each one is uploaded: aicoded login.\n", out)
 }
 
+func TestPutDevFolderAbove(t *testing.T) {
+	_, aicoded := fakePlatform(t)
+	dir := filesApp(t)
+	workspace := filepath.Dir(dir)
+	path, _ := dataFile(t, 1000)
+
+	code, _, errOut := aicoded("files", "put", "--local", "--dev", "..", "snapshots", path, "cells.bin")
+	require.Equal(t, 0, code, errOut)
+	assert.FileExists(t, devFile(t, workspace, "cells.bin"))
+	assert.NoFileExists(t, devFile(t, dir, "cells.bin"))
+}
+
+func TestPutDevFolderNotAbove(t *testing.T) {
+	_, aicoded := fakePlatform(t)
+	dir := filesApp(t)
+	other := t.TempDir()
+	path, _ := dataFile(t, 1000)
+
+	code, _, errOut := aicoded("files", "put", "--local", "--dev", other, "snapshots", path, "cells.bin")
+	assert.Equal(t, 2, code)
+	assert.Contains(t, errOut, "is neither the app's folder nor a folder above it")
+	assert.Empty(t, pinned(t, dir))
+	assert.NoFileExists(t, devFile(t, other, "cells.bin"))
+}
+
 func TestPutPinnedWithOtherContent(t *testing.T) {
 	p, dir, aicoded := signedInFiles(t)
 	path, _ := dataFile(t, 1000)

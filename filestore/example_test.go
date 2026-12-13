@@ -105,7 +105,10 @@ func (d *Deps) Rents() (Rents, bool) {
 	return *r, true
 }
 
-// watch loads the data file at once and then every loadEvery, until it has loaded it.
+// errNotPinned is the error of a data file whose sha256 is not the one the app pins.
+var errNotPinned = errors.New("the data file is not the one the app pins")
+
+// watch loads the data file at once and then every loadEvery, until it is done.
 func (d *Deps) watch(ctx context.Context) {
 	t := time.NewTicker(loadEvery)
 	defer t.Stop()
@@ -118,9 +121,10 @@ func (d *Deps) watch(ctx context.Context) {
 	}
 }
 
-// load loads the data file when the store holds it, and reports whether the rents are loaded. A
-// missing file is no error: the app runs before its preview or release copied it, and in
-// aicoded dev and the simulated attacks it may never come.
+// load loads the data file when the store holds it, and reports whether watch is done: the rents
+// are loaded, or the store holds other content under the name, which a pinned name keeps, so
+// reading it again would find the same. A missing file is no error: the app runs before its
+// preview or release copied it, and in aicoded dev and the simulated attacks it may never come.
 func (d *Deps) load(ctx context.Context) bool {
 	_, span := telemetry.Start(ctx, "rents.load")
 	defer span.End()
@@ -133,7 +137,7 @@ func (d *Deps) load(ctx context.Context) bool {
 	rents, err := readRents(d.snapshots)
 	if err != nil {
 		span.RecordError(err)
-		return false
+		return errors.Is(err, errNotPinned)
 	}
 	d.rents.Store(&rents)
 	return true
@@ -170,7 +174,7 @@ func readRents(snapshots *filestore.Store) (Rents, error) {
 		return nil, err
 	}
 	if hex.EncodeToString(h.Sum(nil)) != rentsSHA256 {
-		return nil, errors.New("the data file is not the one the app pins")
+		return nil, errNotPinned
 	}
 	return rents, nil
 }

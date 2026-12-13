@@ -59,16 +59,22 @@ func runFiles(args []string, stdout, stderr io.Writer) int {
 // runFilesPut runs aicoded files put: it checks the file and the name, hashes the file, starts
 // its upload, copies it into the aicoded dev store, sends the parts the platform does not hold,
 // and pins it in .aicoded/files.json, in that order, so that a refusal changes nothing. --local
-// neither starts the upload nor sends parts.
+// neither starts the upload nor sends parts. --dev names the folder aicoded dev runs for, whose
+// dev store gets the copy: the app's folder by default, or a folder above it.
 func runFilesPut(args []string, stdout, stderr io.Writer) int {
 	fl := newFlags("files put", stderr)
 	org := fl.String("org", "", orgUsage)
 	local := fl.Bool("local", false, "only copy the file into the aicoded dev store and pin it; upload nothing and do not sign in")
+	devDir := fl.String("dev", ".", "the `folder` aicoded dev runs for, the app's folder or a folder above it, whose aicoded dev store gets the copy")
 	rest, code, ok := parseArgs(fl, args, 3, 3)
 	if !ok {
 		return code
 	}
 	store, file, name := rest[0], rest[1], rest[2]
+	devRoot, err := devFolder(*devDir)
+	if err != nil {
+		return usageError(fl, stderr, err.Error())
+	}
 	m, err := manifest.Load(manifest.FileName)
 	if err != nil {
 		return fail(stderr, err)
@@ -119,7 +125,7 @@ func runFilesPut(args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, err)
 		}
 	}
-	if err := copyToDev(f, pin, m.App); err != nil {
+	if err := copyToDev(f, pin, m.App, devRoot); err != nil {
 		return fail(stderr, err)
 	}
 	if !*local {
@@ -189,15 +195,31 @@ func checkPins(p manifest.Pins, stores []string) error {
 	return err
 }
 
-// copyToDev copies the data file f, which pin pins, into the store of the app in the aicoded dev
-// of the current folder: to a temporary file in the store's folder, renamed into place once its
-// sha256 is the pin's. The store's folder is opened as an os.Root, so that no symbolic link takes
-// the copy outside it.
-func copyToDev(f *os.File, pin manifest.Pin, app string) error {
-	root, err := filepath.Abs(".")
+// devFolder returns the absolute path of dir, the folder aicoded dev runs for, which must be the
+// current folder or a folder above it.
+func devFolder(dir string) (string, error) {
+	root, err := filepath.Abs(dir)
 	if err != nil {
-		return err
+		return "", err
 	}
+	here, err := filepath.Abs(".")
+	if err != nil {
+		return "", err
+	}
+	if rel, err := filepath.Rel(root, here); err != nil || !filepath.IsLocal(rel) {
+		return "", fmt.Errorf("--dev %.200q is neither the app's folder nor a folder above it", dir)
+	}
+	if info, err := os.Stat(root); err != nil || !info.IsDir() {
+		return "", fmt.Errorf("--dev %.200q is not a folder", dir)
+	}
+	return root, nil
+}
+
+// copyToDev copies the data file f, which pin pins, into the store of the app in the aicoded dev
+// that runs for the folder root: to a temporary file in the store's folder, renamed into place
+// once its sha256 is the pin's. The store's folder is opened as an os.Root, so that no symbolic
+// link takes the copy outside it.
+func copyToDev(f *os.File, pin manifest.Pin, app, root string) error {
 	state, err := dev.StateDir(root)
 	if err != nil {
 		return err

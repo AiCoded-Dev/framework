@@ -34,7 +34,7 @@ commands:
   dev restart <app> [dir]   build and start the app <app> of the aicoded dev that runs for dir again
   dev stop [dir]            stop the aicoded dev that runs for dir
   explain [topic] print a page of the docs, such as guides/overview, changelog or E-DEV-001, or list them all
-  files put <store> <file> <name>   upload the data file <file> into the uploads of the app in the current folder on the platform, copy it into the aicoded dev store and pin it in .aicoded/files.json as <name> in the store <store>, which a publish's preview and release copy it into (--local only copies it into the aicoded dev store and pins it, --org)
+  files put <store> <file> <name>   upload the data file <file> into the uploads of the app in the current folder on the platform, copy it into the aicoded dev store and pin it in .aicoded/files.json as <name> in the store <store>, which a publish's preview and release copy it into (--local only copies it into the aicoded dev store and pins it; --dev <folder> names the folder aicoded dev runs for, the app's folder by default, whose dev store gets the copy; --org)
   files ls                  print the data files .aicoded/files.json pins and whether each one is uploaded (--uploads lists the app's uploads on the platform instead, --org)
   files rm <store> <name>   unpin a data file in .aicoded/files.json; the store keeps the file until the app removes it
   files drop <sha256>       delete an upload that nothing keeps from the app's uploads on the platform (--org)

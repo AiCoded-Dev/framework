@@ -36,7 +36,7 @@ aicoded status [--json] [--org <organisation>] <id>
 aicoded release [--no-wait] [--org <organisation>] <id>
 aicoded preview [--org <organisation>] <id>
 aicoded preview end [--org <organisation>] [dir]
-aicoded files put [--local] [--org <organisation>] <store> <file> <name>
+aicoded files put [--local] [--dev <folder>] [--org <organisation>] <store> <file> <name>
 aicoded files ls [--uploads] [--org <organisation>]
 aicoded files rm <store> <name>
 aicoded files drop [--org <organisation>] <sha256>
@@ -459,8 +459,11 @@ the app is running.
 stores. [File stores](file-stores.md) says how an app uses them. It works on the app
 whose `aicoded.yaml` is in the current folder, and on the platform with the sign-in of the app's
 organisation, as `aicoded publish` does. Only the app's owner may upload, list the uploads or drop
-one (E-PUB-005; E-PUB-006 for an archived app). Data files are only for apps Hosted by us for now:
-In your own cloud, the platform refuses an upload before any byte is sent (E-PUB-031).
+one (E-PUB-005; E-PUB-006 for an archived app). The app must have been published once, since the
+first publish creates it and makes you its owner: before that, the platform has no app of its name
+(E-PUB-019). The platform refuses an upload before any byte is sent with E-PUB-031 in two cases:
+the organisation's apps run In your own cloud, where data files are not available yet, or the
+organisation is not placed on a server yet, which the platform's operator does.
 
 - `aicoded files put [--local] <store> <file> <name>` uploads the local file `<file>` and pins it
   as `<name>` in the store `<store>`. It first checks that `aicoded.yaml` declares the store
@@ -471,21 +474,22 @@ In your own cloud, the platform refuses an upload before any byte is sent (E-PUB
   does not hold yet and pins it, in that order, so a refusal changes nothing. The platform refuses
   before any byte is sent a name that an earlier publish pinned to other content (E-PUB-033) and
   uploads over 10 GiB (E-PUB-028). A file the app's uploads hold already is not sent again. Every 2
-  seconds it prints `aicoded files put: sent <n> of <m> parts of <size>` to stderr. It tries a
-  broken connection again up to 5 times; then run the same command again, and it continues from
-  the first part the platform does not hold. It ends with the file's size and sha256: commit
+  seconds it prints `aicoded files put: sent <n> of <m> parts of <size>` to stderr. When the
+  connection breaks, it sends the parts again, up to 5 times in one run; then run the same command
+  again, and it continues from the first part the platform does not hold. It ends with the file's size and sha256: commit
   `.aicoded/files.json` and publish.
 - `--local` only copies the file into the `aicoded dev` store and pins it, without signing in. A
   publish that pins a file the app's uploads do not hold fails (E-PUB-030): run
   `aicoded files put` without `--local` before you publish.
-- The `aicoded dev` store it copies into is the one of an `aicoded dev` that runs in the app's
-  folder. An `aicoded dev` that runs in a folder above several apps keeps its stores elsewhere and
-  does not see the file: to try the app with its data files, stop it with `aicoded dev stop` and
-  run `aicoded dev` in the app's folder.
+- It copies the file into the store of the `aicoded dev` that runs for the app's folder.
+  `--dev <folder>` names another folder that `aicoded dev` runs for, which must be a folder above
+  the app's, such as a workspace of several apps; any other folder exits with 2. A running
+  `aicoded dev` sees the file at once.
 - `aicoded files ls` prints each pinned file's store, name, size and sha256 and, when you are
   signed in, whether it is `uploaded`, `uploading (<n> of <m> parts)` or `missing`. `--uploads`
-  lists the app's uploads instead: each one's sha256, size, state and what keeps it, `live`,
-  `release <id>`, `pending release <id>`, `publish <id>`, `preview` or `nothing`. Neither reads a
+  lists the app's uploads instead: each one's sha256, size, state, `uploaded`,
+  `uploading (<n> of <m> parts)` or `being deleted`, and what keeps it, `live`, `release <id>`,
+  `pending release <id>`, `publish <id>`, `preview` or `nothing`. Neither reads a
   store of a running app.
 - `aicoded files rm <store> <name>` unpins a file in `.aicoded/files.json`, and exits with 1 when
   the file is not pinned. It changes no store: a store keeps the file until the app removes it
