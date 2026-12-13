@@ -32,10 +32,9 @@ not for changing the framework itself. Follow them in every change.
   in its `Guard`, or `shared="true"` when everyone its rule admits may see every record. A `Guard`
   checks ownership: it compares the record's owner with `auth.Viewer(ctx).Subject` and returns
   `web.Forbidden()` to refuse the viewer, or `web.NotFound()` only to hide that the record exists.
-- Put an `//ssr:access caller=<apps> role=<roles>` line right above every function of `rpc/`.
-  Apps are joined by commas and roles by `|`; `apps=true`, in place of or next to `role=`, lets
-  the apps call with no viewer.
-- Check ownership again in every function of `rpc/` that returns a viewer's records, and refuse
+- Put an `//ssr:access caller=<apps> role=<roles>` line right above every function of `rpc/`. Apps
+  are joined by commas and roles by `|`; `apps=true`, in place of or next to `role=`, lets the apps
+  call with no viewer. Check ownership again in each one that returns a viewer's records, and refuse
   anyone else with the code `PermissionDenied`.
 - Store `auth.Viewer(ctx).Subject` as a record's owner, never the viewer's name. Before any use
   of `Subject`, in SQL, a call or an assignment, return when `!viewer.Authenticated()`; only a
@@ -46,6 +45,7 @@ not for changing the framework itself. Follow them in every change.
 - Declare in `aicoded.yaml` who uses the app (`audience`), its addresses (`domains`) and every data
   source, mail address, setting, secret, outside service (`egress`) and third-party module it uses.
 - Open the database and file stores once, in `OnStart`; elsewhere use the request or call context.
+  Ship data files with `aicoded files put`; start and serve without them (`tasks/ship-data-files`).
 - Schema changes go in `.aicoded/migration.sql`; never commit it; `aicoded publish` sends it.
 - To end a request from a hook, return `web.NotFound()`, `web.Forbidden()`,
   `web.Error(status, message)` or `web.Redirect("/path")`; otherwise return nil, or the error.

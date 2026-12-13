@@ -4,6 +4,23 @@ Changes to the API that AI assistants build apps with. Newest first.
 
 ## Unreleased
 
+- Data files: data that an app only reads and that is prepared elsewhere, such as statistics of
+  several hundred MiB, reaches one of its file stores through a release. `aicoded files put
+  [--local] <store> <file> <name>` uploads the file into the app's uploads on the platform, copies
+  it into the `aicoded dev` store of the app's folder and pins it in `.aicoded/files.json`; commit
+  that file and publish, and the preview, then the release, copies each pinned file into its store
+  before the app starts. `aicoded files ls [--uploads]` shows the pins and the uploads,
+  `aicoded files rm <store> <name>` unpins a file and `aicoded files drop <sha256>` deletes an
+  upload that nothing keeps. Only the app's owner uploads, with the new scope `app:<id>:files`,
+  which a sign-in gets at its next refresh. Data files are only for apps Hosted by us for now. The
+  app starts without them, in the simulated attacks and in `aicoded dev` on another computer too:
+  load them in the background with `filestore.Open`, which streams, and serve pages until they are
+  there (`tasks/ship-data-files`). A name always holds the same content; unpin a file before the
+  app removes or replaces it, and remove old files with `filestore.Remove`. `aicoded check` checks
+  `.aicoded/files.json`, and `aicoded status <id>` prints `Preview trouble: <reason>`
+  (`preview_trouble` in `--json`) when the preview could not start. New codes: E-FILE-004,
+  E-FILE-005, E-PUB-028 to E-PUB-033, E-REL-050 and E-RUN-024 to E-RUN-026; E-REL-041 now names
+  the feature that needs a newer runner.
 - `aicoded dev` runs apps on Linux and macOS only, and `aicoded check` runs the tests there only.
   An app and its tests get none of the files `aicoded` inherited from your shell or your AI
   assistant; where `aicoded` cannot keep them, it starts nothing and fails with E-CLI-015 (new

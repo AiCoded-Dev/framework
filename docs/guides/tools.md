@@ -2,7 +2,8 @@
 
 `aicoded` creates apps, generates their code, checks them, describes them, explains its errors
 and docs, connects apps that call each other, runs them on your computer and reads what went wrong
-there, signs you in to the platform, publishes apps to it and runs their previews there. Your AI
+there, signs you in to the platform, publishes apps to it, runs their previews there and uploads
+their data files. Your AI
 assistant runs these commands in its own shell. Every problem it reports has a code, a
 `file:line` where there is one, a one-line fix and a docs link.
 
@@ -35,6 +36,10 @@ aicoded status [--json] [--org <organisation>] <id>
 aicoded release [--no-wait] [--org <organisation>] <id>
 aicoded preview [--org <organisation>] <id>
 aicoded preview end [--org <organisation>] [dir]
+aicoded files put [--local] [--org <organisation>] <store> <file> <name>
+aicoded files ls [--uploads] [--org <organisation>]
+aicoded files rm <store> <name>
+aicoded files drop [--org <organisation>] <sha256>
 aicoded logs --env <env> [--app <name>] [--since <time>] [--until <time>] [--level <level>] [--trace <id>] [--contains <text>] [--limit <n>] [--json] [--org <organisation>] [dir]
 aicoded traces --env <env> [--app <name>] [--since <time>] [--until <time>] [--trace <id>] [--limit <n>] [--json] [--org <organisation>] [dir]
 aicoded health [--env <env>] [--app <name>] [--since <time>] [--until <time>] [--json] [--org <organisation>] [dir]
@@ -135,6 +140,8 @@ folder, or the one named.
 - Once lint has read an app, the report gives its surface, as `aicoded describe` does.
 - With `--frozen` it writes nothing and reports every generated file that is out of date
   (E-CHK-001), as the security checks will.
+- It checks the app's `.aicoded/files.json`, which pins its data files, when there is one
+  (E-FILE-004); see [aicoded files](#aicoded-files).
 - The tests run with `-race` when cgo works (`go env CGO_ENABLED` is `1` and its C compiler is on
   `PATH`, as the first app that passes the precheck sees them); otherwise they run without it and
   `check` says so, since the delivery pipeline will run them with `-race`. They always run with
@@ -410,6 +417,9 @@ the release is live, and its status, `queued`, `running`, `passed`, `failed`, `r
 with 1 when the publish failed, was refused or ended in error. An id is `pub_` and 26 lowercase
 letters and digits; another shape exits with 2. An id the platform does not know in your organisation is E-PUB-013, a publish of
 another builder's app E-PUB-005, and one of an app of yours that was archived E-PUB-006.
+When the app's preview runs this publish and could not start it, such as when copying its data
+files failed, a last line `Preview trouble: <reason>` gives the coded reason, and `--json` gives
+it as `preview_trouble`.
 
 ## aicoded release
 
@@ -441,6 +451,49 @@ setting or a secret with no value for the preview E-REL-030. An id is `pub_` and
 letters and digits; another shape exits with 2. `aicoded preview end` prints
 `Preview of <app> ended; its data is being deleted.`, or exits with 1 and says that no preview of
 the app is running.
+
+## aicoded files
+
+`aicoded files` handles the app's data files: files you upload, which the commit pins in
+`.aicoded/files.json` and a publish's preview, then its release, copies into one of the app's file
+stores. [File stores](file-stores.md) says how an app uses them. It works on the app
+whose `aicoded.yaml` is in the current folder, and on the platform with the sign-in of the app's
+organisation, as `aicoded publish` does. Only the app's owner may upload, list the uploads or drop
+one (E-PUB-005; E-PUB-006 for an archived app). Data files are only for apps Hosted by us for now:
+In your own cloud, the platform refuses an upload before any byte is sent (E-PUB-031).
+
+- `aicoded files put [--local] <store> <file> <name>` uploads the local file `<file>` and pins it
+  as `<name>` in the store `<store>`. It first checks that `aicoded.yaml` declares the store
+  (E-MAN-011), that the name is valid in a store (E-FILE-001), that the file is a regular file of
+  1 byte to 1 GiB (E-FILE-004, E-FILE-002), and that `.aicoded/files.json` does not pin that store
+  and name to other content (E-FILE-005). Then it hashes the file, starts its upload into the app's
+  uploads on the platform, copies it into the `aicoded dev` store, sends the parts the platform
+  does not hold yet and pins it, in that order, so a refusal changes nothing. The platform refuses
+  before any byte is sent a name that an earlier publish pinned to other content (E-PUB-033) and
+  uploads over 10 GiB (E-PUB-028). A file the app's uploads hold already is not sent again. Every 2
+  seconds it prints `aicoded files put: sent <n> of <m> parts of <size>` to stderr. It tries a
+  broken connection again up to 5 times; then run the same command again, and it continues from
+  the first part the platform does not hold. It ends with the file's size and sha256: commit
+  `.aicoded/files.json` and publish.
+- `--local` only copies the file into the `aicoded dev` store and pins it, without signing in. A
+  publish that pins a file the app's uploads do not hold fails (E-PUB-030): run
+  `aicoded files put` without `--local` before you publish.
+- The `aicoded dev` store it copies into is the one of an `aicoded dev` that runs in the app's
+  folder. An `aicoded dev` that runs in a folder above several apps keeps its stores elsewhere and
+  does not see the file: to try the app with its data files, stop it with `aicoded dev stop` and
+  run `aicoded dev` in the app's folder.
+- `aicoded files ls` prints each pinned file's store, name, size and sha256 and, when you are
+  signed in, whether it is `uploaded`, `uploading (<n> of <m> parts)` or `missing`. `--uploads`
+  lists the app's uploads instead: each one's sha256, size, state and what keeps it, `live`,
+  `release <id>`, `pending release <id>`, `publish <id>`, `preview` or `nothing`. Neither reads a
+  store of a running app.
+- `aicoded files rm <store> <name>` unpins a file in `.aicoded/files.json`, and exits with 1 when
+  the file is not pinned. It changes no store: a store keeps the file until the app removes it
+  with `filestore.Remove`.
+- `aicoded files drop <sha256>` deletes an upload that nothing keeps from the app's uploads, and
+  refuses one that something keeps, naming what (E-PUB-032). The platform deletes an upload that
+  nothing keeps by itself 30 days after it was last pinned or finished, and an unfinished one 24
+  hours after its last part. A `<sha256>` that is not 64 of `0-9` and `a-f` exits with 2.
 
 ## aicoded logs
 

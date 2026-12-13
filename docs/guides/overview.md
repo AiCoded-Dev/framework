@@ -199,6 +199,8 @@ Recipes for common changes, with the code of the example apps:
 - [Take a form from anyone](../tasks/public-form.md): a public page that stores what anyone
   sends and mails the team, and a page for staff that lists it.
 - [Take a file upload](../tasks/upload-a-file.md): file fields, their checks and a file store.
+- [Ship data files](../tasks/ship-data-files.md): data files uploaded with `aicoded files put`,
+  loaded in the background while the pages say the data is being prepared.
 - [Call another app](../tasks/call-another-app.md): a function in `rpc/`, `aicoded rpc add` and
   the call.
 - [Call an outside service](../tasks/call-an-outside-service.md): a host and its key in
