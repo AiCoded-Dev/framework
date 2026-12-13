@@ -18,4 +18,4 @@ aicoded files drop <sha256>    # an upload that nothing keeps
 
 See [file stores](../guides/file-stores.md).
 
-**Fix:** drop uploads nothing pins: `aicoded files ls --uploads`, then `aicoded files drop`.
+**Fix:** drop uploads nothing keeps: `aicoded files ls --uploads`, then `aicoded files drop`.
