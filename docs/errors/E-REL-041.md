@@ -34,4 +34,4 @@ data:
     classes: [internal]            # keep until the server's runner is v0.16.0 or newer
 ```
 
-**Fix:** the platform's operator updates the runner of the server; until then leave out what the message names, data files, public pages or addresses in domains, and keep classes in data.
+**Fix:** the platform's operator updates the runner of the server; until then the app cannot have what the message names (data files, public pages, addresses in domains), and keeps classes in data.

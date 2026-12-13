@@ -9,9 +9,11 @@ a file only once all of it has been read, so the store has nothing of it. The re
 version that runs now keeps running, or the preview did not start and stops trying until it changes.
 The message is in `aicoded status <id>`, the `release_status` tool and the console.
 
-Uploading the same file again under the same name brings it back: the publish names the file by
-its sha256, so its release can then be asked for again. A preview that stopped starts again once
-it is ended and started.
+Run `aicoded files put` again with the same file under the same name: the publish names the file
+by its sha256, so once the file is uploaded again its release can be asked for again. When
+`aicoded files put` reports the file already uploaded, the platform still counts the lost upload,
+and only the platform's operator can clear it. A preview that stopped starts again once it is
+ended and started.
 
 ```sh
 aicoded files put snapshots ./cells.bin 2026/cells.bin   # the same file, under the same name
@@ -21,4 +23,4 @@ aicoded preview <id>
 
 See [file stores](../guides/file-stores.md).
 
-**Fix:** run `aicoded files put` again for the file the message names, then ask for the release again, or end the preview and start it again.
+**Fix:** run `aicoded files put` again for the file the message names, then ask for the release again, or end the preview and start it again; if it reports the file already uploaded, ask the platform's operator.

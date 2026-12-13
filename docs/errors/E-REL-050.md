@@ -9,14 +9,15 @@ nothing was started, and the version that runs now keeps running. A rollback to 
 three releases that went live always finds its files, since the platform keeps their uploads.
 
 Uploading the same file again under the same name brings the upload back: the publish's pin names
-the file by its sha256, so the same publish can then be released or previewed again.
+the file by its sha256, so the same publish can then be released or previewed again, and a
+rollback asked for again. A new publish is needed only when this one can no longer be released,
+such as after a newer publish of the app passed.
 
 ```sh
 aicoded files put snapshots ./cells.bin 2026/cells.bin   # the same file, under the same name
-git commit --allow-empty -m "Publish with the data uploaded again"
-aicoded publish
+aicoded release <id>                                     # or, if it can no longer be released, commit and publish again
 ```
 
 See [file stores](../guides/file-stores.md).
 
-**Fix:** the app's owner runs `aicoded files put` for the file the message names and publishes again; the platform's operator asks the app's owner to.
+**Fix:** the app's owner runs `aicoded files put` for the file the message names, then asks for the release again, or publishes again if this publish can no longer be released; the platform's operator asks the owner to upload it again, then asks for the rollback again.

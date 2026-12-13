@@ -8,18 +8,17 @@ the message says why:
 - The organisation's apps run In your own cloud, where data files are not available yet: there,
   the app's data stays in your own cloud account, and the platform refuses them rather than keep
   your data itself.
-- The platform does not know yet where the organisation's apps run, and the message says to
-  publish the app first.
+- The organisation is not placed on a server yet, so the platform does not know where its apps
+  run. The platform's operator places it on one, as for E-REL-002.
 
 `.aicoded/files.json` and the `aicoded dev` store are unchanged by a refused `aicoded files put`.
 `aicoded files put --local` still copies a file into the `aicoded dev` store, for trying the app
 on your computer.
 
 ```sh
-aicoded publish                                            # when the message says so
-aicoded files put snapshots ./cells.bin 2026/cells.bin
+aicoded files put --local snapshots ./cells.bin 2026/cells.bin   # only the aicoded dev store
 ```
 
 See [file stores](../guides/file-stores.md).
 
-**Fix:** when the message says to publish the app first, publish it, then run `aicoded files put` again; In your own cloud, the app cannot have data files yet.
+**Fix:** when the organisation is not placed on a server, ask the platform's operator to place the organisation on a server, then run `aicoded files put` again; In your own cloud, the app cannot have data files yet.
