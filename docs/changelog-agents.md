@@ -18,8 +18,10 @@ Changes to the API that AI assistants build apps with. Newest first.
   load them in the background with `filestore.Open`, which streams, and serve pages until they are
   there (`tasks/ship-data-files`). A name always holds the same content; unpin a file before the
   app removes or replaces it, and remove old files with `filestore.Remove`. `aicoded check` checks
-  `.aicoded/files.json`, and `aicoded status <id>` prints `Preview trouble: <reason>`
-  (`preview_trouble` in `--json`) when the preview could not start. New codes: E-FILE-004,
+  `.aicoded/files.json`. A preview that cannot start because of its data files or its signature
+  (E-RUN-016, E-RUN-024 to E-RUN-026) stops trying until it is started again or gets a new
+  publish; the reason is the preview's `trouble`, which the `release_status` tool tells, and
+  `aicoded status <id>` prints `Preview trouble: <reason>` (`preview_trouble` in `--json`). New codes: E-FILE-004,
   E-FILE-005, E-PUB-028 to E-PUB-033, E-REL-050 and E-RUN-024 to E-RUN-026; E-REL-041 now names
   the feature that needs a newer runner.
 - For runners and the platform: `manifest.CheckPinsSHA256` checks a list of pinned files as
