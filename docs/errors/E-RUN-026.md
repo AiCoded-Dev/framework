@@ -14,17 +14,20 @@ E-RUN-026: the upload of snapshots/2026/cells.bin is gone; run aicoded files put
 ```
 
 Run `aicoded files put` again with the same file under the same name: the publish names the file
-by its sha256, so once the file is uploaded again its release can be asked for again. When
-`aicoded files put` reports the file already uploaded, the platform still counts the lost upload,
-and only the platform's operator can clear it. A preview that stopped starts again once it is
-ended and started.
+by its sha256. A failed release is not tried again, so then commit (`git commit --allow-empty`, as
+the upload leaves `.aicoded/files.json` as it was), publish again and release; files already in
+the store are not copied again. When `aicoded files put` reports the file already uploaded, the
+platform still counts the lost upload, and only the platform's operator can clear it. A preview
+that stopped starts again once it is ended and started.
 
 ```sh
 aicoded files put snapshots ./cells.bin 2026/cells.bin   # the same file, under the same name
-aicoded preview end
+git commit --allow-empty -m "Publish with the uploaded data"
+aicoded publish --release                                # for a release
+aicoded preview end                                      # or, for a preview
 aicoded preview <id>
 ```
 
 See [file stores](../guides/file-stores.md).
 
-**Fix:** run `aicoded files put` again for the file the message names, then ask for the release again, or end the preview and start it again; if it reports the file already uploaded, ask the platform's operator.
+**Fix:** run `aicoded files put` again for the file the message names, then commit (`git commit --allow-empty`) and publish again, then release, or end the preview and start it again; files already in the store are not copied again; if it reports the file already uploaded, ask the platform's operator.

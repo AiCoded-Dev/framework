@@ -16,4 +16,4 @@ the upload finished: the uploads did not give back what they took.
 E-RUN-025: the uploads returned other bytes for snapshots/2026/cells.bin
 ```
 
-**Fix:** ask for the release again, or end the preview and start it again; if it fails the same way, ask the platform's operator.
+**Fix:** commit (`git commit --allow-empty`) and publish again, then release, or end the preview and start it again; files already in the store are not copied again; if it fails the same way, ask the platform's operator.
