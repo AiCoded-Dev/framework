@@ -57,5 +57,8 @@ func FuzzMatchRoute(f *testing.F) {
 		}
 		assert.Equal(t, got, routes.Match(path), path)
 		assert.Equal(t, got != manifest.TargetAssets && access[got].Public, routes.Public(path), path)
+		if got != manifest.TargetOther {
+			assert.False(t, routes.Unknown(path), path)
+		}
 	})
 }

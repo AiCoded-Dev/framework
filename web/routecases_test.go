@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -39,20 +40,6 @@ func TestRouterServesCases(t *testing.T) {
 // public live path the checks pass and the handler answers 404 instead of upgrading.
 func TestMuxPublicCases(t *testing.T) {
 	for _, c := range routecases.Cases {
-		routes := map[string]Route{}
-		for _, f := range c.Folders {
-			r := &fakeRoute{name: f, access: Access{Roles: []string{"*"}}, log: &callLog{}}
-			if slices.Contains(c.PublicKeys, accessKey(f)) {
-				r.access = Access{Public: true}
-			}
-			if slices.Contains(c.NoRule, f) {
-				r.access = Access{}
-			}
-			if !slices.Contains(c.Keys, accessKey(f)) || slices.Contains(c.Layouts, f) {
-				r.layout, r.children = true, defaultPage(f, c.Folders)
-			}
-			routes[f] = r
-		}
 		r := request(http.MethodGet, c.Path, "", nil)
 		live := strings.HasSuffix(r.URL.Path, liveSuffix)
 		if live {
@@ -61,7 +48,7 @@ func TestMuxPublicCases(t *testing.T) {
 			r.Header.Set(runnerproto.SameOriginHeader, runnerproto.SameOriginValue)
 		}
 		w := httptest.NewRecorder()
-		h := New(routes, Options{})
+		h := New(publicRoutes(c), Options{})
 		h.ServeHTTP(w, r)
 		_, _, _, known := h.(*mux).match(strings.TrimSuffix(r.URL.Path, liveSuffix))
 		switch {
@@ -77,10 +64,77 @@ func TestMuxPublicCases(t *testing.T) {
 	}
 }
 
+// No page is served without a signed-in viewer at a path the matcher calls unknown.
+func TestUnknownNeverServes(t *testing.T) {
+	for _, c := range routecases.Cases {
+		if len(c.PublicKeys) == 0 || !publicAccess(c).Unknown(c.Path) {
+			continue
+		}
+		w := httptest.NewRecorder()
+		New(publicRoutes(c), Options{}).ServeHTTP(w, request(http.MethodGet, c.Path, "", nil))
+		assert.Contains(t, []int{http.StatusNotFound, http.StatusUnauthorized}, w.Code, "%v at %s", c.Folders, c.Path)
+	}
+}
+
+func FuzzUnknownNeverServes(f *testing.F) {
+	for _, c := range routecases.Cases {
+		f.Add(c.Path)
+	}
+	for _, path := range []string{"/admin%2F..%2Fbook", "//admin", "/admin/../book", "/staff", "/x/__ws"} {
+		f.Add(path)
+	}
+	site := routecases.Case{
+		Folders:    []string{"/", "/book", "/book/n_id", "/admin", "/staff", "/staff/list"},
+		Keys:       []string{"/", "/book", "/book/{id}", "/admin", "/staff/list"},
+		PublicKeys: []string{"/", "/book", "/book/{id}"},
+		Layouts:    []string{"/"},
+	}
+	h, routes := New(publicRoutes(site), Options{}), publicAccess(site)
+	f.Fuzz(func(t *testing.T, target string) {
+		u, err := url.ParseRequestURI(target)
+		if err != nil || !routes.Unknown(target) {
+			t.Skip()
+		}
+		r := request(http.MethodGet, "/", "", nil)
+		r.URL, r.RequestURI = u, target
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		assert.Contains(t, []int{http.StatusNotFound, http.StatusUnauthorized}, w.Code, target)
+	})
+}
+
 func TestMatchRouteUsesRouterPaths(t *testing.T) {
 	keys := map[string]manifest.Access{"/notes/{id}": {}}
 	assert.Equal(t, "/notes/{id}", manifest.MatchRoute(keys, "/notes/12"+liveSuffix))
 	assert.Equal(t, manifest.TargetAssets, manifest.MatchRoute(keys, assetsPrefix+"x.js"))
+}
+
+// publicRoutes returns fake routes for the folders of c, public for those of its public keys.
+func publicRoutes(c routecases.Case) map[string]Route {
+	routes := map[string]Route{}
+	for _, f := range c.Folders {
+		r := &fakeRoute{name: f, access: Access{Roles: []string{"*"}}, log: &callLog{}}
+		if slices.Contains(c.PublicKeys, accessKey(f)) {
+			r.access = Access{Public: true}
+		}
+		if slices.Contains(c.NoRule, f) {
+			r.access = Access{}
+		}
+		if !slices.Contains(c.Keys, accessKey(f)) || slices.Contains(c.Layouts, f) {
+			r.layout, r.children = true, defaultPage(f, c.Folders)
+		}
+		routes[f] = r
+	}
+	return routes
+}
+
+// publicAccess returns the matcher of the keys of c, public for its public keys.
+func publicAccess(c routecases.Case) *manifest.Routes {
+	access := map[string]manifest.Access{}
+	for _, k := range c.Keys {
+		access[k] = manifest.Access{Public: slices.Contains(c.PublicKeys, k)}
+	}
+	return manifest.NewRoutes(access)
 }
 
 // accessKey returns the access key of the page folder f: /notes/n_id becomes /notes/{id}.

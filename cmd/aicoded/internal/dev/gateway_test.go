@@ -332,6 +332,35 @@ func TestDevPublicAnonymous(t *testing.T) {
 	assert.Equal(t, seen("alice", false, ""), w.Body.String(), "pages that are not public are the app's to check")
 }
 
+func TestDevUnknownPathAnonymous(t *testing.T) {
+	g := newPublicGateway(t)
+	for _, path := range []string{"/nowhere", "/signup/more", "/admin/x"} {
+		assert.Equal(t, seen("", true, ""), serve(g, http.MethodGet, "events.localhost:8080", path, as("alice"), "").Body.String(), path)
+	}
+	assert.Equal(t, seen("alice", false, ""), serve(g, http.MethodGet, "events.localhost:8080", "/", as("alice"), "").Body.String(), "above /admin")
+	w := serve(g, http.MethodPost, "events.localhost:8080", "/nowhere", as("alice", "Sec-Fetch-Site", "cross-site"), "")
+	assert.Equal(t, http.StatusForbidden, w.Code)
+}
+
+func TestDevUnknownPathWithoutPublicPages(t *testing.T) {
+	g := newTestGateway(t, 8080)
+	g.Add("rooms", stubApp(t, g.signer.Public(), "rooms"),
+		manifest.Manifest{Access: map[string]manifest.Access{"/rooms": {Require: []string{"*"}}}}, newStore("rooms", io.Discard))
+	w := serve(g, http.MethodGet, "rooms.localhost:8080", "/nowhere", as("alice"), "")
+	assert.Equal(t, "alice rooms.localhost:8080 true", w.Body.String())
+}
+
+// The app sees the client's Accept-Encoding, or none, so the encoding of its answer is its choice.
+func TestGatewayKeepsAcceptEncoding(t *testing.T) {
+	g := newTestGateway(t, 8080)
+	g.Add("rooms", serveAt(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, "%q", r.Header.Values("Accept-Encoding"))
+	})), manifest.Manifest{}, newStore("rooms", io.Discard))
+	for want, h := range map[string]http.Header{`[]`: nil, `["br"]`: {"Accept-Encoding": {"br"}}} {
+		assert.Equal(t, want, serve(g, http.MethodGet, "rooms.localhost:8080", "/", h, "").Body.String())
+	}
+}
+
 func TestDevPersonaCookieDropped(t *testing.T) {
 	g := newPublicGateway(t)
 	for _, path := range []string{"/signup", "/admin"} {

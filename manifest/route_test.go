@@ -78,6 +78,23 @@ func TestPublicPathsAgree(t *testing.T) {
 	}
 }
 
+func TestUnknown(t *testing.T) {
+	routes := manifest.NewRoutes(map[string]manifest.Access{
+		"/book": {Public: true}, "/{lang}/parishes/{place}": {Public: true},
+		"/admin/users": {Require: []string{"staff"}}, "/mixed/open": {Public: true}, "/mixed/staff": {Require: []string{"staff"}},
+	})
+	for path, want := range map[string]bool{
+		"/book/more": true, "/book/more/__ws": true, "/en/parishes": true, "/en": true, "/en/parishes/": true,
+		"/admin/x": true, "/admin/../book": true, "/admin%2F..%2Fbook": true, "/%zz": true, "/_aicoded/x.js": true,
+		"/book": false, "/book/__ws": false, "/en/parishes/lisboa": false, "/admin/users": false,
+		"/": false, "/__ws": false, "/admin": false, "//admin": false, "/admin/__ws": false, "/mixed": false,
+		"/_aicoded/assets/x.js": false,
+	} {
+		assert.Equal(t, want, routes.Unknown(path), path)
+	}
+	assert.True(t, manifest.NewRoutes(map[string]manifest.Access{"/book": {Public: true}}).Unknown("/"), "only public pages below")
+}
+
 func accessKeys(keys ...string) map[string]manifest.Access {
 	m := map[string]manifest.Access{}
 	for _, k := range keys {

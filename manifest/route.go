@@ -34,7 +34,8 @@ type Routes struct {
 	root routeNode
 }
 
-// NewRoutes compiles the keys of access, and whether each entry is public, for Match and Public.
+// NewRoutes compiles the keys of access, and whether each entry is public, for Match, Public
+// and Unknown.
 func NewRoutes(access map[string]Access) *Routes {
 	r := &Routes{}
 	for k, a := range access {
@@ -49,7 +50,7 @@ func (r *Routes) Match(path string) string {
 	switch {
 	case assets:
 		return TargetAssets
-	case n == nil:
+	case n == nil || n.key == "":
 		return TargetOther
 	}
 	return n.key
@@ -62,8 +63,17 @@ func (r *Routes) Public(path string) bool {
 	return n != nil && n.public
 }
 
-// find returns the node of the key that matches path, or nil, and whether path is under
-// /_aicoded/assets/.
+// Unknown reports whether path matches no key and no key below the folder at path has an entry
+// that is not public. It is true for a path that does not parse and false for TargetAssets. A
+// folder above a page behind sign-in is not unknown, since it may be a layout, which has no key
+// and opens its default page.
+func (r *Routes) Unknown(path string) bool {
+	n, assets := r.find(path)
+	return !assets && (n == nil || n.key == "" && !n.closed)
+}
+
+// find returns the node of the folder at path, which may have no key, or nil when no key is at
+// or below it, and whether path is under /_aicoded/assets/.
 func (r *Routes) find(path string) (*routeNode, bool) {
 	u, err := url.ParseRequestURI(path)
 	if err != nil {
@@ -86,19 +96,18 @@ func (r *Routes) find(path string) (*routeNode, bool) {
 		}
 		n = next
 	}
-	if n.key == "" {
-		return nil, false
-	}
 	return n, false
 }
 
 // routeNode is one folder of the access keys: its static folders by name, its parameter folder,
-// and the key of the page at it and whether its entry is public.
+// the key of the page at it, if any, and whether its entry is public, and whether a key below it
+// has an entry that is not public.
 type routeNode struct {
 	static map[string]*routeNode
 	param  *routeNode
 	key    string
 	public bool
+	closed bool
 }
 
 // add puts key, whose entry is public or not, into the tree below n. A key with an empty segment
@@ -112,6 +121,7 @@ func (n *routeNode) add(key string, public bool) {
 		}
 	}
 	for _, seg := range segs {
+		n.closed = n.closed || !public
 		if len(seg) > 2 && seg[0] == '{' && seg[len(seg)-1] == '}' {
 			if n.param == nil {
 				n.param = &routeNode{}
