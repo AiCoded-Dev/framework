@@ -56,6 +56,7 @@ type fakeRoute struct {
 	layout   bool        // the template has <ssr:content/>
 	assets   []string    // tags <ssr:assets/> writes for this route
 	headers  http.Header // headers Data sets
+	late     http.Header // headers the template sets, in the map Data got
 }
 
 type callLog struct {
@@ -86,6 +87,7 @@ func (f *fakeRoute) NewState() RouteState {
 type fakeState struct {
 	Frame
 	route *fakeRoute
+	kept  http.Header // the header map Data got
 }
 
 func (s *fakeState) Guard(_ context.Context, r *Request) error {
@@ -129,6 +131,7 @@ func (s *fakeState) Data(_ context.Context, r *Request, w ResponseWriter) error 
 	w.Header().Set("Content-Security-Policy", "default-src *")
 	w.Header().Set("X-Route", s.route.name)
 	maps.Copy(w.Header(), s.route.headers)
+	s.kept = w.Header()
 	return s.route.data
 }
 
@@ -137,6 +140,7 @@ func (s *fakeState) DefaultRoute(context.Context, *Request) (string, error) {
 }
 
 func (s *fakeState) Write(w io.Writer) error {
+	maps.Copy(s.kept, s.route.late)
 	if s.route.name == "broken" {
 		return errors.New("render failed")
 	}

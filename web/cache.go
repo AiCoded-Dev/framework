@@ -27,13 +27,17 @@ func uncached(h http.Header) {
 	h.Del("Expires")
 }
 
+// cacheable reports whether the answer with the headers h may keep the caching headers the app
+// set: it answers a GET or HEAD of a public page and sets no cookie.
+func cacheable(h http.Header, r *Request) bool {
+	return r.public && (r.Method == http.MethodGet || r.Method == http.MethodHead) && len(h.Values("Set-Cookie")) == 0
+}
+
 // cache settles the caching headers of a page once its hooks have run, and reports whether the
-// browser already holds this page. Only a GET or HEAD of a public page whose answer sets no
-// cookie keeps the hooks' headers. The ETag also covers the release, whose assets the page names.
+// browser already holds this page. The ETag also covers the release, whose assets the page names.
 func (m *mux) cache(h http.Header, r *Request) (notModified bool) {
 	value, control := h.Get("ETag"), h.Get("Cache-Control")
-	read := r.Method == http.MethodGet || r.Method == http.MethodHead
-	if !r.public || !read || len(h.Values("Set-Cookie")) > 0 || value == "" && control == "" {
+	if !cacheable(h, r) || value == "" && control == "" {
 		uncached(h)
 		return false
 	}

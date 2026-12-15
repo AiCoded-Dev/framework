@@ -181,3 +181,17 @@ func TestErrorsDropCaching(t *testing.T) {
 	assert.Contains(t, s.log.all(), "book.invalid")
 	assertUncached(t, w.Header(), "a form with an error")
 }
+
+func TestTemplateCannotMakePageCacheable(t *testing.T) {
+	s := cachedSite("rel_1", nil)
+	s.routes["/admin"].late = http.Header{"Etag": {"v1"}, "Cache-Control": {"public"}}
+	w := s.serve(request(http.MethodGet, "/admin", "alice", nil))
+	assert.Equal(t, http.StatusOK, w.Code)
+	assertUncached(t, w.Header(), "a page behind sign-in")
+
+	s = cachedSite("rel_1", http.Header{"Etag": {"v1"}})
+	s.routes["/book"].late = http.Header{"Set-Cookie": {"__Host-a=1; Path=/; Secure"}}
+	w = s.book()
+	assert.Equal(t, http.StatusOK, w.Code)
+	assertUncached(t, w.Header(), "a public page that sets a cookie")
+}

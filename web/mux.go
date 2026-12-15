@@ -395,6 +395,9 @@ func render(w http.ResponseWriter, r *Request, states []RouteState) {
 		return
 	}
 	h := w.Header()
+	if !cacheable(h, r) { // a function the template calls may have changed the headers
+		uncached(h)
+	}
 	setHeaders(h)
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
