@@ -2,6 +2,7 @@ package web
 
 import (
 	"compress/gzip"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -24,10 +25,11 @@ func writePage(w http.ResponseWriter, r *Request, body []byte) {
 	w.Header().Set("Content-Encoding", "gzip")
 	w.WriteHeader(http.StatusOK)
 	zw := gzipWriters.Get().(*gzip.Writer)
-	defer gzipWriters.Put(zw)
 	zw.Reset(w)
 	_, _ = zw.Write(body)
 	_ = zw.Close()
+	zw.Reset(io.Discard) // the pool must not keep w
+	gzipWriters.Put(zw)
 }
 
 // gzipSafe reports whether the answer to r may be compressed: another site that could make the

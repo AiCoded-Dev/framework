@@ -79,7 +79,7 @@ folder in the app binary. Both are committed, like every generated file. The app
 `/_aicoded/assets/<path>`:
 
 - with `Cache-Control: public, max-age=31536000, immutable`, since each name holds a hash of the
-  content, and an `ETag`;
+  content, and an `ETag`; the runner marks them `private` for a signed-in viewer and at a preview;
 - gzipped for scripts, styles and SVG when the browser accepts it;
 - to `GET` and `HEAD` only.
 

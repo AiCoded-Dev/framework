@@ -30,20 +30,24 @@ func (s *sizedState) Write(w io.Writer) error {
 	return err
 }
 
-// getSized gets path as subject, accepting gzip, with the headers set. The app has the pages /book
-// (public) and /admin (signed-in viewers), each of n bytes, whose Data sets the headers data.
-func getSized(n int, data http.Header, path, subject string, set http.Header) *httptest.ResponseRecorder {
-	h := New(map[string]Route{
+// sizedPages returns an app with the pages /book (public) and /admin (signed-in viewers), each of n
+// bytes, whose Data sets the headers data.
+func sizedPages(n int, data http.Header) http.Handler {
+	return New(map[string]Route{
 		"/book":  sized{&fakeRoute{access: Access{Public: true}, log: &callLog{}, headers: data}, n},
 		"/admin": sized{&fakeRoute{access: Access{Roles: []string{"*"}}, log: &callLog{}, headers: data}, n},
 	}, Options{})
+}
+
+// getSized gets path of sizedPages(n, data) as subject, accepting gzip, with the headers set.
+func getSized(n int, data http.Header, path, subject string, set http.Header) *httptest.ResponseRecorder {
 	r := request(http.MethodGet, path, subject, nil)
 	r.Header.Set("Accept-Encoding", "gzip")
 	for name, values := range set {
 		r.Header[name] = values
 	}
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, r)
+	sizedPages(n, data).ServeHTTP(w, r)
 	return w
 }
 
@@ -129,10 +133,40 @@ func TestGzipSharesETag(t *testing.T) {
 	assert.Equal(t, plain.Header().Get("ETag"), compressed.Header().Get("ETag"))
 }
 
+// A real server, since a recorder keeps what is written to a HEAD.
+func TestGzipHead(t *testing.T) {
+	pages := sizedPages(1024, http.Header{"Etag": {"v1"}})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pages.ServeHTTP(w, r.WithContext(withViewer(r.Context(), "")))
+	}))
+	defer srv.Close()
+	ask := func(method string) (http.Header, []byte) {
+		r, err := http.NewRequestWithContext(t.Context(), method, srv.URL+"/book", nil)
+		require.NoError(t, err)
+		r.Header.Set("Accept-Encoding", "gzip")
+		resp, err := srv.Client().Do(r)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		body, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+		return resp.Header, body
+	}
+	get, page := ask(http.MethodGet)
+	head, none := ask(http.MethodHead)
+	assert.NotEmpty(t, page)
+	assert.Empty(t, none)
+	assert.Equal(t, "gzip", head.Get("Content-Encoding"))
+	for _, name := range []string{"Content-Encoding", "Vary", "ETag"} {
+		assert.NotEmpty(t, head.Values(name), name)
+		assert.Equal(t, get.Values(name), head.Values(name), name)
+	}
+}
+
 func TestHookEncodingDropped(t *testing.T) {
 	hook := http.Header{"Content-Encoding": {"br"}, "Content-Length": {"3"}, "Etag": {"v1"}}
-	for status, match := range map[int]string{http.StatusOK: "", http.StatusNotModified: "*"} {
-		w := getSized(10, hook, "/book", "", http.Header{"If-None-Match": {match}})
+	for status, set := range map[int]http.Header{http.StatusOK: nil, http.StatusNotModified: {"If-None-Match": {"*"}}} {
+		w := getSized(10, hook, "/book", "", set)
 		assert.Equal(t, status, w.Code)
 		assert.Empty(t, w.Header().Values("Content-Encoding"), status)
 		assert.Empty(t, w.Header().Values("Content-Length"), status)
