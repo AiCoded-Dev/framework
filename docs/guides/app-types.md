@@ -128,7 +128,8 @@ of them in three ways:
   request or a preview of an app with public pages is refused, and no approval overrides it
   ([E-REL-042](../errors/E-REL-042.md)). Turning it off closes every public page of the
   organisation at once: they answer 403 ([E-RUN-019](../errors/E-RUN-019.md)), and their live
-  connections close. Turning it back on opens those of the live releases again.
+  connections close. A copy that a visitor's browser or another cache kept lasts as long as the
+  app allowed ([caching](caching.md)). Turning it back on opens those of the live releases again.
 - **The app type.** Only an app type that allows public pages, such as *Public site*, lets an app
   have them; a release of an app with public pages whose type does not is refused, whatever an
   approver says ([E-REL-043](../errors/E-REL-043.md)). Such a type also sets the limits the runner

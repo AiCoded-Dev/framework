@@ -145,6 +145,8 @@ live values or page calls also opens one live connection. It runs the same acces
   `web/reactive`.
 - [The request pipeline](request-pipeline.md): what runs, in which order, for each kind of
   request.
+- [Let browsers keep public pages](caching.md): an `ETag` or `max-age` on a public page, what is
+  never kept, and compression.
 
 ## Building blocks, calls and tools
 

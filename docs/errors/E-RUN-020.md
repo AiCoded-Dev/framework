@@ -9,6 +9,9 @@ with no `Sec-Fetch-Site`, exactly one `Origin` header that is the app's own addr
 status 403, and does not reach the app. `aicoded dev` checks the same, with
 `http://<app>.localhost:<port>` as the app's own address.
 
+In an app with public pages, a path that matches no page is treated as a public page: a post to it
+from the app's own site gets 404, and any other gets this page.
+
 A browser sends these headers by itself on a form or a script of the app's own page. A tool that
 posts to a public page, such as a test, must send one of them.
 

@@ -18,6 +18,9 @@ its public pages and the work the app does, with the limits of the app's type. T
 | bytes written to files per hour, for the whole app | `file_bytes_per_hour` | 500 MiB |
 | size of one file | `object_bytes` | 10 MiB |
 
+In an app with public pages, a request for a path that matches no page counts as one to a public
+page.
+
 A visitor is counted by their address: an IPv4 address, or the /64 of an IPv6 one. A visitor's
 minute starts at their first request; the app's hour is an hour of the clock. A visitor over a
 limit sees "Too many requests", with status 429, the limit's name and a `Retry-After` header that

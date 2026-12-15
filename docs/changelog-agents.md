@@ -4,6 +4,31 @@ Changes to the API that AI assistants build apps with. Newest first.
 
 ## Unreleased
 
+- A public page may be kept by browsers and other caches. Set `ETag` with `w.Header()` in its `Data`
+  hook, from a version of everything the page shows: the framework adds the release to it, sends
+  `Cache-Control: no-cache` with it, and answers 304 with no page when the browser already has that
+  one, after the hooks ran. `Cache-Control`, such as `public, max-age=300`, is sent as set, and such
+  a copy outlives a publish and the closing of the public pages. Both were replaced by `no-store`
+  before, and still are on pages behind sign-in, error pages, redirects, answers to a `POST` and
+  answers that set a cookie, which also lose `ETag`, `Last-Modified` and `Expires`. A runner from
+  v0.24.0 holds every app to the same. The new guide is `guides/caching`.
+- Pages of 1 KiB or more go out gzipped to a browser that accepts it, with nothing to set, unless
+  another site could learn from the length what the page says to this person: a page behind sign-in,
+  or one asked for with a cookie of the app's, is compressed only for a request with
+  `Sec-Fetch-Site: same-origin` or `none`. Every page carries `Vary: Accept-Encoding`. A
+  `Content-Encoding` or `Content-Length` that a hook sets is dropped.
+- In an app with public pages, a path that matches no page answers 404 to anyone, with no sign-in:
+  in `aicoded dev` from this version, and on the platform with a runner from v0.24.0, without
+  publishing again. It counts against the limits of the public pages, and answers 403 with E-RUN-019
+  while they are closed. A folder above a page behind sign-in still leads to the sign-in. A layout
+  with no rule of its own and only public pages below it answers 401 when it is opened itself: give
+  it `role="public"`.
+- For runners: `manifest.Routes` has the method `Unknown`, which tells whether a path matches no
+  page and has no page behind sign-in below it. A runner forwards such a path of an app with public
+  pages with a viewer token that names no one.
+
+## v0.21.0
+
 - Data files: data that an app only reads and that is prepared elsewhere, such as statistics of
   several hundred MiB, reaches one of its file stores through a release. `aicoded files put
   [--local] [--dev <folder>] <store> <file> <name>` uploads the file into the app's uploads on the

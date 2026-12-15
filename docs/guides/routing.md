@@ -19,6 +19,8 @@ pages/users/s_login/info/index.html      /users/<login>/info
 
 - A trailing slash is ignored: `/users/` is `/users`. A path with an empty part, such as
   `/users//add`, and a path that matches no page answer 404.
+- In an app with [public pages](access.md), a path that matches no page answers 404 to anyone, with
+  no sign-in. In any other app every path leads to the sign-in first, and then to the 404.
 - Pages take `GET`, `HEAD` and `POST`. Any other method answers 405.
 
 ## Parameters
@@ -118,8 +120,9 @@ A hook ends the request by returning an error:
   escaped. There is no custom error page.
 - Never put internal details in the message of `web.Error`. A status outside 400 to 599 is
   logged as E-WEB-004 and answers 500.
-- A request without a viewer, which the runner never sends, answers 401 "Sign in through the
-  company login."
+- A page that is not public answers a request without a viewer with 401 "Sign in through the company
+  login." The runner sends no such request, except for a layout with no rule of its own that has only
+  public pages below it; see [access](access.md).
 
 ## Redirects
 

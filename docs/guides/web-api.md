@@ -27,9 +27,15 @@ fails (E-RUN-004).
 ### The response
 
 `web.ResponseWriter` has only `Header()`: hooks set headers, and the framework writes the page.
-Set a cookie with `w.Header().Add("Set-Cookie", c.String())`. The framework sets the security
-headers itself and replaces any a hook set. On a page's live connection, `Data` gets a
-`ResponseWriter` whose headers are never sent.
+On a page's live connection, `Data` gets a `ResponseWriter` whose headers are never sent.
+
+| Header | What becomes of it |
+|---|---|
+| `Set-Cookie` | sent; add each with `w.Header().Add("Set-Cookie", c.String())` |
+| `ETag`, `Cache-Control` | kept when a public page is opened and sets no cookie: an `ETag` is sent with the release in it, and answers 304 to a browser that has that page. On any other answer they give way to `no-store`; see [caching](caching.md) |
+| `Last-Modified`, `Expires` | kept only next to one of those two |
+| `Vary` | sent, with `Accept-Encoding` added |
+| the security headers, `Content-Type`, `Content-Encoding`, `Content-Length` | the framework's own replace them |
 
 ### Errors and redirects
 

@@ -168,6 +168,10 @@ up for an open day at `/signup` and organisers list the sign-ups at `/admin`.
    - The hook never reads the viewer: on a public page `auth.Viewer(ctx)` is the zero viewer,
      even for an employee who is signed in. If you use `Subject` anywhere, return first when
      `!viewer.Authenticated()` (E-LINT-014).
+   - Put no personal data in a URL: the redirect says only `sent=1`, never who signed up. Hosted by
+     us, the hosting in front of the runner keeps the URL of each request with its query, the
+     visitor's IP address and the `Referer`, with no time limit. The fields of a form that posts are
+     not in the URL.
    - The form has no form token. The runner lets the post through only from the app's own site
      (E-RUN-020), and the app refuses one without its mark.
    - The runner limits each client's requests and posts, and the app's posts an hour (E-RUN-022).

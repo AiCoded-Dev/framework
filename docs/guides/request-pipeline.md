@@ -14,18 +14,22 @@ browser ──► company login ──► runner ──► the app's pages
 - The runner forwards each request with a viewer token it signs for this app, valid for at most
   60 seconds. The app answers a request without a valid token with 401 and never runs a hook for
   it. A token sent by the browser never reaches the app as its own.
-- In an app with public pages, the runner forwards a request for a public page, and for the
-  assets while the public pages are open, with a viewer token that names no one: it has no
-  subject, groups or roles and is marked `Anonymous` (`viewer.Claims.Anonymous` in
-  `aicoded.dev/framework/runnerproto/viewer`), whether or not the browser has a session, and
-  starts no login. The app serves such a token only on a public page, where
-  `auth.Viewer(ctx).Authenticated()` is false, and answers 401 on every other page. On a public
-  page the app drops any identity it was given, so even an employee who is signed in reaches it
-  as no one. A token that names no one never calls another app
+- In an app with public pages, the runner forwards a request for a public page, for a path that
+  matches no page, and for the assets while the public pages are open, with a viewer token that
+  names no one: it has no subject, groups or roles and is marked `Anonymous`
+  (`viewer.Claims.Anonymous` in `aicoded.dev/framework/runnerproto/viewer`), whether or not the
+  browser has a session, and starts no login, but in a preview, which asks everyone to sign in
+  first. The app serves such a token only on a public page, where
+  `auth.Viewer(ctx).Authenticated()` is false, and answers 401 on every other page and 404 on a path
+  that matches none. On a public page the app drops any identity it was given, so even an employee
+  who is signed in reaches it as no one. A token that names no one never calls another app
   ([E-RPC-015](../errors/E-RPC-015.md)).
-- A form post or a live connection to a public page needs the browser to say it comes from the
-  app's own site: `Sec-Fetch-Site: same-origin`, or, without that header, an `Origin` equal to
-  the app's address. The runner refuses any other with 403 ([E-RUN-020](../errors/E-RUN-020.md)),
+- A folder above a page behind sign-in, such as `/admin` above `/admin/users`, is not such a path:
+  the runner asks for the sign-in there, since it may be a layout that opens that page. In an app
+  with no public page, every path needs the sign-in.
+- A form post or a live connection to a public page, or to a path that matches no page, needs the
+  browser to say it comes from the app's own site: `Sec-Fetch-Site: same-origin`, or, without that
+  header, an `Origin` equal to the app's address. The runner refuses any other with 403 ([E-RUN-020](../errors/E-RUN-020.md)),
   and marks the one it lets through with the header `runnerproto.SameOriginHeader`,
   `Aicoded-Same-Origin`, set to `runnerproto.SameOriginValue`, `1`. It removes that header, and
   every other header whose name starts with `Aicoded-`, from what the browser sent. The app
@@ -42,7 +46,13 @@ browser ──► company login ──► runner ──► the app's pages
 - Every answer of the pages carries the security headers: the Content-Security-Policy,
   `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`,
   `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: same-origin`.
-  Pages, redirects and error pages also carry `Cache-Control: no-store`.
+- A public page may be kept by browsers and other caches as its hooks' `ETag` and `Cache-Control`
+  say. Every other page, and every redirect, error page, answer to a `POST` and answer that sets a
+  cookie, carries `Cache-Control: no-store` and no `ETag`, `Last-Modified` or `Expires`. The app sets
+  this, and the runner enforces it. In a preview the runner marks a public page `private`, for the
+  browser alone. See [caching](caching.md).
+- A page goes out gzipped when the browser accepts it and no other site could learn from its length;
+  every page carries `Vary: Accept-Encoding`. See [caching](caching.md).
 
 ## Loading a page
 
@@ -54,6 +64,7 @@ GET /users/alice/info
   a layout opened itself: DefaultRoute, then redirect                   302, or 404
   Init<Form> of the forms of the layouts and the page
   Data of each layout and of the page, root first                       its error
+  a public page whose ETag the browser already has                      304
   render into a buffer, root layout first, each page inside the one above
   200 text/html
 ```
@@ -139,7 +150,8 @@ call "star" over the live connection
 Scripts, styles and images are served at `/_aicoded/assets/` to every viewer the runner lets in,
 with no access rule of a page: they are the same for everyone and hold no data. In an app with
 public pages the runner lets anyone fetch them while the public pages are open, those of the
-pages for signed-in people included. See [assets](assets.md).
+pages for signed-in people included. Browsers keep them; for a signed-in viewer, and in a preview,
+the runner marks them `private`, so that no other cache does. See [assets](assets.md).
 
 ## What runs where
 
@@ -156,4 +168,5 @@ pages for signed-in people included. See [assets](assets.md).
 
 - [Access](access.md): the checks in detail.
 - [Routing](routing.md): errors and redirects.
+- [Let browsers keep public pages](caching.md): `ETag`, `max-age` and compression.
 - [Overview](overview.md): how the parts of an app fit together.

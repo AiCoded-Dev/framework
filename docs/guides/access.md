@@ -177,6 +177,14 @@ have public pages and an admin area for its staff.
   [the permission list](permission-list.md). On the platform the app's type is one that allows
   public pages, such as *Public site*, and every page that becomes public needs an approval card
   ([E-GATE-051](../errors/E-GATE-051.md)); see [app types](app-types.md).
+- A layout above public pages says `role="public"` too if people open its own address, as they do
+  with `/` when it leads to a default page. With no rule of its own, and only public pages below it,
+  it answers 401 to everyone, the staff too, when it is opened itself.
+
+In an app with public pages, a path that matches no page answers 404 to anyone, with no sign-in but
+in a preview, where every path asks for it first. An address of a page behind sign-in, or of a
+folder above one, leads to the sign-in. So anyone can tell by trying which addresses behind sign-in
+exist, though not open them: put nothing secret in the name of a folder.
 
 On a public page the app never learns who the visitor is, even an employee who is signed in:
 `auth.Viewer(ctx)` returns the zero viewer, with `Authenticated()` false, an empty `Subject` and
@@ -219,8 +227,15 @@ own cloud, with several servers, the limits are up to that many times higher.
 
 While the organisation's security admin has turned public pages off, and while the runner has
 lost contact with the platform for more than 5 minutes, a public page answers 403 to everyone
-([E-RUN-019](../errors/E-RUN-019.md)). A request that reaches the runner without the visitor's
-address is refused ([E-RUN-021](../errors/E-RUN-021.md)).
+([E-RUN-019](../errors/E-RUN-019.md)), and so does a path that matches no page. The page is no longer
+served, but a copy that a visitor's browser or another cache kept lasts as long as the app allowed;
+see [caching](caching.md). A request that reaches the runner without the visitor's address is refused
+([E-RUN-021](../errors/E-RUN-021.md)).
+
+Never put personal data in a URL, neither in the path nor in the query: no name, email address or
+typed text in a link, a redirect or a form that sends with `GET`. Hosted by us, the hosting in front
+of the runner keeps the URL of each request with its query, the visitor's IP address and the
+`Referer`, with no time limit. The fields of a form that posts are not in the URL.
 
 An app with public pages also may not:
 
@@ -280,6 +295,7 @@ The access rule of `/users` is what keeps them out. Check roles in access rules,
 - [E-GEN-054](../errors/E-GEN-054.md) and [E-GEN-055](../errors/E-GEN-055.md): a page with an id
   in its URL that does not say whose records it shows, and `shared="true"` where it means
   nothing.
+- [Let browsers keep public pages](caching.md): an `ETag` or `max-age` on a public page.
 - [Take a form from anyone](../tasks/public-form.md): a public form that stores a request and
   mails the team, and an admin page that lists the requests.
 - [E-GEN-056](../errors/E-GEN-056.md), [E-GEN-057](../errors/E-GEN-057.md) and
