@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"path"
 	"strconv"
-	"strings"
 	"sync"
 )
 
@@ -111,20 +110,4 @@ func (a *assetServer) load(name string) *asset {
 	}
 	a.files[name] = f
 	return f
-}
-
-func acceptsGzip(r *http.Request) bool {
-	for _, part := range strings.Split(strings.Join(r.Header.Values("Accept-Encoding"), ","), ",") {
-		enc, params, _ := strings.Cut(part, ";")
-		if !strings.EqualFold(strings.TrimSpace(enc), "gzip") {
-			continue
-		}
-		q, weighted := strings.CutPrefix(strings.ToLower(strings.TrimSpace(params)), "q=")
-		if !weighted {
-			return true
-		}
-		v, err := strconv.ParseFloat(q, 64)
-		return err == nil && v > 0
-	}
-	return false
 }

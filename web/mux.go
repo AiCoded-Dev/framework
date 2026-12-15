@@ -299,6 +299,7 @@ func (m *mux) servePage(w http.ResponseWriter, r *Request, routes []Route, paren
 	}
 	if m.cache(h, r) {
 		setHeaders(h)
+		varyEncoding(h)
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
@@ -399,7 +400,7 @@ func render(w http.ResponseWriter, r *Request, states []RouteState) {
 		uncached(h)
 	}
 	setHeaders(h)
+	varyEncoding(h)
 	h.Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(b.Bytes())
+	writePage(w, r, b.Bytes())
 }

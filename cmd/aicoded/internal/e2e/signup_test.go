@@ -40,4 +40,14 @@ func TestEventSignup(t *testing.T) {
 	_, page = s.get(t, "erin", "/signup")
 	assert.NotContains(t, page, "erin", "a public page shows nothing of the viewer")
 	assert.NotContains(t, page, name, "nor any sign-up")
+
+	req, err = http.NewRequestWithContext(t.Context(), http.MethodGet, s.url("/signup"), nil)
+	require.NoError(t, err)
+	req.Header.Set("Accept-Encoding", "gzip")
+	resp, _ = s.do(t, "anonymous", req)
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, "gzip", resp.Header.Get("Content-Encoding"), "a public page goes out compressed")
+
+	resp, _ = s.get(t, "erin", "/nowhere")
+	assert.Equal(t, http.StatusNotFound, resp.StatusCode, "an unknown path is 404 for anyone")
 }
