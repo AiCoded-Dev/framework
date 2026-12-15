@@ -56,6 +56,8 @@ type mux struct {
 	root   *node
 	assets *assetServer
 	live   *liveConns
+	// boot stands for the release in the ETags of an app under aicoded dev.
+	boot string
 }
 
 // New returns the handler for an app's pages. routes maps paths such as "/notes/n_id" to
@@ -64,7 +66,7 @@ type mux struct {
 //
 // Generated code only.
 func New(routes map[string]Route, opts Options) http.Handler {
-	m := &mux{root: &node{children: map[string]*node{}}, assets: newAssetServer(opts.Assets), live: newLiveConns()}
+	m := &mux{root: &node{children: map[string]*node{}}, assets: newAssetServer(opts.Assets), live: newLiveConns(), boot: newBoot()}
 	for p, rt := range routes {
 		n := m.root
 		segs := segments(p)
@@ -258,6 +260,7 @@ func (m *mux) servePage(w http.ResponseWriter, r *Request, routes []Route, paren
 			fail(w, r.Request, NotFound())
 			return
 		}
+		uncached(w.Header())
 		http.Redirect(w, r.Request, target.EscapedPath(), http.StatusFound)
 		return
 	}
@@ -273,7 +276,9 @@ func (m *mux) servePage(w http.ResponseWriter, r *Request, routes []Route, paren
 			return
 		}
 	}
-	hw := headerWriter{h: w.Header()}
+	h := w.Header()
+	h.Del("Cache-Control") // so that cache sees only the hooks' own
+	hw := headerWriter{h: h}
 	for _, s := range states {
 		if err := s.InitForms(ctx, r, hw); err != nil {
 			fail(w, r.Request, err)
@@ -291,6 +296,11 @@ func (m *mux) servePage(w http.ResponseWriter, r *Request, routes []Route, paren
 			fail(w, r.Request, err)
 			return
 		}
+	}
+	if m.cache(h, r) {
+		setHeaders(h)
+		w.WriteHeader(http.StatusNotModified)
+		return
 	}
 	render(w, r, states)
 }
@@ -386,7 +396,6 @@ func render(w http.ResponseWriter, r *Request, states []RouteState) {
 	}
 	h := w.Header()
 	setHeaders(h)
-	h.Set("Cache-Control", "no-store")
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(b.Bytes())

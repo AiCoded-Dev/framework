@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -50,10 +51,11 @@ type fakeRoute struct {
 	data     error
 	invalid  bool
 	children string
-	param    string   // URL parameter the guard logs, if set
-	paths    bool     // Guard and Data log the request's path and URI
-	layout   bool     // the template has <ssr:content/>
-	assets   []string // tags <ssr:assets/> writes for this route
+	param    string      // URL parameter the guard logs, if set
+	paths    bool        // Guard and Data log the request's path and URI
+	layout   bool        // the template has <ssr:content/>
+	assets   []string    // tags <ssr:assets/> writes for this route
+	headers  http.Header // headers Data sets
 }
 
 type callLog struct {
@@ -126,6 +128,7 @@ func (s *fakeState) Data(_ context.Context, r *Request, w ResponseWriter) error 
 	s.logPath("data", r)
 	w.Header().Set("Content-Security-Policy", "default-src *")
 	w.Header().Set("X-Route", s.route.name)
+	maps.Copy(w.Header(), s.route.headers)
 	return s.route.data
 }
 

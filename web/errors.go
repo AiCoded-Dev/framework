@@ -71,7 +71,7 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.As(err, &rd):
 		setHeaders(w.Header())
-		w.Header().Set("Cache-Control", "no-store")
+		uncached(w.Header())
 		http.Redirect(w, r, rd.path, http.StatusSeeOther)
 	case errors.As(err, &he) && he.Status >= 400 && he.Status <= 599:
 		errorPage(w, he.Status, he.Message)
@@ -91,7 +91,7 @@ func errBadStatus(status int) error {
 func errorPage(w http.ResponseWriter, status int, message string) {
 	h := w.Header()
 	setHeaders(h)
-	h.Set("Cache-Control", "no-store")
+	uncached(h)
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	text := html.EscapeString(http.StatusText(status))
