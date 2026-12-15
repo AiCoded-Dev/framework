@@ -183,8 +183,9 @@ have public pages and an admin area for its staff.
 
 In an app with public pages, a path that matches no page answers 404 to anyone, with no sign-in but
 in a preview, where every path asks for it first. An address of a page behind sign-in, or of a
-folder above one, leads to the sign-in. So anyone can tell by trying which addresses behind sign-in
-exist, though not open them: put nothing secret in the name of a folder.
+folder above one, leads to the sign-in, and so does one that fits such a page but for its parameter,
+such as `/notes/abc` where the id is a number. So anyone can tell by trying which addresses behind
+sign-in exist, though not open them: put nothing secret in the name of a folder.
 
 On a public page the app never learns who the visitor is, even an employee who is signed in:
 `auth.Viewer(ctx)` returns the zero viewer, with `Authenticated()` false, an empty `Subject` and
@@ -232,10 +233,12 @@ served, but a copy that a visitor's browser or another cache kept lasts as long 
 see [caching](caching.md). A request that reaches the runner without the visitor's address is refused
 ([E-RUN-021](../errors/E-RUN-021.md)).
 
-Never put personal data in a URL, neither in the path nor in the query: no name, email address or
-typed text in a link, a redirect or a form that sends with `GET`. Hosted by us, the hosting in front
-of the runner keeps the URL of each request with its query, the visitor's IP address and the
-`Referer`, with no time limit. The fields of a form that posts are not in the URL.
+Never put what a visitor of a public page types or is, such as a name, an email address or a search
+text, in a URL, neither in the path nor in the query: not in a link, a redirect or a form that
+sends with `GET`. Hosted by us, the hosting in front of the runner keeps the URL of each request
+with its query, the visitor's IP address and the `Referer`, with no time limit. The fields of a form
+that posts are not in the URL. The same is kept of requests to pages behind sign-in, so in their
+URLs prefer a record's id to a person's name or email address.
 
 An app with public pages also may not:
 

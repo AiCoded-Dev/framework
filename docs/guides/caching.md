@@ -22,8 +22,9 @@ func (p *DP) Data(ctx context.Context, _ *web.Request, w web.ResponseWriter, dat
 }
 ```
 
-- The value is any text that changes whenever the page does, with or without quotes: a counter, the
-  time of the last change, the version of a data file.
+- The value is any text that changes whenever the page does, with or without quotes, such as a counter
+  or the version of a data file. A counter is safer than the time of the last change, which two
+  changes may share.
 - Read the version before the data. If the data changes in between, the next request gets the page
   again; the other way round, an old page would be kept under the new version.
 - The framework adds the app's release to the value, so a publish always gives visitors the new
@@ -66,8 +67,9 @@ These are always sent with `Cache-Control: no-store` and without `ETag`, `Last-M
 - any answer that sets a cookie.
 
 The runner holds every app to the same. In a preview, where only people who signed in open a public
-page, it marks the page `private`, so that only their own browsers keep it; its `ETag` and `max-age` are
-those it has in production.
+page, it marks the page `private`, so that only their own browsers keep it, and leaves the `ETag`
+and `max-age` as the app set them. The `ETag` sent differs from production's, as it holds the
+release.
 
 ## Before you set them
 
@@ -76,7 +78,8 @@ those it has in production.
    that has the page shows the old one until the next release.
 2. **A page that reads a cookie or a request header** puts its value into the `ETag` too, and names
    the header in `Vary`, as in `w.Header().Add("Vary", "Cookie")`. Otherwise a visitor may get the
-   page made for another one.
+   page made for another one. A page that shows something of one visitor sets an `ETag` only, or
+   `private` in `Cache-Control`, such as `private, max-age=300`, never `public`.
 3. **A copy with `max-age` outlives a publish.** It names the scripts and styles of the old release,
    which the new one does not serve, so it shows without them until it expires. With an `ETag`
    alone this does not happen.

@@ -331,7 +331,8 @@ internet may open; see [access](access.md). Its publish passes the same checks, 
   ([E-REL-045](../errors/E-REL-045.md));
 - once live, its public pages close when a security admin turns the switch off, and when the
   runner has lost contact with the platform for more than 5 minutes
-  ([E-RUN-019](../errors/E-RUN-019.md)).
+  ([E-RUN-019](../errors/E-RUN-019.md)), though a copy that a visitor's browser or another cache
+  kept lasts as long as the app allowed ([caching](caching.md)).
 
 In its preview every page needs a sign-in, as for any app; its public pages then reach the app
 with no viewer, as they do in production, and the limits on visitors do not apply. See

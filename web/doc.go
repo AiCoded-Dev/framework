@@ -24,10 +24,14 @@
 // {{ }} in a template escapes a value for where it lands: text, an attribute or a URL. {{$ }}
 // writes markup as it is and takes only a [SafeHTML], made with [HTMLConst], [EscapeHTML] or
 // [JoinHTML]. Every response carries a strict Content-Security-Policy and the other security
-// headers, pages are never cached, and a form posted from another site or without its token is
-// refused with 403.
+// headers, and a form posted from another site or without its token is refused with 403.
+//
+// A browser or another cache may keep a public page as the ETag and Cache-Control that its hooks
+// set say. Every other page, and every error, redirect, answer to a post and answer that sets a
+// cookie, is no-store.
 //
 // Read more in the guides docs/guides/web-api.md, docs/guides/request-pipeline.md,
-// docs/guides/routing.md and docs/guides/access.md, which aicoded explain and the aicoded.cloud
-// MCP's howto print as guides/web-api, guides/request-pipeline, guides/routing and guides/access.
+// docs/guides/routing.md, docs/guides/access.md and docs/guides/caching.md, which aicoded explain
+// and the aicoded.cloud MCP's howto print as guides/web-api, guides/request-pipeline,
+// guides/routing, guides/access and guides/caching.
 package web

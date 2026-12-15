@@ -20,7 +20,9 @@ pages/users/s_login/info/index.html      /users/<login>/info
 - A trailing slash is ignored: `/users/` is `/users`. A path with an empty part, such as
   `/users//add`, and a path that matches no page answer 404.
 - In an app with [public pages](access.md), a path that matches no page answers 404 to anyone, with
-  no sign-in. In any other app every path leads to the sign-in first, and then to the 404.
+  no sign-in, unless it fits a page behind sign-in but for its parameter, such as `/notes/abc` for
+  `notes/n_id`: that leads to the sign-in first. In any other app every path leads to the sign-in
+  first, and then to the 404.
 - Pages take `GET`, `HEAD` and `POST`. Any other method answers 405.
 
 ## Parameters
