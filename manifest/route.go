@@ -99,9 +99,9 @@ func (r *Routes) find(path string) (*routeNode, bool) {
 	return n, false
 }
 
-// routeNode is one folder of the access keys: its static folders by name, its parameter folder,
-// the key of the page at it, if any, and whether its entry is public, and whether a key below it
-// has an entry that is not public.
+// routeNode is one folder of the access keys: its static folders by name, its parameter folder and
+// the key of the page at it, if any. public is whether the entry of key is public, closed whether a
+// key below the folder has an entry that is not.
 type routeNode struct {
 	static map[string]*routeNode
 	param  *routeNode

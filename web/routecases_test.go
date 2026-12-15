@@ -40,13 +40,7 @@ func TestRouterServesCases(t *testing.T) {
 // public live path the checks pass and the handler answers 404 instead of upgrading.
 func TestMuxPublicCases(t *testing.T) {
 	for _, c := range routecases.Cases {
-		r := request(http.MethodGet, c.Path, "", nil)
-		live := strings.HasSuffix(r.URL.Path, liveSuffix)
-		if live {
-			r.Header.Set("Connection", "Upgrade")
-			r.Header.Set("Upgrade", "websocket")
-			r.Header.Set(runnerproto.SameOriginHeader, runnerproto.SameOriginValue)
-		}
+		r, live := caseRequest(c, "")
 		w := httptest.NewRecorder()
 		h := New(publicRoutes(c), Options{})
 		h.ServeHTTP(w, r)
@@ -64,15 +58,27 @@ func TestMuxPublicCases(t *testing.T) {
 	}
 }
 
-// No page is served without a signed-in viewer at a path the matcher calls unknown.
+// No page is served at a path the matcher calls unknown: a signed-in viewer gets 404 too, but at a
+// layout without a rule, which opens its default page.
 func TestUnknownNeverServes(t *testing.T) {
 	for _, c := range routecases.Cases {
 		if len(c.PublicKeys) == 0 || !publicAccess(c).Unknown(c.Path) {
 			continue
 		}
+		h := New(publicRoutes(c), Options{})
+		r, _ := caseRequest(c, "")
 		w := httptest.NewRecorder()
-		New(publicRoutes(c), Options{}).ServeHTTP(w, request(http.MethodGet, c.Path, "", nil))
+		h.ServeHTTP(w, r)
 		assert.Contains(t, []int{http.StatusNotFound, http.StatusUnauthorized}, w.Code, "%v at %s", c.Folders, c.Path)
+
+		want := http.StatusNotFound
+		if slices.Contains(c.NoRule, c.Path) {
+			want = http.StatusFound
+		}
+		r, _ = caseRequest(c, "alice")
+		w = httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		assert.Equal(t, want, w.Code, "%v at %s as alice", c.Folders, c.Path)
 	}
 }
 
@@ -80,13 +86,13 @@ func FuzzUnknownNeverServes(f *testing.F) {
 	for _, c := range routecases.Cases {
 		f.Add(c.Path)
 	}
-	for _, path := range []string{"/admin%2F..%2Fbook", "//admin", "/admin/../book", "/staff", "/x/__ws"} {
+	for _, path := range []string{"/admin%2F..%2Fbook", "//admin", "/admin/../book", "/staff", "/x/__ws", "/deep", "/deep/a/in", "/p/w", "/p/w/d", "/p/a/d"} {
 		f.Add(path)
 	}
 	site := routecases.Case{
-		Folders:    []string{"/", "/book", "/book/n_id", "/admin", "/staff", "/staff/list"},
-		Keys:       []string{"/", "/book", "/book/{id}", "/admin", "/staff/list"},
-		PublicKeys: []string{"/", "/book", "/book/{id}"},
+		Folders:    []string{"/", "/book", "/book/n_id", "/admin", "/staff", "/staff/list", "/deep/s_x", "/deep/s_x/in", "/p/w/c", "/p/s_x/d"},
+		Keys:       []string{"/", "/book", "/book/{id}", "/admin", "/staff/list", "/deep/{x}/in", "/p/w/c", "/p/{x}/d"},
+		PublicKeys: []string{"/", "/book", "/book/{id}", "/p/w/c"},
 		Layouts:    []string{"/"},
 	}
 	h, routes := New(publicRoutes(site), Options{}), publicAccess(site)
@@ -95,11 +101,13 @@ func FuzzUnknownNeverServes(f *testing.F) {
 		if err != nil || !routes.Unknown(target) {
 			t.Skip()
 		}
-		r := request(http.MethodGet, "/", "", nil)
-		r.URL, r.RequestURI = u, target
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, r)
-		assert.Contains(t, []int{http.StatusNotFound, http.StatusUnauthorized}, w.Code, target)
+		for _, viewer := range []string{"", "alice"} {
+			r := request(http.MethodGet, "/", viewer, nil)
+			r.URL, r.RequestURI = u, target
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			assert.Equal(t, http.StatusNotFound, w.Code, "%s as %q", target, viewer)
+		}
 	})
 }
 
@@ -107,6 +115,19 @@ func TestMatchRouteUsesRouterPaths(t *testing.T) {
 	keys := map[string]manifest.Access{"/notes/{id}": {}}
 	assert.Equal(t, "/notes/{id}", manifest.MatchRoute(keys, "/notes/12"+liveSuffix))
 	assert.Equal(t, manifest.TargetAssets, manifest.MatchRoute(keys, assetsPrefix+"x.js"))
+}
+
+// caseRequest returns a GET of the path of c as subject, and whether it opens a live connection,
+// as it does on a live path.
+func caseRequest(c routecases.Case, subject string) (r *http.Request, live bool) {
+	r = request(http.MethodGet, c.Path, subject, nil)
+	live = strings.HasSuffix(r.URL.Path, liveSuffix)
+	if live {
+		r.Header.Set("Connection", "Upgrade")
+		r.Header.Set("Upgrade", "websocket")
+		r.Header.Set(runnerproto.SameOriginHeader, runnerproto.SameOriginValue)
+	}
+	return r, live
 }
 
 // publicRoutes returns fake routes for the folders of c, public for those of its public keys.
