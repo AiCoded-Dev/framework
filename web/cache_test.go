@@ -136,6 +136,26 @@ func TestNotModified(t *testing.T) {
 	assert.Equal(t, http.StatusOK, untagged.book("*").Code)
 }
 
+func TestNeverNotModified(t *testing.T) {
+	s := cachedSite("rel_1", http.Header{"Etag": {"v1"}})
+	etag := s.book().Header().Get("ETag")
+	require.NotEmpty(t, etag)
+
+	r := request(http.MethodPost, "/book", "", url.Values{FormField: {"book.form"}})
+	r.Header.Set(runnerproto.SameOriginHeader, runnerproto.SameOriginValue)
+	r.Header.Set("If-None-Match", etag)
+	w := s.serve(r)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.NotEmpty(t, w.Body.String())
+	assertUncached(t, w.Header(), "a POST")
+
+	s.routes["/book"].headers = http.Header{"Etag": {"v1"}, "Set-Cookie": {"__Host-a=1; Path=/; Secure"}}
+	w = s.book(etag)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.NotEmpty(t, w.Body.String())
+	assertUncached(t, w.Header(), "a page that sets a cookie")
+}
+
 func TestETagHoldsRelease(t *testing.T) {
 	tag := func(version string) string {
 		return cachedSite(version, http.Header{"Etag": {"v1"}}).book().Header().Get("ETag")

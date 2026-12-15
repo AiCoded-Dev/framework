@@ -26,7 +26,8 @@ func tracing(next http.Handler) http.Handler {
 }
 
 // recoverer turns a panic into a plain 500 and logs it, with its value only under aicoded dev in
-// environment `dev`; the app keeps serving. No cache keeps the 500, whatever headers next set.
+// environment `dev`; the app keeps serving. Whatever headers next set, no cache keeps the 500 and it
+// names no encoding.
 func recoverer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
@@ -43,6 +44,7 @@ func recoverer(next http.Handler) http.Handler {
 			h.Del("ETag")
 			h.Del("Last-Modified")
 			h.Del("Expires")
+			h.Del("Content-Encoding")
 			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		}()
 		next.ServeHTTP(w, r)

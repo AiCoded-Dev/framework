@@ -164,19 +164,21 @@ func TestRunRecoversPanics(t *testing.T) {
 	require.NoError(t, a.stop())
 }
 
-func TestPanicIsNotCached(t *testing.T) {
+func TestPanicDropsHooksHeaders(t *testing.T) {
 	h := recoverer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("ETag", `"v1"`)
 		w.Header().Set("Last-Modified", "Thu, 01 Jan 2026 00:00:00 GMT")
 		w.Header().Set("Expires", "Thu, 31 Dec 2099 00:00:00 GMT")
 		w.Header().Set("Cache-Control", "public, max-age=300")
+		w.Header().Set("Content-Encoding", "gzip")
+		w.Header().Set("Content-Length", "1")
 		panic("boom")
 	}))
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
 	assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
-	for _, name := range []string{"ETag", "Last-Modified", "Expires"} {
+	for _, name := range []string{"ETag", "Last-Modified", "Expires", "Content-Encoding", "Content-Length"} {
 		assert.Empty(t, w.Header().Values(name), name)
 	}
 }
