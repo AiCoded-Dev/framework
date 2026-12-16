@@ -117,6 +117,19 @@ func TestMatchRouteUsesRouterPaths(t *testing.T) {
 	assert.Equal(t, manifest.TargetAssets, manifest.MatchRoute(keys, assetsPrefix+"x.js"))
 }
 
+// The matcher calls assets the paths where the pages handler serves a root file, and no others.
+func TestRootFilePaths(t *testing.T) {
+	h := New(map[string]Route{"/s_lang": &fakeRoute{name: "lang", access: Access{Public: true}, log: &callLog{}}}, Options{Assets: testRootFiles})
+	keys := map[string]manifest.Access{"/{lang}": {Public: true}}
+	for _, path := range []string{"/robots.txt", "/favicon.ico", "/robots.txt?x=1", "/robots%2Etxt", "/%66avicon.ico",
+		"/robots.txt/", "//robots.txt", "/./robots.txt", "/robots.txt/__ws", "/robots.txt%2F", "/robots.txt%00", "/Robots.txt", "/x/robots.txt", "/security.txt"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, request(http.MethodGet, path, "", nil))
+		file := w.Code == http.StatusOK && w.Header().Get("X-Route") == ""
+		assert.Equal(t, file, manifest.MatchRoute(keys, path) == manifest.TargetAssets, path)
+	}
+}
+
 // caseRequest returns a GET of the path of c as subject, and whether it opens a live connection,
 // as it does on a live path.
 func caseRequest(c routecases.Case, subject string) (r *http.Request, live bool) {

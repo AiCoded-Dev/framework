@@ -41,6 +41,16 @@ func testMatch(t *testing.T, match func(map[string]manifest.Access, string) stri
 		"/_aicoded/assets/x.js": manifest.TargetAssets,
 		"/_aicoded/assets/":     manifest.TargetAssets,
 		"/_aicoded/x.js":        manifest.TargetOther,
+		"/robots.txt":           manifest.TargetAssets,
+		"/favicon.ico":          manifest.TargetAssets,
+		"/robots.txt?x=1":       manifest.TargetAssets,
+		"/robots%2Etxt":         manifest.TargetAssets,
+		"/robots.txt/":          manifest.TargetOther,
+		"//robots.txt":          manifest.TargetOther,
+		"/robots.txt/__ws":      manifest.TargetOther,
+		"/Robots.txt":           manifest.TargetOther,
+		"/x/robots.txt":         manifest.TargetOther,
+		"/security.txt":         manifest.TargetOther,
 		"/nowhere":              manifest.TargetOther,
 		"/notes/12/x":           manifest.TargetOther,
 		"/notes/12/__ws/__ws":   manifest.TargetOther,
@@ -52,6 +62,10 @@ func testMatch(t *testing.T, match func(map[string]manifest.Access, string) stri
 		assert.Equal(t, want, match(notes, path), path)
 	}
 	assert.Equal(t, manifest.TargetOther, match(nil, "/"))
+	lang := map[string]manifest.Access{"/{lang}": {Public: true}}
+	assert.Equal(t, manifest.TargetAssets, match(lang, "/robots.txt"))
+	assert.Equal(t, "/{lang}", match(lang, "/security.txt"))
+	assert.False(t, manifest.NewRoutes(lang).Public("/robots.txt"), "as any asset")
 }
 
 func TestPublicPathsAgree(t *testing.T) {
@@ -88,7 +102,8 @@ func TestUnknown(t *testing.T) {
 		"/admin/x": true, "/admin/../book": true, "/admin%2F..%2Fbook": true, "/%zz": true, "/_aicoded/x.js": true,
 		"/book": false, "/book/__ws": false, "/en/parishes/lisboa": false, "/admin/users": false,
 		"/": false, "/__ws": false, "/admin": false, "//admin": false, "/admin/__ws": false, "/mixed": false,
-		"/_aicoded/assets/x.js": false,
+		"/_aicoded/assets/x.js": false, "/robots.txt": false, "/favicon.ico": false, "/robots.txt?x=1": false, "/robots%2Etxt": false,
+		"/robots.txt/": true, "//robots.txt": true, "/robots.txt/__ws": true, "/Robots.txt": true, "/x/robots.txt": true, "/security.txt": true,
 	} {
 		assert.Equal(t, want, routes.Unknown(path), path)
 	}

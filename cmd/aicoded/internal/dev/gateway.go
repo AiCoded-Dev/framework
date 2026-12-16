@@ -232,9 +232,9 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // forward sends r to the app name through a. A request to a public page, or to the framework's
-// assets or an unknown path of an app with public pages, goes with an anonymous token; when it is
-// not a GET or HEAD, or opens a live connection, it must come from the app's own site, and goes
-// marked so.
+// assets, /robots.txt, /favicon.ico or an unknown path of an app with public pages, goes with an
+// anonymous token; when it is not a GET or HEAD, or opens a live connection, it must come from the
+// app's own site, and goes marked so.
 // Any other request goes with the chosen persona's token, or none for the persona anonymous.
 func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, name string, a *gatewayApp) {
 	var (
@@ -262,7 +262,7 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, name string, a
 }
 
 // publicPath reports whether the request target uri is a public page of a, or, when a has public
-// pages, the framework's assets or an unknown path.
+// pages, the framework's assets, /robots.txt, /favicon.ico or an unknown path.
 func (a *gatewayApp) publicPath(uri string) bool {
 	return a.routes.Public(uri) || a.public && (a.routes.Match(uri) == manifest.TargetAssets || a.routes.Unknown(uri))
 }

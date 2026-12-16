@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"path"
 	"strconv"
+	"strings"
 	"sync"
 )
 
@@ -35,7 +36,8 @@ type asset struct {
 }
 
 // assetServer serves the app's built assets. Their names carry a content hash, so they are
-// cached for good; compressible ones are gzipped once, on first use.
+// cached for good; compressible ones are gzipped once, on first use. It refuses the names under
+// rootDir, which carry no hash and which serveRoot serves.
 type assetServer struct {
 	fsys  fs.FS
 	mu    sync.Mutex
@@ -53,7 +55,7 @@ func (a *assetServer) serve(w http.ResponseWriter, r *http.Request, name string)
 		return
 	}
 	f := a.load(name)
-	if f == nil {
+	if f == nil || strings.HasPrefix(name, rootDir) {
 		fail(w, r, NotFound())
 		return
 	}

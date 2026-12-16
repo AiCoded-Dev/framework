@@ -144,7 +144,8 @@ func (g *gen) live(routePath string) bool {
 
 // build generates the code of every route, the types of the live connection of every route with
 // live variables or calls, the pages handler, the scripts, styles and images of the pages, the
-// live-page runtime, which comes first on every such route, and the file that embeds them.
+// live-page runtime, which comes first on every such route, the copies of robots.txt and
+// favicon.ico, and the file that embeds them.
 func (g *gen) build(routes []*Route) error {
 	for _, r := range routes {
 		g.routes[r.Path] = r
@@ -178,6 +179,11 @@ func (g *gen) build(routes []*Route) error {
 	if err := g.checkAssets(routes); err != nil {
 		return err
 	}
+	root, problems := rootFiles(g.app)
+	if err := problems.Err(); err != nil {
+		return err
+	}
+	maps.Copy(g.assets.files, root)
 	for _, r := range routes {
 		code, err := g.route(r)
 		if err != nil {

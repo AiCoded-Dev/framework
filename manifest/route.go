@@ -5,7 +5,8 @@ import (
 	"strings"
 )
 
-// What MatchRoute and Routes.Match return for the framework's assets and for a path that matches no page.
+// What MatchRoute and Routes.Match return for the framework's assets, with the app's own
+// /robots.txt and /favicon.ico, and for a path that matches no page.
 const (
 	TargetAssets = "assets"
 	TargetOther  = "other"
@@ -16,10 +17,14 @@ const (
 	liveSuffix   = "/__ws"
 )
 
+// rootFiles are the paths of the files an app may have in pages/ and serves at its root.
+var rootFiles = map[string]bool{"/robots.txt": true, "/favicon.ico": true}
+
 // MatchRoute returns the key of access whose page the pages handler serves at path, a request
 // target such as an http.Request's RequestURI: an escaped path with an optional query. A page's
 // live connection, at the page's path followed by /__ws, matches the page. It returns
-// TargetAssets for a path under /_aicoded/assets/ and TargetOther for a path that matches no
+// TargetAssets for a path under /_aicoded/assets/ and for /robots.txt and /favicon.ico, whether or
+// not the app has such a file and a key matches them, and TargetOther for a path that matches no
 // key. The result is always a key of access or one of these constants, never text from path.
 //
 // Keys do not say whether a parameter takes only numbers, so a key may match a path where the
@@ -73,13 +78,13 @@ func (r *Routes) Unknown(path string) bool {
 }
 
 // find returns the node of the folder at path, which may have no key, or nil when no key is at
-// or below it, and whether path is under /_aicoded/assets/.
+// or below it, and whether path is one of TargetAssets.
 func (r *Routes) find(path string) (*routeNode, bool) {
 	u, err := url.ParseRequestURI(path)
 	if err != nil {
 		return nil, false
 	}
-	if strings.HasPrefix(u.Path, assetsPrefix) {
+	if strings.HasPrefix(u.Path, assetsPrefix) || rootFiles[u.Path] {
 		return nil, true
 	}
 	n := &r.root

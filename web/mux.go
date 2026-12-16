@@ -38,7 +38,8 @@ var (
 
 // Options configure the pages handler.
 type Options struct {
-	// Assets holds the scripts, styles and images served under /_aicoded/assets/.
+	// Assets holds the scripts, styles and images served under /_aicoded/assets/ and, in its folder
+	// root, the app's robots.txt and favicon.ico, served at /robots.txt and /favicon.ico.
 	Assets fs.FS
 }
 
@@ -160,6 +161,9 @@ func (m *mux) ServeHTTP(w http.ResponseWriter, hr *http.Request) {
 	h.Set("Cache-Control", "no-store")
 	if name, ok := strings.CutPrefix(hr.URL.Path, assetsPrefix); ok {
 		m.assets.serve(w, hr, name)
+		return
+	}
+	if m.serveRoot(w, hr) {
 		return
 	}
 	s := runner.From(hr.Context())

@@ -350,6 +350,24 @@ func TestDevUnknownPathWithoutPublicPages(t *testing.T) {
 	assert.Equal(t, "alice rooms.localhost:8080 true", w.Body.String())
 }
 
+// Both apps have a page behind sign-in, /{page}, that the paths would match.
+func TestDevRootFiles(t *testing.T) {
+	g := newTestGateway(t, 8080)
+	staff := manifest.Access{Require: []string{"*"}}
+	g.Add("site", stubApp(t, g.signer.Public(), "site"), manifest.Manifest{Audience: manifest.Audience{Public: true},
+		Access: map[string]manifest.Access{"/": {Public: true}, "/{page}": staff}}, newStore("site", io.Discard))
+	g.Add("rooms", stubApp(t, g.signer.Public(), "rooms"),
+		manifest.Manifest{Access: map[string]manifest.Access{"/{page}": staff}}, newStore("rooms", io.Discard))
+	for _, path := range []string{"/robots.txt", "/favicon.ico"} {
+		for _, persona := range []string{"alice", anonymousPersona} {
+			w := serve(g, http.MethodGet, "site.localhost:8080", path, as(persona), "")
+			assert.Equal(t, " site.localhost:8080 true", w.Body.String(), "%s as %s", path, persona)
+		}
+		w := serve(g, http.MethodGet, "rooms.localhost:8080", path, as("alice"), "")
+		assert.Equal(t, "alice rooms.localhost:8080 true", w.Body.String(), path)
+	}
+}
+
 // The app sees the client's Accept-Encoding, or none, so the encoding of its answer is its choice.
 func TestGatewayKeepsAcceptEncoding(t *testing.T) {
 	g := newTestGateway(t, 8080)
