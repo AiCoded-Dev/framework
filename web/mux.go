@@ -281,29 +281,39 @@ func (m *mux) servePage(w http.ResponseWriter, r *Request, routes []Route, paren
 	hw := headerWriter{h: h}
 	for _, s := range states {
 		if err := s.InitForms(ctx, r, hw); err != nil {
-			fail(w, r.Request, err)
+			m.endHook(w, r, err)
 			return
 		}
 	}
 	if post {
 		if err := submit(ctx, r, hw, states, formID); err != nil {
-			fail(w, r.Request, err)
+			m.endHook(w, r, err)
 			return
 		}
 	}
 	for _, s := range states {
 		if err := s.Data(ctx, r, hw); err != nil {
-			fail(w, r.Request, err)
+			m.endHook(w, r, err)
 			return
 		}
 	}
-	if m.cache(h, r) {
-		setHeaders(h)
-		varyEncoding(h)
-		w.WriteHeader(http.StatusNotModified)
+	if m.notModified(w, r) {
 		return
 	}
 	render(w, r, states)
+}
+
+// notModified settles the caching headers once the hooks have run, and answers 304 when the
+// browser already holds the answer.
+func (m *mux) notModified(w http.ResponseWriter, r *Request) bool {
+	h := w.Header()
+	if !m.cache(h, r) {
+		return false
+	}
+	setHeaders(h)
+	varyEncoding(h)
+	w.WriteHeader(http.StatusNotModified)
+	return true
 }
 
 // admit checks the access rules and then the guards of every route on the path, root first,
@@ -402,5 +412,5 @@ func render(w http.ResponseWriter, r *Request, states []RouteState) {
 	setHeaders(h)
 	varyEncoding(h)
 	h.Set("Content-Type", "text/html; charset=utf-8")
-	writePage(w, r, b.Bytes())
+	writeBody(w, r, http.StatusOK, b.Bytes(), true)
 }

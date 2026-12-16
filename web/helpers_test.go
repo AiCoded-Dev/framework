@@ -48,9 +48,12 @@ type fakeRoute struct {
 	log      *callLog
 	guard    error
 	guardFn  func() error // when set, replaces guard
+	init     error
+	process  error // returned for a valid form
 	data     error
 	invalid  bool
 	children string
+	childErr error       // returned by DefaultRoute
 	param    string      // URL parameter the guard logs, if set
 	paths    bool        // Guard and Data log the request's path and URI
 	layout   bool        // the template has <ssr:content/>
@@ -104,7 +107,7 @@ func (s *fakeState) Guard(_ context.Context, r *Request) error {
 
 func (s *fakeState) InitForms(context.Context, *Request, ResponseWriter) error {
 	s.route.log.add(s.route.name + ".init")
-	return nil
+	return s.route.init
 }
 
 func (s *fakeState) SubmitForm(_ context.Context, _ *Request, _ ResponseWriter, id string) (bool, error) {
@@ -116,7 +119,7 @@ func (s *fakeState) SubmitForm(_ context.Context, _ *Request, _ ResponseWriter, 
 		return true, nil
 	}
 	s.route.log.add(s.route.name + ".process")
-	return true, nil
+	return true, s.route.process
 }
 
 func (s *fakeState) logPath(hook string, r *Request) {
@@ -136,7 +139,7 @@ func (s *fakeState) Data(_ context.Context, r *Request, w ResponseWriter) error 
 }
 
 func (s *fakeState) DefaultRoute(context.Context, *Request) (string, error) {
-	return s.route.children, nil
+	return s.route.children, s.route.childErr
 }
 
 func (s *fakeState) Write(w io.Writer) error {

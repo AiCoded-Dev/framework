@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -30,6 +31,8 @@ type Reactive interface {
 // maxConnAge is how long a live connection lives before the browser must reconnect and pass
 // the checks again.
 var maxConnAge = 10 * time.Minute
+
+var errNotLive = Error(http.StatusBadRequest, "This address only takes live page connections.")
 
 // maxConnsPerViewer bounds a signed-in viewer's live connections; the runner bounds anonymous ones.
 const maxConnsPerViewer = 8
@@ -63,7 +66,7 @@ func (l *liveConns) acquire(subject string) (release func(), ok bool) {
 func (m *mux) serveLive(w http.ResponseWriter, r *Request, routes []Route, parent bool) {
 	ctx := r.Context()
 	if r.Method != http.MethodGet || !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
-		fail(w, r.Request, Error(http.StatusBadRequest, "This address only takes live page connections."))
+		fail(w, r.Request, errNotLive)
 		return
 	}
 	if crossSite(r.Request, true) {
@@ -88,6 +91,9 @@ func (m *mux) serveLive(w http.ResponseWriter, r *Request, routes []Route, paren
 	states = page(routes, states)
 	for _, s := range states {
 		if err := s.Data(ctx, r, headerWriter{h: http.Header{}}); err != nil {
+			if d := (*download)(nil); errors.As(err, &d) {
+				err = errNotLive
+			}
 			fail(w, r.Request, err)
 			return
 		}

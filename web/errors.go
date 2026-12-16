@@ -68,6 +68,7 @@ func init() {
 func fail(w http.ResponseWriter, r *http.Request, err error) {
 	var he *HTTPError
 	var rd *redirect
+	var d *download
 	switch {
 	case errors.As(err, &rd):
 		setHeaders(w.Header())
@@ -76,8 +77,11 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.As(err, &he) && he.Status >= 400 && he.Status <= 599:
 		errorPage(w, he.Status, he.Message)
 	default:
-		if he != nil {
+		switch {
+		case he != nil:
 			err = errBadStatus(he.Status)
+		case errors.As(err, &d):
+			err = errDownloadPlace
 		}
 		slog.ErrorContext(r.Context(), "request failed", "err", redact.For(r.Context(), err))
 		errorPage(w, http.StatusInternalServerError, "Something went wrong.")

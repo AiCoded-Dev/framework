@@ -95,6 +95,7 @@ func dispatchCall(ctx context.Context, r *Request, routes []Route, msg reactive.
 func callFailure(ctx context.Context, name string, err error) (int, string) {
 	var he *HTTPError
 	var rd *redirect
+	var d *download
 	switch {
 	case errors.As(err, &he) && he.Status >= 400 && he.Status <= 599:
 		return he.Status, he.Message
@@ -103,6 +104,8 @@ func callFailure(ctx context.Context, name string, err error) (int, string) {
 		return http.StatusGatewayTimeout, "The call took too long."
 	case errors.As(err, &rd):
 		err = errCallRedirect
+	case errors.As(err, &d):
+		err = errDownloadPlace
 	case he != nil:
 		err = errBadStatus(he.Status)
 	}

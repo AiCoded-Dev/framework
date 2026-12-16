@@ -9,21 +9,21 @@ import (
 	"sync"
 )
 
-// minGzip is the size in bytes of the smallest page that is compressed.
+// minGzip is the size in bytes of the smallest body that is compressed.
 const minGzip = 1024
 
 var gzipWriters = sync.Pool{New: func() any { return gzip.NewWriter(nil) }}
 
-// writePage writes body as the 200 answer to r, compressed when the client takes gzip, the body is
-// large enough and gzipSafe allows it.
-func writePage(w http.ResponseWriter, r *Request, body []byte) {
-	if len(body) < minGzip || !acceptsGzip(r.Request) || !gzipSafe(r) {
-		w.WriteHeader(http.StatusOK)
+// writeBody writes body as the answer to r with status, compressed when compress is set, the client
+// takes gzip, the body is large enough and gzipSafe allows it.
+func writeBody(w http.ResponseWriter, r *Request, status int, body []byte, compress bool) {
+	if !compress || len(body) < minGzip || !acceptsGzip(r.Request) || !gzipSafe(r) {
+		w.WriteHeader(status)
 		_, _ = w.Write(body)
 		return
 	}
 	w.Header().Set("Content-Encoding", "gzip")
-	w.WriteHeader(http.StatusOK)
+	w.WriteHeader(status)
 	zw := gzipWriters.Get().(*gzip.Writer)
 	zw.Reset(w)
 	_, _ = zw.Write(body)

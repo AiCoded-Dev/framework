@@ -46,6 +46,7 @@ func TestError(t *testing.T) {
 		{rpc.Error(rpc.NotFound, "no person alice"), "rpc not_found"},
 		{web.Error(403, "alice may not see this"), "HTTP 403"},
 		{web.Redirect("/users/alice"), "web.Redirect"},
+		{web.Download("alice.csv", []byte("alice")), "web.Download"},
 		{fmt.Errorf("query for alice: %w", context.DeadlineExceeded), "context.DeadlineExceeded"},
 		{connect.NewError(connect.CodeNotFound, errors.New("alice/cv.png")), "not_found"},
 		{connect.NewError(connect.CodeFailedPrecondition, errs.New("E-RUN-002", "alice", "update")), "failed_precondition E-RUN-002"},

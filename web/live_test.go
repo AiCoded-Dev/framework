@@ -193,6 +193,15 @@ func TestLiveNotFound(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode, "a plain GET is not a live connection")
 }
 
+func TestLiveRefusesDownload(t *testing.T) {
+	l := captureLogs(t)
+	srv, _ := liveSite(t, func(_, _ *fakeRoute, live *liveRoute) { live.data = Download("a.csv", []byte("a,b")) })
+	_, status, err := dialLive(t, srv, "/admin/live/__ws", "alice:admin", nil)
+	require.Error(t, err)
+	assert.Equal(t, http.StatusBadRequest, status)
+	assert.Empty(t, l.b.String())
+}
+
 // A panic in app code before the upgrade fails the handshake and holds no place.
 func TestLiveSnapshotPanicFailsTheHandshake(t *testing.T) {
 	var live *liveRoute

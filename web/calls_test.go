@@ -122,6 +122,8 @@ func TestCallFailures(t *testing.T) {
 			return nil, errors.New("db password is hunter2")
 		case "redirect":
 			return nil, Redirect("/x")
+		case "returns a download":
+			return nil, Download("a.csv", []byte("a,b"))
 		case "panic":
 			panic("boom")
 		case "unencodable":
@@ -145,6 +147,7 @@ func TestCallFailures(t *testing.T) {
 		{"rk000002", "status", 500, "Something went wrong."},
 		{"rk000002", "leak", 500, "Something went wrong."},
 		{"rk000002", "redirect", 500, "Something went wrong."},
+		{"rk000002", "returns a download", 500, "Something went wrong."},
 		{"rk000002", "panic", 500, "Something went wrong."},
 		{"rk000002", "unencodable", 500, "Something went wrong."},
 		{"rk000002", "encoder panic", 500, "Something went wrong."},
@@ -154,6 +157,10 @@ func TestCallFailures(t *testing.T) {
 		call(t, c, i, tc.routeKey, tc.name, `null`)
 		assert.Equal(t, map[string]any{"t": "fail", "id": float64(i), "status": tc.status, "msg": tc.msg}, readFrame(t, c), tc.name)
 	}
+	l := captureLogs(t)
+	call(t, c, 98, "rk000002", "returns a download", `null`)
+	readFrame(t, c)
+	assert.Contains(t, l.line(t, "page call failed"), "E-WEB-010")
 	call(t, c, 99, "rk000002", "fine", `null`)
 	assert.Equal(t, "result", readFrame(t, c)["t"], "the connection survives failed calls")
 }

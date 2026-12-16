@@ -19,7 +19,8 @@
 // A hook ends a request with [NotFound], [Forbidden], [Error] or [Redirect]. Only the message of
 // an [Error] reaches the viewer. Any other error answers 500 "Something went wrong." and is
 // logged, with its text under aicoded dev in environment `dev` and only its kinds and codes
-// anywhere else. [Redirect] goes only to a path on this site (E-WEB-002).
+// anywhere else. [Redirect] goes only to a path on this site (E-WEB-002). Init<Form>,
+// Process<Form> and Data may also answer with a file that the browser saves: [Download].
 //
 // {{ }} in a template escapes a value for where it lands: text, an attribute or a URL. {{$ }}
 // writes markup as it is and takes only a [SafeHTML], made with [HTMLConst], [EscapeHTML] or
