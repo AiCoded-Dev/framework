@@ -24,8 +24,8 @@ type fileType struct {
 	compress    bool
 }
 
-// fileTypes holds the types of downloads by extension. None is a type that a browser runs or shows
-// as a page; any other extension is otherFile.
+// fileTypes holds the types of downloads by extension. None is a type that a page can load as a
+// script or a style; any other extension is otherFile.
 var fileTypes = map[string]fileType{
 	".csv":  {"text/csv; charset=utf-8", true},
 	".txt":  {"text/plain; charset=utf-8", true},
@@ -57,7 +57,8 @@ func init() {
 
 // Download ends the request with data as a file that the browser saves as name. A page's Data,
 // Init<Form> and Process<Form> may return it; the page's access rules and Guards have run by
-// then. From a Guard, a DefaultRoute or a page call it is E-WEB-010, with 500.
+// then. Returned from a Guard, a DefaultRoute or a page call, or while a template renders, it is
+// E-WEB-010, with 500.
 //
 // The file is always saved and never shown. Its type comes from the extension of name: .csv, .txt,
 // .ics, .json, .pdf, .zip, .xlsx, .docx, .png, .jpg, .jpeg, .gif and .webp have their own, and any

@@ -91,7 +91,8 @@ func (m *mux) serveLive(w http.ResponseWriter, r *Request, routes []Route, paren
 	states = page(routes, states)
 	for _, s := range states {
 		if err := s.Data(ctx, r, headerWriter{h: http.Header{}}); err != nil {
-			if d := (*download)(nil); errors.As(err, &d) {
+			var d *download
+			if errors.As(err, &d) {
 				err = errNotLive
 			}
 			fail(w, r.Request, err)
