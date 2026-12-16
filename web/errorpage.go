@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"path"
 	"runtime/debug"
+	"sync"
 	"time"
 
 	"aicoded.dev/framework/internal/errs"
@@ -39,9 +40,10 @@ type ErrorPage interface{ NewState() ErrorState }
 
 // ErrorState is the error page's part of one answer. Generated states embed Frame.
 type ErrorState interface {
-	// Data gets the request without its body and its form. Its viewer is that of the page that
-	// failed: no one on a public page, and the signed-in one after a 403. With Write it has
-	// 2 seconds, and an error, a panic or more time is E-WEB-011, with the built-in error page.
+	// Data gets the request without its body and its form. There is no viewer on a public page and
+	// on a path that matches no page, even for an employee who is signed in; on any other page it
+	// is the signed-in one, also after a 403. With Write it has 2 seconds, and an error, a panic or
+	// more time is E-WEB-011, with the built-in error page.
 	Data(ctx context.Context, r *Request, f Failure) error
 	Write(w io.Writer) error
 }
@@ -72,17 +74,11 @@ func (m *mux) fail(w http.ResponseWriter, r *Request, err error) {
 	writeBody(w, r, status, body, true)
 }
 
-// rendered is the markup of an error page or, when reason is set, the log attributes that say why
-// there is none.
-type rendered struct {
-	body   []byte
-	reason []any
-}
-
 // renderError returns the app's error page for f, the failure of r. When it fails, it logs
-// E-WEB-011, unless the visitor went away first.
+// E-WEB-011 once, unless it failed only because the visitor went away.
 func (m *mux) renderError(r *Request, f Failure) (body []byte, ok bool) {
-	ctx, cancel := context.WithTimeout(r.Context(), errorPageTime)
+	visitor := r.Context()
+	ctx, cancel := context.WithTimeout(visitor, errorPageTime)
 	defer cancel()
 	// A hook that outlives its time shares nothing with the server, which goes on with the request.
 	hr := r.Clone(ctx)
@@ -90,11 +86,25 @@ func (m *mux) renderError(r *Request, f Failure) (body []byte, ok bool) {
 	hr.Form, hr.PostForm, hr.MultipartForm = nil, nil, nil
 	er := &Request{Request: hr, params: r.params, session: r.session, viewer: r.viewer, public: r.public}
 
+	var once sync.Once
+	failed := func(reason ...any) {
+		once.Do(func() { slog.ErrorContext(ctx, "error page failed", append([]any{"err", errErrorPage}, reason...)...) })
+	}
+	endedWith := func(err error) {
+		if visitor.Err() == nil || !errors.Is(err, context.Canceled) {
+			failed("reason", redact.For(ctx, err))
+		}
+	}
+	type rendered struct {
+		body []byte
+		ok   bool
+	}
 	done := make(chan rendered, 1)
 	go func() {
 		defer func() {
 			if v := recover(); v != nil {
-				done <- rendered{reason: []any{"value", redact.ValueFor(ctx, v), "stack", string(debug.Stack())}}
+				failed("value", redact.ValueFor(ctx, v), "stack", string(debug.Stack()))
+				done <- rendered{}
 			}
 		}()
 		s := m.errorPage.NewState()
@@ -104,25 +114,17 @@ func (m *mux) renderError(r *Request, f Failure) (body []byte, ok bool) {
 			err = s.Write(&b)
 		}
 		if err != nil {
-			done <- rendered{reason: []any{"reason", redact.For(ctx, err)}}
-			return
+			endedWith(err)
 		}
-		done <- rendered{body: b.Bytes()}
+		done <- rendered{b.Bytes(), err == nil}
 	}()
-
-	var p rendered
 	select {
-	case p = <-done:
+	case p := <-done:
+		return p.body, p.ok
 	case <-ctx.Done():
-		p.reason = []any{"reason", redact.For(ctx, ctx.Err())}
+		endedWith(ctx.Err())
+		return nil, false
 	}
-	if p.reason == nil {
-		return p.body, true
-	}
-	if r.Context().Err() == nil {
-		slog.ErrorContext(ctx, "error page failed", append([]any{"err", errErrorPage}, p.reason...)...)
-	}
-	return nil, false
 }
 
 // recoverPage, deferred, answers a panic of a page with 500 on the app's error page, and logs it.

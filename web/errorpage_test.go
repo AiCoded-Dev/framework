@@ -19,6 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"aicoded.dev/framework/auth"
+	"aicoded.dev/framework/internal/identity"
 )
 
 // secret stands for an internal detail in an error or a panic.
@@ -173,7 +174,7 @@ func TestErrorPageFails(t *testing.T) {
 		"a broken template": {page: fakeErrorPage{write: errors.New(secret)}},
 		"no end": {takes: 2 * time.Second, page: fakeErrorPage{data: func(context.Context, *Request) error {
 			<-answered
-			return nil
+			return errors.New(secret)
 		}}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -199,16 +200,30 @@ func TestErrorPageFails(t *testing.T) {
 }
 
 func TestErrorPageVisitorGone(t *testing.T) {
-	l := captureLogs(t)
-	r := get("/nowhere")
-	gone, leave := context.WithCancel(r.Context())
-	w := answer(errorSite(&fakeErrorPage{data: func(ctx context.Context, _ *Request) error {
-		leave()
-		<-ctx.Done()
-		return ctx.Err()
-	}}, &fakeRoute{}), r.WithContext(gone))
-	assert.Equal(t, http.StatusNotFound, w.Code)
-	assert.Empty(t, l.text())
+	for name, c := range map[string]struct {
+		after func(ctx context.Context) error
+		lines int
+	}{
+		"the context's error": {context.Context.Err, 0},
+		"its own error":       {func(context.Context) error { return errors.New(secret) }, 1},
+		"a panic":             {func(context.Context) error { panic(secret) }, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := captureLogs(t)
+			synctest.Test(t, func(t *testing.T) {
+				r := get("/nowhere")
+				gone, leave := context.WithCancel(r.Context())
+				w := answer(errorSite(&fakeErrorPage{data: func(ctx context.Context, _ *Request) error {
+					leave()
+					<-ctx.Done()
+					return c.after(ctx)
+				}}, &fakeRoute{}), r.WithContext(gone))
+				assert.Equal(t, http.StatusNotFound, w.Code)
+			})
+			assert.Equal(t, c.lines, strings.Count(l.text(), `msg="error page failed"`))
+			assert.NotContains(t, l.text(), secret)
+		})
+	}
 }
 
 func TestFailurePath(t *testing.T) {
@@ -219,10 +234,17 @@ func TestFailurePath(t *testing.T) {
 }
 
 func TestErrorPageViewer(t *testing.T) {
-	h := errorSite(&fakeErrorPage{}, &fakeRoute{data: NotFound()})
-	for target, want := range map[string]string{"/admin": "alice", "/nowhere": "alice", "/book": ""} {
-		_, subject, _ := strings.Cut(answer(h, request(http.MethodGet, target, "alice", nil)).Body.String(), target+"|")
+	var token, csrf string
+	h := errorSite(&fakeErrorPage{data: func(ctx context.Context, r *Request) error {
+		token, csrf = identity.Token(ctx), r.CSRFToken()
+		return nil
+	}}, &fakeRoute{data: NotFound()})
+	for target, want := range map[string]string{"/admin": "alice", "/nowhere": "", "/book": ""} {
+		w := answer(h, withToken(request(http.MethodGet, target, "alice", nil)))
+		_, subject, _ := strings.Cut(w.Body.String(), target+"|")
 		assert.Equal(t, want, subject, target)
+		assert.Equal(t, want != "", token != "", "the viewer's token on %s", target)
+		assert.Equal(t, want != "", csrf != "", "the form token on %s", target)
 	}
 }
 

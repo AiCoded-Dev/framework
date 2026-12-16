@@ -8,4 +8,5 @@ for a panic, with the text of the error only under `aicoded dev` in environment 
 
 **Fix:** make `Data` in `errorpage/dataprovider.go` return nil within 2 seconds, and keep what can
 fail out of `errorpage/index.html`. When `Data` reads something that may be missing or slow, such as
-the database, use the `ctx` it got, log the error, leave the value empty and return nil.
+the database, log the error, leave the value empty and return nil. Everything `Data` waits for must
+get its `ctx`: work that ignores it goes on after the answer, once for every request that fails.

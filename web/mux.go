@@ -180,7 +180,7 @@ func (m *mux) ServeHTTP(w http.ResponseWriter, hr *http.Request) {
 	p, live := strings.CutSuffix(hr.URL.Path, liveSuffix)
 	routes, params, parent, ok := m.match(p)
 	public := ok && publicPath(routes)
-	if public {
+	if public || !ok {
 		v = identity.Identity{}
 		hr = hr.WithContext(identity.WithToken(identity.With(hr.Context(), v), ""))
 	}
