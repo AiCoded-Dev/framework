@@ -100,6 +100,8 @@ type gen struct {
 	routes map[string]*Route
 	// errorPage is the app's error page, or nil. It is not one of routes.
 	errorPage *Route
+	// warnings holds the warnings of the run besides those of the assets.
+	warnings []string
 	// manifest is the permission list to write, or nil when it stays as it is.
 	manifest []byte
 	// accessFrom maps each key of the access section to the template it is written from, as

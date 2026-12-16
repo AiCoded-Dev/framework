@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -32,7 +33,12 @@ var errorHook = hook{
 // parse, and every problem of its folder.
 func discoverErrorPage(app App, image func(routeDir, src string) (string, error)) (*Route, Diagnostics, error) {
 	dir := filepath.Join(app.Dir, errorPath)
-	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+	st, err := os.Lstat(dir)
+	switch {
+	case err == nil && st.Mode()&fs.ModeSymlink != 0:
+		return nil, Diagnostics{errs.At(errorPath, "E-GEN-059", errorPath+" is a symbolic link, which the generator does not follow",
+			"make "+errorPath+" a folder of the app, not a symbolic link")}, nil
+	case err != nil || !st.IsDir():
 		return nil, nil, nil
 	}
 	r, err := parseRoute(errorPath, dir, image)
@@ -54,7 +60,8 @@ func discoverErrorPage(app App, image func(routeDir, src string) (string, error)
 		return nil, nil, err
 	}
 	for _, pos := range guards {
-		diags = append(diags, diag(pos, "E-GEN-059", "Guard is never called: the error page shows to everyone who gets an error"))
+		diags = append(diags, errs.At(pos, "E-GEN-059", "Guard is never called on the error page",
+			"remove the Guard method: everyone who was refused sees the error page, so it can refuse no one"))
 	}
 	return r, diags, nil
 }
@@ -165,11 +172,22 @@ func (g *gen) errorRoute() ([]byte, error) {
 	return code, nil
 }
 
-// dropErrorPage makes the generated code of an error page that is gone stale.
+// dropErrorPage makes the generated code of an error page that is gone stale, and warns of a data
+// provider left without its template.
 func (g *gen) dropErrorPage() {
-	rel := path.Join(errorPath, routeFile)
-	data, err := os.ReadFile(filepath.Join(g.app.Dir, errorPath, routeFile))
+	dir := filepath.Join(g.app.Dir, errorPath)
+	if st, err := os.Lstat(dir); err != nil || !st.IsDir() {
+		return
+	}
+	data, err := os.ReadFile(filepath.Join(dir, routeFile))
 	if err == nil && bytes.HasPrefix(data, []byte(header)) {
-		g.stale = append(g.stale, rel)
+		g.stale = append(g.stale, path.Join(errorPath, routeFile))
+	}
+	_, gone := os.Stat(filepath.Join(dir, "index.html"))
+	_, left := os.Stat(filepath.Join(dir, "dataprovider.go"))
+	if errors.Is(gone, fs.ErrNotExist) && left == nil {
+		provider := path.Join(errorPath, "dataprovider.go")
+		g.warnings = append(g.warnings, provider+":1: "+templateFile(errorPath)+" is gone, and "+provider+
+			" does not build without it: delete the folder "+errorPath+", or put index.html back")
 	}
 }

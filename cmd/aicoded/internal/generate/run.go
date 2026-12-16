@@ -37,7 +37,8 @@ type Result struct {
 	// files, the built assets and the snapshot of the functions the app serves, relative to the
 	// app folder, slash-separated and sorted. Every other file of the app is hand-written.
 	Files []string
-	// Warnings are the esbuild warnings, each "<file>:<line>: <text>".
+	// Warnings are the esbuild warnings and what is left of an error page that is gone, each
+	// "<file>:<line>: <text>".
 	Warnings []string
 	// Routes lists every page and layout of the app, sorted by URL pattern.
 	Routes []RouteInfo
@@ -56,7 +57,7 @@ func Run(dir string, opts Options) (Result, error) {
 	}
 	g := newGen(app)
 	res, err := g.run(opts)
-	res.Warnings = g.assets.warnings
+	res.Warnings = append(g.assets.warnings, g.warnings...)
 	return res, err
 }
 

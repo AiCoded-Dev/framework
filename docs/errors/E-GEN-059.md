@@ -18,5 +18,9 @@ error as `failure`:
 `failure` has the fields `Status`, `Title`, `Message` and `Path`. A variable of the error page cannot
 have that name: E-GEN-042.
 
+`errorpage` itself must be a folder of the app. A symbolic link with that name is refused too, since
+the generator neither follows it nor writes through it.
+
 **Fix:** keep `<ssr:var>`, `ssr:if`, `ssr:for` and `<ssr:assets/>` in `errorpage/index.html`, and move
-the rest to a page under `pages/`
+the rest to a page under `pages/`; remove a `Guard` method; make a linked `errorpage` a folder of the
+app

@@ -94,7 +94,7 @@ func (a *assets) image(routeDir, src string) (string, error) {
 	}
 	rel, ok := a.local(resolved)
 	if !ok {
-		return "", diag("", "E-GEN-035", "the image %s is outside the app's pages/ and assets/ folders and its errorpage/", src)
+		return "", diag("", "E-GEN-035", "the image %s is outside the app's pages/, errorpage/ and assets/ folders", src)
 	}
 	if st, err := os.Stat(resolved); err != nil || !st.Mode().IsRegular() {
 		return "", diag("", "E-GEN-035", "the image %s is not a file", src)
@@ -375,7 +375,7 @@ func (a *assets) load(args api.OnLoadArgs) (api.OnLoadResult, error) {
 		if rel, ok := a.appRel(resolved); ok {
 			name = rel
 		}
-		return api.OnLoadResult{}, fmt.Errorf("%s is outside the app's pages/ and assets/ folders and its errorpage/", name)
+		return api.OnLoadResult{}, fmt.Errorf("%s is outside the app's pages/, errorpage/ and assets/ folders", name)
 	case slices.ContainsFunc(strings.Split(rel, "/"), func(e string) bool { return strings.EqualFold(e, "node_modules") }):
 		return api.OnLoadResult{}, fmt.Errorf("%s is in a node_modules folder: scripts import only files of the app", rel)
 	case path.Base(rel) == "reactive_gen.ts":

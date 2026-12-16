@@ -134,15 +134,15 @@ func TestAssetsStayInTheApp(t *testing.T) {
 	for name, c := range map[string]problem{
 		"absolute import": {func(t *testing.T, dir string) {
 			write(t, dir, "pages/notes/index.ts", `import s from "`+filepath.ToSlash(filepath.Join(outside, "secret.json"))+`"; console.log(s);`)
-		}, "pages/notes/index.ts:1:", "secret.json is outside the app's pages/ and assets/ folders"},
+		}, "pages/notes/index.ts:1:", "secret.json is outside the app's pages/, errorpage/ and assets/ folders"},
 		"import through a link": {func(t *testing.T, dir string) {
 			link(t, dir, "pages/notes/s.json", filepath.Join(outside, "secret.json"))
 			write(t, dir, "pages/notes/index.ts", `import s from "./s.json"; console.log(s);`)
-		}, "pages/notes/index.ts:1:", "secret.json is outside the app's pages/ and assets/ folders"},
+		}, "pages/notes/index.ts:1:", "secret.json is outside the app's pages/, errorpage/ and assets/ folders"},
 		"import outside pages": {func(t *testing.T, dir string) {
 			write(t, dir, "lib.ts", `export const x = 1;`)
 			write(t, dir, "pages/notes/index.ts", `import { x } from "../../lib"; console.log(x);`)
-		}, "pages/notes/index.ts:1:", ": lib.ts is outside the app's pages/ and assets/ folders"},
+		}, "pages/notes/index.ts:1:", ": lib.ts is outside the app's pages/, errorpage/ and assets/ folders"},
 		"package import": {func(t *testing.T, dir string) {
 			write(t, dir, "pages/notes/node_modules/lodash/index.js", `export default 1;`)
 			write(t, dir, "pages/notes/index.ts", `import x from "lodash"; console.log(x);`)
@@ -174,10 +174,10 @@ func TestAssetsStayInTheApp(t *testing.T) {
 		"image through a link": {func(t *testing.T, dir string) {
 			link(t, dir, "pages/empty/x.png", filepath.Join(outside, "x.png"))
 			write(t, dir, "pages/empty/index.html", `<img src="x.png" alt="">`)
-		}, "pages/empty/index.html:1", "the image x.png is outside the app's pages/ and assets/ folders"},
+		}, "pages/empty/index.html:1", "the image x.png is outside the app's pages/, errorpage/ and assets/ folders"},
 		"image outside pages": {func(t *testing.T, dir string) {
 			write(t, dir, "pages/empty/index.html", `<img src="../../go.mod" alt="">`)
-		}, "pages/empty/index.html:1", "the image ../../go.mod is outside the app's pages/ and assets/ folders"},
+		}, "pages/empty/index.html:1", "the image ../../go.mod is outside the app's pages/, errorpage/ and assets/ folders"},
 		"folder as image": {func(t *testing.T, dir string) {
 			write(t, dir, "pages/empty/index.html", `<img src="/assets/" alt="">`)
 		}, "pages/empty/index.html:1", "the image /assets/ is not a file"},

@@ -79,6 +79,7 @@ func TestErrorPageCode(t *testing.T) {
 }
 
 func TestErrorPageRefused(t *testing.T) {
+	var guard string // the fix of the Guard method
 	problems := func(files map[string]string) []string {
 		files["pages/index.html"] = doc(`<ssr:access role="*"/>`)
 		_, err := Run(newApp(t, files).Dir, Options{})
@@ -87,6 +88,9 @@ func TestErrorPageRefused(t *testing.T) {
 		var out []string
 		for _, e := range d {
 			out = append(out, e.Pos+" "+e.Code)
+			if strings.HasPrefix(e.Pos, "errorpage/dataprovider.go:") {
+				guard = e.Fix
+			}
 		}
 		return out
 	}
@@ -124,12 +128,33 @@ func (*DP) Guard() {}
 `,
 		"pages/broken/index.html": `<p style="x"></p>`,
 	}))
+	assert.Equal(t, "remove the Guard method: everyone who was refused sees the error page, so it can refuse no one", guard)
 	assert.Equal(t, []string{"errorpage/index.html:1 E-GEN-050"}, problems(map[string]string{
 		"errorpage/index.html": doc(`<p>x</p>`),
 		"errorpage/index.css":  `p { color: red; }`,
 	}))
 	assert.Equal(t, []string{"errorpage/index.html:1 E-GEN-052"}, problems(map[string]string{"errorpage/index.html": `<p>x</p>`}))
 	assert.Equal(t, []string{"errorpage/index.html:1 E-GEN-035"}, problems(map[string]string{"errorpage/index.html": doc(`<img src="../go.mod" alt="">`)}))
+}
+
+// The generator never writes through a link, so a linked errorpage/ is refused as a whole.
+func TestErrorPageLinked(t *testing.T) {
+	dir := plainApp(t)
+	write(t, dir, "_hidden/index.html", doc(`<p>x</p>`))
+	write(t, dir, "_hidden/route_gen.go", header+"package errorpage\n")
+	if err := os.Symlink("_hidden", filepath.Join(dir, errorPath)); err != nil {
+		t.Skip("cannot create symbolic links:", err)
+	}
+	before := listTree(t, filepath.Join(dir, "_hidden"))
+
+	err := Generate(dir)
+	require.ErrorContains(t, err, "errorpage: E-GEN-059: errorpage is a symbolic link")
+	require.ErrorContains(t, err, "fix: make errorpage a folder of the app, not a symbolic link")
+	assert.NoFileExists(t, filepath.Join(dir, "pages", "handler_gen.go"))
+
+	require.NoError(t, os.RemoveAll(filepath.Join(dir, "pages")))
+	require.NoError(t, Generate(dir), "an app without pages has no error page")
+	assert.Equal(t, before, listTree(t, filepath.Join(dir, "_hidden")), "nothing is written or removed through the link")
 }
 
 func TestErrorPageIsNoPage(t *testing.T) {
@@ -164,19 +189,25 @@ func TestErrorPageGone(t *testing.T) {
 	assert.NotEqual(t, handler, read(t, dir, "pages/handler_gen.go"))
 	require.NoError(t, os.Remove(filepath.Join(dir, "errorpage", "index.html")))
 
-	_, err := Run(dir, Options{Frozen: true})
+	left := []string{"errorpage/dataprovider.go:1: errorpage/index.html is gone, and errorpage/dataprovider.go does not build without it: " +
+		"delete the folder errorpage, or put index.html back"}
+	res, err := Run(dir, Options{Frozen: true})
 	require.ErrorContains(t, err, errorRoute+" should not exist")
-	res, err := Run(dir, Options{})
+	assert.Equal(t, left, res.Warnings)
+	res, err = Run(dir, Options{})
 	require.NoError(t, err)
+	assert.Equal(t, left, res.Warnings)
 	assert.False(t, res.ErrorPage)
 	assert.Equal(t, []string{errorRoute, "pages/handler_gen.go"}, res.Changed)
 	_, err = os.Stat(filepath.Join(dir, filepath.FromSlash(errorRoute)))
 	require.ErrorIs(t, err, fs.ErrNotExist)
 	assert.Equal(t, handler, read(t, dir, "pages/handler_gen.go"))
 
+	require.NoError(t, os.Remove(filepath.Join(dir, "errorpage", "dataprovider.go")))
 	write(t, dir, errorRoute, "package errorpage\n")
 	res, err = Run(dir, Options{})
 	require.NoError(t, err)
+	assert.Empty(t, res.Warnings)
 	assert.Empty(t, res.Changed)
 	assert.Equal(t, "package errorpage\n", read(t, dir, errorRoute), "a hand-written file stays")
 }
