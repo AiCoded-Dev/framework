@@ -76,7 +76,7 @@ Data(ctx context.Context, r *web.Request, f web.Failure, data *RouteData) error
 | `Status` | the status of the answer, from 400 to 599 |
 | `Title` | the status in words, such as `Not Found`, or `""` for a status that has none |
 | `Message` | the message of `web.Error`, or the framework's own; "Something went wrong." for any other error |
-| `Path` | the path the request asked for, which starts with exactly one `/` |
+| `Path` | the path the request asked for, decoded, which starts with exactly one `/`. It is text to show: a link made of it leads elsewhere on the site when the path held an escaped `?`, `#` or `%` |
 
 There is no `web.ResponseWriter`: the answer has the status of the error and `Cache-Control:
 no-store`. `r` has neither the body nor the form of the request. On a public page, and on a path

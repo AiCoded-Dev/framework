@@ -172,8 +172,8 @@ func (g *gen) errorRoute() ([]byte, error) {
 	return code, nil
 }
 
-// dropErrorPage makes the generated code of an error page that is gone stale, and warns of a data
-// provider left without its template.
+// dropErrorPage makes the generated code of an error page that is gone stale, and warns of a
+// template left without pages/ and of a data provider left without its template.
 func (g *gen) dropErrorPage() {
 	dir := filepath.Join(g.app.Dir, errorPath)
 	if st, err := os.Lstat(dir); err != nil || !st.IsDir() {
@@ -185,7 +185,10 @@ func (g *gen) dropErrorPage() {
 	}
 	_, gone := os.Stat(filepath.Join(dir, "index.html"))
 	_, left := os.Stat(filepath.Join(dir, "dataprovider.go"))
-	if errors.Is(gone, fs.ErrNotExist) && left == nil {
+	switch {
+	case gone == nil:
+		g.warnings = append(g.warnings, templatePos(errorPath)+": the app has no pages/, and the error page needs it: delete the folder "+errorPath)
+	case errors.Is(gone, fs.ErrNotExist) && left == nil:
 		provider := path.Join(errorPath, "dataprovider.go")
 		g.warnings = append(g.warnings, provider+":1: "+templateFile(errorPath)+" is gone, and "+provider+
 			" does not build without it: delete the folder "+errorPath+", or put index.html back")

@@ -219,4 +219,5 @@ func TestErrorPageWithoutPages(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, res.ErrorPage)
 	assert.Equal(t, []string{errorRoute}, res.Changed)
+	assert.Equal(t, []string{"errorpage/index.html:1: the app has no pages/, and the error page needs it: delete the folder errorpage"}, res.Warnings)
 }

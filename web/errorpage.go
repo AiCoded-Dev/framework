@@ -31,7 +31,9 @@ type Failure struct {
 	// Message is the message of the [Error] that ended the request, or the framework's own. It is
 	// "Something went wrong." for any other error, whose text only the log holds.
 	Message string
-	// Path is the path the request asked for, cleaned, so that it starts with exactly one "/".
+	// Path is the path the request asked for, decoded and cleaned, so that it starts with exactly
+	// one "/". It is text to show: a link made of it leads elsewhere on the site when the path held
+	// an escaped ?, # or %.
 	Path string
 }
 
