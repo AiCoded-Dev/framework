@@ -54,8 +54,11 @@ func (a *assetServer) serve(w http.ResponseWriter, r *http.Request, name string)
 		fail(w, r, Error(http.StatusMethodNotAllowed, "Assets can only be read."))
 		return
 	}
-	f := a.load(name)
-	if f == nil || strings.HasPrefix(name, rootDir) {
+	var f *asset
+	if !strings.HasPrefix(name, rootDir) {
+		f = a.load(name)
+	}
+	if f == nil {
 		fail(w, r, NotFound())
 		return
 	}

@@ -78,4 +78,5 @@ func TestRootFileIsNoAsset(t *testing.T) {
 	for _, name := range []string{"root/robots.txt", "root/favicon.ico", "root%2Frobots.txt"} {
 		assert.Equal(t, http.StatusNotFound, getAsset(t, h, http.MethodGet, name, nil).Code, name)
 	}
+	assert.Empty(t, h.(*mux).assets.files, "a refused name is not loaded")
 }

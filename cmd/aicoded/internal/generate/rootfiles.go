@@ -3,6 +3,7 @@ package generate
 import (
 	"bytes"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -15,15 +16,17 @@ import (
 // rootFile is a file of pages/ that the app serves at the site's root.
 type rootFile struct {
 	name string
-	max  int64
+	// max is the size limit in bytes, limit the same as people read it.
+	max   int64
+	limit string
 	// valid reports whether the content is of the file's kind, which kind names.
 	valid func([]byte) bool
 	kind  string
 }
 
 var rootFileKinds = []rootFile{
-	{"robots.txt", 500 << 10, utf8.Valid, "UTF-8 text"},
-	{"favicon.ico", 1 << 20, func(data []byte) bool { return bytes.HasPrefix(data, []byte{0, 0, 1, 0}) }, "an ICO file"},
+	{"robots.txt", 500 << 10, "500 KiB", utf8.Valid, "UTF-8 text"},
+	{"favicon.ico", 1 << 20, "1 MiB", func(data []byte) bool { return bytes.HasPrefix(data, []byte{0, 0, 1, 0}) }, "an ICO file"},
 }
 
 // rootFiles returns the content of the app's pages/robots.txt and pages/favicon.ico, those it has,
@@ -62,23 +65,24 @@ func (f rootFile) read(app App) ([]byte, *errs.Error) {
 	if err != nil {
 		return refuse("cannot be read, or is a link to a file that is not there")
 	}
-	if in, err := filepath.Rel(filepath.Join(root, "pages"), resolved); err != nil || !filepath.IsLocal(in) {
+	if to, err := filepath.Rel(filepath.Join(root, "pages"), resolved); err != nil || !filepath.IsLocal(to) {
 		return refuse("is a link to a file outside pages/")
 	}
-	st, err := os.Stat(resolved)
-	switch {
-	case err != nil:
-		return refuse("cannot be read")
-	case !st.Mode().IsRegular():
+	if st, err := os.Stat(resolved); err != nil || !st.Mode().IsRegular() {
 		return refuse("is not a file")
-	case st.Size() > f.max:
-		return refuse("has %d bytes, more than %d KiB", st.Size(), f.max>>10)
 	}
-	data, err := os.ReadFile(resolved)
+	in, err := os.Open(resolved)
 	if err != nil {
 		return refuse("cannot be read")
 	}
-	if !f.valid(data) {
+	defer func() { _ = in.Close() }()
+	data, err := io.ReadAll(io.LimitReader(in, f.max+1))
+	switch {
+	case err != nil:
+		return refuse("cannot be read")
+	case int64(len(data)) > f.max:
+		return refuse("is larger than %s", f.limit)
+	case !f.valid(data):
 		return refuse("is not %s", f.kind)
 	}
 	return data, nil

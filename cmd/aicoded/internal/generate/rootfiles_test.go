@@ -93,6 +93,15 @@ func TestRootFilesRefused(t *testing.T) {
 	}
 }
 
+func TestRootFileTooLarge(t *testing.T) {
+	dir := plainApp(t)
+	write(t, dir, "pages/robots.txt", strings.Repeat("#", 500<<10+1))
+	write(t, dir, "pages/favicon.ico", icoStart+strings.Repeat("x", 1<<20))
+	err := Generate(dir)
+	require.ErrorContains(t, err, "pages/robots.txt is larger than 500 KiB")
+	require.ErrorContains(t, err, "pages/favicon.ico is larger than 1 MiB")
+}
+
 func TestRootFileGone(t *testing.T) {
 	dir := plainApp(t)
 	write(t, dir, "pages/robots.txt", "User-agent: *\n")
