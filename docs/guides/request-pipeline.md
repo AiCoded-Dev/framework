@@ -97,8 +97,10 @@ a check, a hook or the render ended the request with an error
 - Its `Data` gets the request without its body and form. There is no viewer on a public page and on
   a path that matches no page; on any other page it is the signed-in one, also after a 403.
 - No layout is around it, since a layout's `Data` may be what failed.
-- Everything its `Data` waits for must get its `ctx`, which ends after the 2 seconds. Work that
-  ignores it goes on after the answer, once for every request that fails.
+- Its `Data` cannot reach the app's data: no database, file store, setting, secret, mail, outside
+  service or other app (E-LINT-015). It works with the error, the request, the viewer and constants
+  of the app. Its `ctx` ends after the 2 seconds; work that ignores it goes on after the answer, once
+  for every request that fails.
 
 ## Posting a form
 

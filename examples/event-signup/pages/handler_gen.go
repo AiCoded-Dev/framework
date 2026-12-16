@@ -21,5 +21,5 @@ func NewHandler(d *deps.Deps) http.Handler {
 		"/admin":     routeAdmin.NewRoute(routeAdmin.NewDP(d)),
 		"/admin/csv": routeAdminCsv.NewRoute(routeAdminCsv.NewDP(d)),
 		"/signup":    routeSignup.NewRoute(routeSignup.NewDP(d)),
-	}, web.Options{Assets: assets, ErrorPage: errorpage.NewRoute(errorpage.NewDP(d))})
+	}, web.Options{Assets: assets, ErrorPage: errorpage.NewRoute(errorpage.NewDP())})
 }

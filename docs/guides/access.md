@@ -209,9 +209,10 @@ no roles or groups. A record a visitor writes has no owner. So:
   no page public and need no approval card. `robots.txt` only asks crawlers to stay away; it
   protects nothing. See [assets](assets.md).
 - The app's error page, in `errorpage/`, shows to anyone who gets an error, so the same holds for it
-  as for a public layout: show nothing on it that not everyone may see. On a public page, and on a
-  path that matches no page, it has no viewer; after a 403 on a page behind sign-in,
-  `auth.Viewer(ctx)` is the employee who was refused.
+  as for a public layout: show nothing on it that not everyone may see. No access rule or approval
+  card covers it, so it cannot reach the app's database, files, settings or any other data
+  (E-LINT-015). On a public page, and on a path that matches no page, it has no viewer; after a 403
+  on a page behind sign-in, `auth.Viewer(ctx)` is the employee who was refused.
 - A page that answers with a file, `web.Download`, is a page like any other: its access rules and
   `Guard`s decide who gets the file, and a new one that is public needs an approval card.
 

@@ -61,7 +61,8 @@ saves, `web.Download("report.csv", data)`.
 
 Next to the page folders, `pages/robots.txt` and `pages/favicon.ico` are served at `/robots.txt` and
 `/favicon.ico`. A folder `errorpage/` next to `pages/` holds the app's own error page, which shows
-in place of a page that ended with an error; without it the framework's shows.
+in place of a page that ended with an error; without it the framework's shows. Everyone may get it,
+so it cannot reach the app's data (E-LINT-015).
 
 ## Generated files
 

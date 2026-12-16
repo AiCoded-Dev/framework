@@ -81,7 +81,9 @@ Data(ctx context.Context, r *web.Request, f web.Failure, data *RouteData) error
 There is no `web.ResponseWriter`: the answer has the status of the error and `Cache-Control:
 no-store`. `r` has neither the body nor the form of the request. On a public page, and on a path
 that matches no page, `auth.Viewer(ctx)` is no one, even for an employee who is signed in. `Path` is
-data from the request, so logging it is E-LINT-008. See [routing](routing.md).
+data from the request, so logging it is E-LINT-008. `NewDP()` of the error page takes no
+`*deps.Deps`, and `Data` has only the error, the request, the viewer and constants of the app: an
+import that reaches the app's data is E-LINT-015. See [routing](routing.md).
 
 ### Safe markup
 

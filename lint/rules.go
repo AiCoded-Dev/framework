@@ -115,6 +115,13 @@ var rules = []Rule{
 		Fix:   "check viewer.Authenticated() first: allow with viewer.Authenticated() && viewer.Subject == owner, refuse with !viewer.Authenticated() || viewer.Subject != owner, or return before the comparison when !viewer.Authenticated(); the same for viewer.Name",
 		Also:  []string{usedFix},
 	},
+	{
+		Code:  "E-LINT-015",
+		Title: "app data on the error page",
+		Dont:  "Import, in errorpage/, database/sql or a building block other than web, auth and telemetry, or a package of the app that imports one of these, directly or through other packages of the app, such as deps.",
+		Do:    "Fill the error page from the error, the request, the viewer and constants of the app, such as a phone number or the texts of each language in a package of their own.",
+		Fix:   "remove the import, and take the value from the error, the request, the viewer or a constant in a package of the app that imports no building block and no database/sql, as tasks/own-error-page shows",
+	},
 }
 
 // outboundFix is the fix of E-LINT-009 for an HTTP client of the app's own.

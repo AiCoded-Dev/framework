@@ -78,6 +78,7 @@ Downloads, root files and the app's error page use these codes:
 - E-WEB-011: the app's error page in `errorpage/` that failed or took longer than 2 seconds.
 - E-GEN-058: a `pages/robots.txt` or `pages/favicon.ico` that cannot be served.
 - E-GEN-059: what only a page can have, such as a form or an access rule, on the error page.
+- E-LINT-015: an import in `errorpage/` that reaches the app's data.
 
 Signing in to the platform uses these codes:
 

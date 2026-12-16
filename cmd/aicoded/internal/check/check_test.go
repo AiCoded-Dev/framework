@@ -236,6 +236,7 @@ import (
 	"context"
 	"os/exec"
 
+	_ "aicoded.dev/framework/secrets"
 	"aicoded.dev/framework/web"
 )
 
@@ -254,7 +255,10 @@ func (p *DP) Data(ctx context.Context, _ *web.Request, _ web.Failure, _ *RouteDa
 	r, err := Run(t.Context(), root, Options{FrameworkDir: checkout(t)})
 	require.NoError(t, err)
 	assert.Contains(t, r.Apps[0].Changed, "errorpage/route_gen.go")
-	assert.Equal(t, []brief{{"shop", "E-LINT-001", "errorpage/dataprovider.go:5"}}, briefs(r.Apps[0].Problems), "and nothing in the generated file")
+	assert.Equal(t, []brief{
+		{"shop", "E-LINT-001", "errorpage/dataprovider.go:5"},
+		{"shop", "E-LINT-015", "errorpage/dataprovider.go:7"},
+	}, briefs(r.Apps[0].Problems), "and nothing in the generated file")
 }
 
 func TestCheckLintTemplateLogs(t *testing.T) {

@@ -67,6 +67,9 @@ func TestErrorPageBuilds(t *testing.T) {
 		assert.True(t, res.ErrorPage)
 		assert.Contains(t, read(t, dir, "errorpage/dataprovider.go"),
 			"Data(ctx context.Context, r *web.Request, f web.Failure, data *RouteData) error {\n\treturn nil\n}")
+		assert.Contains(t, read(t, dir, "errorpage/dataprovider.go"), "type DP struct{}\n")
+		assert.Contains(t, read(t, dir, "errorpage/dataprovider.go"), "func NewDP() *DP ")
+		assert.Contains(t, read(t, dir, "pages/handler_gen.go"), "ErrorPage: errorpage.NewRoute(errorpage.NewDP())")
 		goTool(t, dir, "build")
 		assert.Contains(t, goTool(t, dir, "test"), "ok  \taicoded.dev/framework/site/pages")
 	}

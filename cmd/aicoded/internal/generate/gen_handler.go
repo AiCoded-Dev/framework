@@ -74,7 +74,7 @@ func (g *gen) handler(routes []*Route) ([]byte, error) {
 	}
 	options := "Assets: assets"
 	if g.errorPage != nil {
-		options += ", ErrorPage: " + errorPath + ".NewRoute(" + errorPath + ".NewDP(" + arg + "))"
+		options += ", ErrorPage: " + errorPath + ".NewRoute(" + errorPath + ".NewDP())"
 	}
 	b.WriteStringLn("}, web.Options{" + options + "})")
 	b.WriteStringLn("}")
@@ -110,8 +110,10 @@ func routeAliases(routes []*Route) map[string]string {
 }
 
 // stub returns the dataprovider.go of a route folder that has none. It implements hooks, the
-// methods of the route's RouteDataProvider, so the app builds, and fails closed.
+// methods of the route's RouteDataProvider, so the app builds, and fails closed. The one of the
+// error page gets no deps.
 func (g *gen) stub(r *Route, hooks []hook) ([]byte, error) {
+	deps := g.app.Deps && r.Path != errorPath
 	b := gobuf.New()
 	b.WriteStringLn("package " + path.Base(folder(r.Path)))
 	b.WriteStringLn("")
@@ -122,7 +124,7 @@ func (g *gen) stub(r *Route, hooks []hook) ([]byte, error) {
 	}
 	b.WriteStringLn("")
 	b.WriteQuotedString(webPkg, "\n")
-	if g.app.Deps {
+	if deps {
 		b.WriteStringLn("")
 		b.WriteQuotedString(g.depsPath(), "\n")
 	}
@@ -131,7 +133,7 @@ func (g *gen) stub(r *Route, hooks []hook) ([]byte, error) {
 	b.WriteStringLn("var _ RouteDataProvider = &DP{}")
 	b.WriteStringLn("")
 	b.WriteStringLn("// DP provides the data of this page.")
-	if g.app.Deps {
+	if deps {
 		b.WriteStringLn("type DP struct {")
 		b.WriteStringLn("d *deps.Deps")
 		b.WriteStringLn("}")

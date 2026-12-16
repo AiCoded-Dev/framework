@@ -50,14 +50,17 @@ The example is event-signup, whose error page says what went wrong and links to 
 
    <!-- code: examples/event-signup/errorpage/dataprovider.go DP -->
    ```go
-   // DP provides the app's error page. Anyone on the internet may get it, so it shows nothing from
-   // the database or the viewer.
-   type DP struct{ d *deps.Deps }
+   // DP provides the app's error page. Anyone on the internet may get it, so it shows only the error.
+   type DP struct{}
    ```
 
-4. Keep everything on it fit for everyone, as on a public layout: anyone may get an error. Show no
-   names, records or counts. On a public page, and on an address that matches no page, there is no
-   viewer; after a 403 on a page behind sign-in, `auth.Viewer(ctx)` is the person who was refused.
+4. Keep everything on it fit for everyone, as on a public layout: anyone may get an error, and no
+   access rule covers this page. So it cannot reach the app's data: no database, file store, setting,
+   secret, mail, outside service or other app. Its `NewDP()` takes no `*deps.Deps`, and
+   `aicoded check` refuses the import of a building block other than `web`, `auth` and `telemetry`,
+   of `database/sql`, and of a package of the app that reaches one of these, such as `deps`
+   (E-LINT-015). On a public page, and on an address that matches no page, there is no viewer; after
+   a 403 on a page behind sign-in, `auth.Viewer(ctx)` is the person who was refused.
 
 ## Variations
 
@@ -68,11 +71,24 @@ The example is event-signup, whose error page says what went wrong and links to 
   <h1 ssr:else>{{ failure.Title }}</h1>
   ```
 
-- **A value of your own**, such as a phone number from the settings: declare it with `<ssr:var>`,
-  and fill it in `Data`. `Data` and the template have 2 seconds together, and everything `Data`
-  waits for must get its `ctx`. When a value is missing, log a fixed text, leave the value empty and
-  return nil: after an error, a panic or more time, the framework's error page shows, and E-WEB-011
-  is in the log.
+- **A value of your own**: declare it with `<ssr:var>`, and fill it in `Data`. It comes from the
+  error, the request, the viewer or a constant of the app, never from a setting or the database.
+  Keep constants, such as a phone number or the texts of each language, in a package of their own
+  that imports no building block, and use them on the pages too:
+
+  ```go
+  // Package texts holds the fixed texts of the app.
+  package texts
+
+  // Phone is the number of the office.
+  const Phone = "+351 210 000 000"
+  ```
+
+  Do not read a variable there that a page or `OnStart` fills, such as a setting copied into
+  package `texts`: everyone would see it, and `aicoded check` does not notice.
+- **When `Data` fails**: after an error or a panic, or when it and the template take more than 2
+  seconds together, the framework's error page shows, and E-WEB-011 is in the log. Leave a value that
+  is missing empty, and return nil.
 - **No forms, calls, live values or access rule**: the error page has no address, so
   `aicoded generate` refuses them there (E-GEN-059).
 - **The framework's page again**: delete the whole folder `errorpage/`, its `dataprovider.go`
@@ -95,6 +111,7 @@ many requests.
 - [Routing](../guides/routing.md): the errors that a hook returns.
 - [The request pipeline](../guides/request-pipeline.md): when the error page runs, and what it gets.
 - [Assets](../guides/assets.md): styles, scripts and images.
-- [E-GEN-059](../errors/E-GEN-059.md) and [E-WEB-011](../errors/E-WEB-011.md): what the error page
-  cannot have, and an error page that failed.
+- [E-GEN-059](../errors/E-GEN-059.md), [E-LINT-015](../errors/E-LINT-015.md) and
+  [E-WEB-011](../errors/E-WEB-011.md): what the error page cannot have, what it cannot import, and an
+  error page that failed.
 - [event-signup](../../examples/event-signup): the whole app.

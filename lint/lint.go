@@ -33,9 +33,10 @@ import (
 type Config struct {
 	// Generated lists the files aicoded generate owns in the app, relative to its folder and
 	// slash-separated. Every other file is checked as hand-written, whatever its name or header.
-	// E-LINT-001, E-LINT-006, E-LINT-007, E-LINT-009, E-LINT-012 and E-LINT-014 read generated
-	// files too, and a generated file may also import the packages only generated files may
-	// import; E-LINT-004 and E-LINT-005 read hand-written files only. A problem in a generated
+	// E-LINT-001, E-LINT-006, E-LINT-007, E-LINT-009, E-LINT-012, E-LINT-014 and E-LINT-015 read
+	// generated files too, and a generated file may also import the packages only generated files
+	// may import; E-LINT-004 and E-LINT-005 read hand-written files only. E-LINT-015 reads the
+	// package errorpage only when errorpage/route_gen.go is listed. A problem in a generated
 	// file is reported where its //line comment points, such as the line of the template that
 	// the code was written from, when that comment names a file in the app folder, and at the
 	// generated file otherwise.
@@ -143,6 +144,7 @@ func Run(ctx context.Context, dir string, cfg Config) (Result, error) {
 	if err := a.files(pkgs); err != nil {
 		return Result{}, err
 	}
+	a.errorPage(pkgs)
 	a.undeclared(pkgs)
 	if err := a.replaces(cfg.FrameworkDir, work); err != nil {
 		return Result{}, err

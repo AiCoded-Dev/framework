@@ -157,7 +157,11 @@ the message, escaped. To show your own, make the folder `errorpage/` next to `pa
 - `Data` in `errorpage/dataprovider.go` and the template have 2 seconds together. When they fail or
   take longer, the framework's error page shows instead, with the same status, and E-WEB-011 is in
   the log.
-- Everyone may get it, so show nothing on it that not everyone may see, as on a public layout.
+- Everyone may get it, so show nothing on it that not everyone may see, as on a public layout. It
+  cannot reach the app's data: its `NewDP()` takes no `*deps.Deps`, and its folder imports neither
+  `database/sql` nor a building block other than `web`, `auth` and `telemetry`, also not through a
+  package of the app (E-LINT-015). A value of its own comes from the error, the request, the viewer
+  or a constant of the app.
 
 [Make your own error page](../tasks/own-error-page.md) shows the steps and the code.
 

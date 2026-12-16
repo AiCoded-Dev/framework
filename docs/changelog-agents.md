@@ -14,14 +14,20 @@ Changes to the API that AI assistants build apps with. Newest first.
   before such a sign in text that people typed, as `tasks/offer-a-csv-download` shows. A new
   download on a public page needs an approval card, as any new public page.
 - `pages/robots.txt` and `pages/favicon.ico` are served at `/robots.txt` and `/favicon.ico`, before
-  any page, when the app has them (E-GEN-058). In an app with public pages anyone reads them while
-  those pages are open; in any other app they need the sign-in. `robots.txt` asks crawlers to stay
-  away and protects nothing: access rules do. See `guides/assets`.
+  any page, when the app has them. An app that already keeps a file there that cannot be served, such
+  as a PNG named `favicon.ico` that a `<link>` shows, now fails with E-GEN-058: give it its true name,
+  such as `icon.png`, also in the `<link>`, or convert it to an ICO file. In an app with public pages
+  anyone reads them while those pages are open; in any other app they need the sign-in. `robots.txt`
+  asks crawlers to stay away and protects nothing: access rules do. See `guides/assets`.
 - An app may have its own error page: a folder `errorpage/` next to `pages/`, with an `index.html`
   that writes the whole document and reads the error as `failure`, a `web.Failure` with `Status`,
   `Title`, `Message` and `Path`. `aicoded generate` writes its `dataprovider.go`, whose `Data`
   returns nil. It shows for every error of a page, but not for assets, live connections, page calls
-  and the runner's own pages. Show nothing on it that not everyone may see. It takes no forms,
+  and the runner's own pages. Show nothing on it that not everyone may see: no access rule or
+  approval card covers it, so it cannot reach the app's data. Its `NewDP()` takes no `*deps.Deps`,
+  and the new rule E-LINT-015 refuses, in `errorpage/` and in every package of the app that it
+  imports, `database/sql` and each building block but `web`, `auth` and `telemetry`. A value of its
+  own comes from the error, the request, the viewer or a constant of the app. It takes no forms,
   calls, live values or access rule (E-GEN-059), and when it fails or takes over 2 seconds the
   framework's page shows (E-WEB-011). Without the folder nothing changes. The new task is
   `tasks/own-error-page`.

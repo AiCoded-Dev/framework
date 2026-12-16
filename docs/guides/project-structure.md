@@ -84,8 +84,10 @@ what each one holds.
 
 `errorpage/` sits next to `pages/`, not in it, so it has no address of its own. It holds the same
 files as a page's folder, and is package `errorpage`. What only a page can have, such as
-`<ssr:access>`, forms and live values, is refused there (E-GEN-059). It must be a folder of the app,
-not a symbolic link. To go back to the framework's error page, delete the whole folder: `aicoded
+`<ssr:access>`, forms and live values, is refused there (E-GEN-059). Its `NewDP()` takes nothing, and
+its Go files import neither `deps/` nor anything else that reaches the app's data (E-LINT-015): keep
+a constant that it shows, such as a phone number, in a package of its own. It must be a folder of the
+app, not a symbolic link. To go back to the framework's error page, delete the whole folder: `aicoded
 generate` warns when `index.html` is gone and `dataprovider.go` is left, since that file does not
 build alone. See [Make your own error page](../tasks/own-error-page.md).
 
@@ -102,10 +104,11 @@ security checks would never see them. The folder name is also the page's part of
 
 ## The deps package
 
-When the app has a `deps/` package that declares `type Deps`, `pages.NewHandler` and every
-`NewDP` take a `*deps.Deps`. Put there what pages share: the database, a file store, settings
-read once, the hubs of live values. `main` makes it and passes its `Start` to `app.Main` as
-`OnStart`, which runs once the runner is connected and before the app serves:
+When the app has a `deps/` package that declares `type Deps`, `pages.NewHandler` and the `NewDP` of
+every page take a `*deps.Deps`; that of the error page never does. Put there what pages share: the
+database, a file store, settings read once, the hubs of live values. `main` makes it and passes its
+`Start` to `app.Main` as `OnStart`, which runs once the runner is connected and before the app
+serves:
 
 ```go
 func main() {

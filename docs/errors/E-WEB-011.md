@@ -7,8 +7,7 @@ page with the status of the first error. The log line says why in `reason`, or i
 for a panic, with the text of the error only under `aicoded dev` in environment `dev`.
 
 **Fix:** make `Data` in `errorpage/dataprovider.go` return nil within 2 seconds, and keep what can
-fail out of `errorpage/index.html`. When `Data` reads something that may be missing or slow, such as
-the database, log a fixed text, such as "error page: no phone number", leave the value empty and
-return nil. Log the error itself only when it holds nothing of the request, a file name or other
-data from outside the app: see E-LINT-008. Everything `Data` waits for must get its `ctx`: work that
-ignores it goes on after the answer, once for every request that fails.
+fail out of `errorpage/index.html`. `Data` reads only the error, the request, the viewer and
+constants of the app (E-LINT-015): when a value is missing, such as a header that the browser did not
+send, leave it empty and return nil. Work that ignores the `ctx` of `Data` goes on after the answer,
+once for every request that fails.

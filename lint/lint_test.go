@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -150,6 +151,22 @@ func TestImports(t *testing.T) {
 		`render/route_gen.go:7: E-LINT-001: app code may not import "os"`,
 		`skipped/skipped.go:1: E-LINT-010: skipped/skipped.go is in a folder that the ignore directive of go.mod names, so the checks do not read it`,
 	}, run(t, "imports", "render/route_gen.go"), "a file is generated only when the generator lists it, a module the framework requires needs declaring when the app imports it, and a dot import of strings is allowed")
+}
+
+func TestErrorPage(t *testing.T) {
+	const at, refused = "errorpage/blocks.go:", `: E-LINT-015: the error page may not import "`
+	want := []string{at + "5" + refused + `database/sql"`, at + "6" + refused + `database/sql/driver"`}
+	for i, b := range lint.Blocks() {
+		if !slices.Contains([]string{"web", "auth", "telemetry"}, strings.TrimPrefix(b, lint.Framework+"/")) {
+			want = append(want, at+strconv.Itoa(9+i)+refused+b+`"`)
+		}
+	}
+	want = append(want,
+		"errorpage/own.go:4"+refused+`signup/deps", which reaches "aicoded.dev/framework/sqldb"`,
+		"errorpage/own.go:5"+refused+`signup/news", which reaches "aicoded.dev/framework/filestore"`)
+	assert.ElementsMatch(t, want, run(t, "errorpage", "errorpage/route_gen.go"))
+
+	assert.Empty(t, only("E-LINT-015", run(t, "errorpage")), "a package errorpage that the generator did not write is the app's own")
 }
 
 func TestFiles(t *testing.T) {

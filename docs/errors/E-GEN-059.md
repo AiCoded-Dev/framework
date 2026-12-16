@@ -16,7 +16,7 @@ error as `failure`:
 ```
 
 `failure` has the fields `Status`, `Title`, `Message` and `Path`. A variable of the error page cannot
-have that name: E-GEN-042.
+have that name: E-GEN-042. Its Go files cannot import what reaches the app's data: E-LINT-015.
 
 `errorpage` itself must be a folder of the app. A symbolic link with that name is refused too, since
 the generator neither follows it nor writes through it.
