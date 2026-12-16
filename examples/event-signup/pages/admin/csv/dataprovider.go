@@ -29,12 +29,15 @@ func (p *DP) Data(ctx context.Context, _ *web.Request, _ web.ResponseWriter, _ *
 	for _, s := range signups {
 		rows = append(rows, []string{typed(s.Name), typed(s.Email), s.Session.Label(), s.Created.Format("2006-01-02 15:04 UTC")})
 	}
-	var file bytes.Buffer
-	if err := csv.NewWriter(&file).WriteAll(rows); err != nil {
+	file := bytes.NewBufferString(byteOrderMark)
+	if err := csv.NewWriter(file).WriteAll(rows); err != nil {
 		return err
 	}
 	return web.Download("signups.csv", file.Bytes())
 }
+
+// byteOrderMark starts the file, so that Excel reads it as UTF-8 and shows accents as typed.
+const byteOrderMark = "\ufeff"
 
 // formula matches what makes a spreadsheet run a cell, its first sign, wherever a cell can start in a
 // text: at the start, and after a ";", a tab or a line end, where a spreadsheet may split the file.

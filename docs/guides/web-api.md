@@ -53,7 +53,8 @@ other error answers 500 and is logged. See [routing](routing.md).
 Opening the address of a download always saves the file and never shows it:
 
 - `Data`, `Init<Form>` and `Process<Form>` may return it. From a `Guard`, a `DefaultRoute` or a page
-  call it is E-WEB-010, with 500.
+  call it is E-WEB-010, with 500. Never return it from the `Data` of a page with live values or page
+  calls: `Data` also runs for the page's live connection, which is then refused with 400.
 - Its type comes from the extension of `name`: `.csv`, `.txt`, `.ics`, `.json`, `.pdf`, `.zip`,
   `.xlsx`, `.docx`, `.png`, `.jpg`, `.jpeg`, `.gif` and `.webp` have their own. Any other goes out
   as plain bytes, `.html`, `.svg` and `.js` among them, so that no page can run one as a script.

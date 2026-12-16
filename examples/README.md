@@ -85,8 +85,9 @@ people is a staff directory. Its pages:
   a span of its own, and only then mails the team with the idempotency key `user-<login>`. Photos
   go to the file store `photos` as `<login>/<file name>`, and an add that fails removes the photos
   it stored. If the mail fails after the commit, the user exists and the mail is not retried: the
-  form sent again answers "That login is taken." Serving a stored file from a page comes later, so
-  the user's card shows each photo's name and size, and initials instead of a picture.
+  form sent again answers "That login is taken." Showing a stored file inside a page comes later,
+  so the user's card shows each photo's name and size, and initials instead of a picture. A page can
+  offer one as a download, with `web.Download`; see [file stores](../docs/guides/file-stores.md).
 - The contact form mails the team with an idempotency key made from the viewer, the topic and the
   message, so a message sent twice is mailed once. It stores and logs nothing.
 - The contacts tab's `Guard` lets a viewer see their own contacts, and a viewer with `hr` anyone's.

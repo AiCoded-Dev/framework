@@ -97,8 +97,8 @@ Disallow: /admin
   address, and tells anyone who reads it that the address exists. Who may open a page is for its
   [access rule](access.md) to say.
 - In an app with public pages, anyone on the internet reads the two files while the public pages are
-  open, with no sign-in but in a preview. In any other app they need the sign-in, as everything
-  does.
+  open, with no sign-in, except in a preview, where viewers sign in. In any other app they need the
+  sign-in, as everything does.
 - When the app has such a file, it wins over a page `/{name}` at the root. On the platform, a runner
   older than v0.25.0 still asks visitors to sign in for the two addresses when that page needs a
   sign-in.

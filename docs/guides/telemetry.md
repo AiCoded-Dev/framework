@@ -90,8 +90,9 @@ what it answers (the status) is recorded as it is. It needs no code for them. Fo
 records:
 
 - the page or path it reached, as the `access` section of the permission list names it, such as
-  `/rooms/{id}`, `assets` for the app's assets, `/robots.txt` and `/favicon.ico`, or `other` for any
-  other path and for a page that answered 404: never the path or query that was typed;
+  `/rooms/{id}`, `assets` for the app's assets, or `other` for any other path and for a page that
+  answered 404: never the path or query that was typed. `/robots.txt` and `/favicon.ico` are recorded
+  as `assets` too, not under their own names;
 - whether it was a page opened in the browser, another request or a live connection, its method
   and status, and how long the app took to answer it; a live connection is counted when it opens
   and never timed; a request whose viewer left before the app answered has status 0 and is not

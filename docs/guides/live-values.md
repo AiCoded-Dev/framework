@@ -166,7 +166,8 @@ layouts' and the page's live values share it.
 
 - It passes the same checks as the page: the access rules and `Guard`s of every page on the path.
   Then `Data` of the layouts and the page runs again, and the page gets the current value of
-  every live part. `Data` there gets a `web.ResponseWriter` whose headers are never sent.
+  every live part. `Data` there gets a `web.ResponseWriter` whose headers are never sent, and must
+  not return a file, `web.Download`: the connection is then refused with 400.
 - It is bound to the viewer, and refused when it comes from another site.
 - A viewer has at most 8 open connections to an app at once; a ninth page gets 429 "Too many
   pages are open." and does not update.

@@ -137,8 +137,14 @@ the message, escaped. To show your own, make the folder `errorpage/` next to `pa
 `index.html` that writes the whole document, and run `aicoded generate`:
 
 ```html
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ failure.Title }}</title><ssr:assets/></head>
+<body>
 <h1>{{ failure.Title }}</h1>
 <p>{{ failure.Message }}</p>
+</body>
+</html>
 ```
 
 - `failure` is the error, a `web.Failure`: `Status`, such as 404; `Title`, the status in words, such

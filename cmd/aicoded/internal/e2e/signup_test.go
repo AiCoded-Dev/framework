@@ -73,7 +73,9 @@ func TestEventSignupFiles(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	assert.Equal(t, "attachment; filename=signups.csv", resp.Header.Get("Content-Disposition"))
 	assert.Equal(t, "text/csv; charset=utf-8", resp.Header.Get("Content-Type"))
-	rows, err := csv.NewReader(strings.NewReader(file)).ReadAll()
+	table, ok := strings.CutPrefix(file, "\ufeff")
+	assert.True(t, ok, "the file starts with the byte-order mark")
+	rows, err := csv.NewReader(strings.NewReader(table)).ReadAll()
 	require.NoError(t, err)
 	require.Greater(t, len(rows), 1)
 	assert.Equal(t, []string{"Name", "Email address", "Session", "Signed up"}, rows[0])
@@ -83,14 +85,17 @@ func TestEventSignupFiles(t *testing.T) {
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 	assert.Equal(t, "User-agent: *\nDisallow: /admin\n", robots)
 
-	for path, want := range map[string]int{link[1]: http.StatusForbidden, "/nowhere": http.StatusNotFound} {
-		resp, page := s.get(t, "carol", path)
-		assert.Equal(t, want, resp.StatusCode, path)
-		assert.Contains(t, page, `<a href="/signup">`, path)
-		assert.NotContains(t, page, name, path)
+	for _, c := range []struct {
+		persona, path string
+		status        int
+	}{{"carol", link[1], http.StatusForbidden}, {"anonymous", "/nowhere", http.StatusNotFound}} {
+		resp, page := s.get(t, c.persona, c.path)
+		assert.Equal(t, c.status, resp.StatusCode, c.path)
+		assert.Contains(t, page, `<a href="/signup">`, c.path)
+		assert.NotContains(t, page, name, c.path)
 		style := regexp.MustCompile(`href="(/_aicoded/assets/[^"]+\.css)"`).FindStringSubmatch(page)
-		require.NotNil(t, style, path)
-		resp, _ = s.get(t, "carol", style[1])
-		assert.Equal(t, http.StatusOK, resp.StatusCode, "the style of "+path)
+		require.NotNil(t, style, c.path)
+		resp, _ = s.get(t, c.persona, style[1])
+		assert.Equal(t, http.StatusOK, resp.StatusCode, "the style of "+c.path)
 	}
 }
