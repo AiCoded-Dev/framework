@@ -17,8 +17,8 @@ import (
 	"aicoded.dev/framework/internal/errs"
 )
 
-// Route is a folder under pages/ with an index.html. Path is its URL pattern, such as
-// /notes/n_id, and Dir its absolute folder.
+// Route is a folder under pages/ with an index.html, or the app's error page. Path is its URL
+// pattern, such as /notes/n_id, or errorPath, and Dir its absolute folder.
 type Route struct {
 	Path     string
 	Dir      string
@@ -77,8 +77,7 @@ func discover(app App, image func(routeDir, src string) (string, error)) ([]*Rou
 				return filepath.SkipDir
 			}
 		}
-		tpl, err := template.Parse(filepath.Join(dir, "index.html"), templateFile(routePath),
-			func(src string) (string, error) { return image(dir, src) })
+		r, err := parseRoute(routePath, dir, image)
 		var e *errs.Error
 		switch {
 		case errors.As(err, &e):
@@ -86,8 +85,8 @@ func discover(app App, image func(routeDir, src string) (string, error)) ([]*Rou
 			broken[routePath] = true
 		case err != nil:
 			return err
-		case tpl != nil:
-			routes[routePath] = &Route{Path: routePath, Dir: dir, Template: tpl}
+		case r != nil:
+			routes[routePath] = r
 		}
 		return nil
 	})
@@ -144,6 +143,17 @@ func discover(app App, image func(routeDir, src string) (string, error)) ([]*Rou
 		return nil, err
 	}
 	return sorted, nil
+}
+
+// parseRoute returns the route at routePath with the template in its folder dir, or nil when dir
+// has no index.html.
+func parseRoute(routePath, dir string, image func(routeDir, src string) (string, error)) (*Route, error) {
+	tpl, err := template.Parse(filepath.Join(dir, "index.html"), templateFile(routePath),
+		func(src string) (string, error) { return image(dir, src) })
+	if err != nil || tpl == nil {
+		return nil, err
+	}
+	return &Route{Path: routePath, Dir: dir, Template: tpl}, nil
 }
 
 // skippedByGo reports whether the go command leaves out a folder named name when it expands
@@ -485,7 +495,12 @@ func segments(p string) []string {
 }
 
 // folder returns the folder of route path p relative to the app root, such as pages/notes.
-func folder(p string) string { return path.Join("pages", p) }
+func folder(p string) string {
+	if p == errorPath {
+		return errorPath
+	}
+	return path.Join("pages", p)
+}
 
 // templateFile returns the template of route path p relative to the app root.
 func templateFile(p string) string { return path.Join(folder(p), "index.html") }

@@ -98,8 +98,8 @@ func TestOneWrapperPerElement(t *testing.T) {
 
 func TestFixes(t *testing.T) {
 	retired := map[int]bool{44: true}
-	assert.Len(t, fixes, 58-len(retired))
-	for n := 1; n <= 58; n++ {
+	assert.Len(t, fixes, 59-len(retired))
+	for n := 1; n <= 59; n++ {
 		code := fmt.Sprintf("E-GEN-%03d", n)
 		if retired[n] {
 			assert.Empty(t, Fix(code), code)

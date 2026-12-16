@@ -8,6 +8,7 @@ import (
 	"aicoded.dev/framework/web"
 
 	"example.com/app/deps"
+	"example.com/app/errorpage"
 	routeEmpty "example.com/app/pages/empty"
 	routeLive "example.com/app/pages/live"
 	routeNotes "example.com/app/pages/notes"
@@ -24,5 +25,5 @@ func NewHandler(d *deps.Deps) http.Handler {
 		"/notes":      routeNotes.NewRoute(routeNotes.NewDP(d)),
 		"/notes/n_id": routeNotesN_id.NewRoute(routeNotesN_id.NewDP(d)),
 		"/tools":      routeTools.NewRoute(routeTools.NewDP(d)),
-	}, web.Options{Assets: assets})
+	}, web.Options{Assets: assets, ErrorPage: errorpage.NewRoute(errorpage.NewDP(d))})
 }

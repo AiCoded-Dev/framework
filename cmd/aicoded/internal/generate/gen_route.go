@@ -88,17 +88,7 @@ func (g *gen) route(r *Route) ([]byte, error) {
 	b.WriteString("const routeKey = ")
 	b.WriteQuotedString(routeKey(r.Path), "\n\n")
 
-	b.WriteStringLn("// RouteData holds the variables the template declares with <ssr:var>.")
-	if vars := t.GetVariables(); len(vars) == 0 {
-		b.WriteStringLn("type RouteData struct{}")
-	} else {
-		b.WriteStringLn("type RouteData struct {")
-		for _, v := range vars {
-			b.WriteStringLn(exported(v.Name) + " " + v.Type)
-		}
-		b.WriteStringLn("}")
-	}
-	b.WriteStringLn("")
+	writeRouteData(b, t.GetVariables())
 
 	for _, f := range forms {
 		b.WriteStringLn("// " + valuesType(f) + " holds the fields of the form " + f.Name + ".")
@@ -111,16 +101,7 @@ func (g *gen) route(r *Route) ([]byte, error) {
 		b.WriteStringLn("")
 	}
 
-	b.WriteStringLn("// RouteDataProvider is what this page's DP implements.")
-	b.WriteStringLn("type RouteDataProvider interface {")
-	for _, h := range hooks(t) {
-		if h.note != "" {
-			b.WriteStringLn("// " + h.note)
-		}
-		b.WriteStringLn(h.sig)
-	}
-	b.WriteStringLn("}")
-	b.WriteStringLn("")
+	writeDataProvider(b, hooks(t))
 
 	b.WriteStringLn("type route struct{ dp RouteDataProvider }")
 	b.WriteStringLn("")
@@ -213,16 +194,7 @@ func (g *gen) route(r *Route) ([]byte, error) {
 	}
 
 	b.WriteStringLn("func (s *state) Write(w io.Writer) error {")
-	for _, v := range t.GetVariables() {
-		b.WriteStringLn(v.FilePos())
-		b.WriteStringLn(v.Name + " := s.RouteData." + exported(v.Name))
-		b.WriteStringLn("_ = " + v.Name)
-	}
-	t.WriteGoCode(b)
-	b.WriteLineReset(routeFile)
-	b.WriteStringLn("return nil")
-	b.WriteStringLn("}")
-	b.WriteStringLn("")
+	writeBody(b, t)
 	if lv != nil {
 		writeRenderBlocks(b, lv, t.GetVariables())
 	}
@@ -233,6 +205,50 @@ func (g *gen) route(r *Route) ([]byte, error) {
 		return nil, fmt.Errorf("generate %s: %w", folder(r.Path), err)
 	}
 	return code, nil
+}
+
+// writeRouteData writes the type RouteData with a field for each of vars.
+func writeRouteData(b *gobuf.GoBuf, vars []template.Variable) {
+	b.WriteStringLn("// RouteData holds the variables the template declares with <ssr:var>.")
+	if len(vars) == 0 {
+		b.WriteStringLn("type RouteData struct{}")
+	} else {
+		b.WriteStringLn("type RouteData struct {")
+		for _, v := range vars {
+			b.WriteStringLn(exported(v.Name) + " " + v.Type)
+		}
+		b.WriteStringLn("}")
+	}
+	b.WriteStringLn("")
+}
+
+// writeDataProvider writes the interface RouteDataProvider with the methods hooks.
+func writeDataProvider(b *gobuf.GoBuf, hooks []hook) {
+	b.WriteStringLn("// RouteDataProvider is what this page's DP implements.")
+	b.WriteStringLn("type RouteDataProvider interface {")
+	for _, h := range hooks {
+		if h.note != "" {
+			b.WriteStringLn("// " + h.note)
+		}
+		b.WriteStringLn(h.sig)
+	}
+	b.WriteStringLn("}")
+	b.WriteStringLn("")
+}
+
+// writeBody writes the rest of the method Write: the variables of template t, its code and the
+// end of the method.
+func writeBody(b *gobuf.GoBuf, t *template.Template) {
+	for _, v := range t.GetVariables() {
+		b.WriteStringLn(v.FilePos())
+		b.WriteStringLn(v.Name + " := s.RouteData." + exported(v.Name))
+		b.WriteStringLn("_ = " + v.Name)
+	}
+	t.WriteGoCode(b)
+	b.WriteLineReset(routeFile)
+	b.WriteStringLn("return nil")
+	b.WriteStringLn("}")
+	b.WriteStringLn("")
 }
 
 // hook is a method of a route's RouteDataProvider: its name and signature, a note on it in the

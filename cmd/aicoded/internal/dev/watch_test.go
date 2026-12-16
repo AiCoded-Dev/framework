@@ -74,6 +74,16 @@ func TestFingerprintSkipsGenerated(t *testing.T) {
 	assert.NotEqual(t, held, fingerprint(dir))
 }
 
+func TestFingerprintErrorPage(t *testing.T) {
+	dir := copyHello(t, t.TempDir(), "hello")
+	before := fingerprint(dir)
+	writeFile(t, filepath.Join(dir, "errorpage", "index.html"), "<!doctype html><html></html>")
+	with := fingerprint(dir)
+	assert.NotEqual(t, before, with)
+	writeFile(t, filepath.Join(dir, "errorpage", "route_gen.go"), "x")
+	assert.Equal(t, with, fingerprint(dir))
+}
+
 func TestWatchRebuildsOnChange(t *testing.T) {
 	requireGo(t)
 	root := copyHello(t, t.TempDir(), "hello")

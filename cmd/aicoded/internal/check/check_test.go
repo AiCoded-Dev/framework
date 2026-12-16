@@ -225,6 +225,38 @@ func TestCheckLintTemplate(t *testing.T) {
 	assert.Equal(t, "the SQL passed to sql.DB.QueryRow is not a constant", r.Apps[0].Problems[0].Message)
 }
 
+func TestCheckLintErrorPage(t *testing.T) {
+	requireGo(t)
+	root := tempRoot(t)
+	dir := pagesApp(t, root, "shop")
+	write(t, filepath.Join(dir, "errorpage", "index.html"), "<!doctype html><html><body><p>{{ failure.Message }}</p></body></html>")
+	write(t, filepath.Join(dir, "errorpage", "dataprovider.go"), `package errorpage
+
+import (
+	"context"
+	"os/exec"
+
+	"aicoded.dev/framework/web"
+)
+
+// DP provides the data of the error page.
+type DP struct{}
+
+// NewDP returns the error page's data provider.
+func NewDP() *DP { return &DP{} }
+
+// Data runs a command.
+func (p *DP) Data(ctx context.Context, _ *web.Request, _ web.Failure, _ *RouteData) error {
+	return exec.CommandContext(ctx, "true").Run()
+}
+`)
+
+	r, err := Run(t.Context(), root, Options{FrameworkDir: checkout(t)})
+	require.NoError(t, err)
+	assert.Contains(t, r.Apps[0].Changed, "errorpage/route_gen.go")
+	assert.Equal(t, []brief{{"shop", "E-LINT-001", "errorpage/dataprovider.go:5"}}, briefs(r.Apps[0].Problems), "and nothing in the generated file")
+}
+
 func TestCheckLintTemplateLogs(t *testing.T) {
 	requireGo(t)
 	root := tempRoot(t)

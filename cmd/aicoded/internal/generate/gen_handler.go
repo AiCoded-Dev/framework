@@ -26,12 +26,16 @@ var assetsDir embed.FS
 var assets, _ = fs.Sub(assetsDir, "assets_gen")
 `
 
-// handler returns pages/handler_gen.go, which serves every route with web.New.
+// handler returns pages/handler_gen.go, which serves every route, and the app's error page, with
+// web.New.
 func (g *gen) handler(routes []*Route) ([]byte, error) {
 	aliases := routeAliases(routes)
 	var imports []string
 	if g.app.Deps {
 		imports = append(imports, strconv.Quote(g.depsPath()))
+	}
+	if g.errorPage != nil {
+		imports = append(imports, strconv.Quote(path.Join(g.app.Module, errorPath)))
 	}
 	for _, r := range routes {
 		if r.Path != "/" {
@@ -68,7 +72,11 @@ func (g *gen) handler(routes []*Route) ([]byte, error) {
 		}
 		b.WriteQuotedString(r.Path, ": "+pkg+"NewRoute("+pkg+"NewDP("+arg+")),\n")
 	}
-	b.WriteStringLn("}, web.Options{Assets: assets})")
+	options := "Assets: assets"
+	if g.errorPage != nil {
+		options += ", ErrorPage: " + errorPath + ".NewRoute(" + errorPath + ".NewDP(" + arg + "))"
+	}
+	b.WriteStringLn("}, web.Options{" + options + "})")
 	b.WriteStringLn("}")
 
 	code, err := b.Formatted()
@@ -101,9 +109,9 @@ func routeAliases(routes []*Route) map[string]string {
 	return out
 }
 
-// stub returns the dataprovider.go of a route folder that has none. It implements every hook,
-// so the app builds, and fails closed.
-func (g *gen) stub(r *Route) ([]byte, error) {
+// stub returns the dataprovider.go of a route folder that has none. It implements hooks, the
+// methods of the route's RouteDataProvider, so the app builds, and fails closed.
+func (g *gen) stub(r *Route, hooks []hook) ([]byte, error) {
 	b := gobuf.New()
 	b.WriteStringLn("package " + path.Base(folder(r.Path)))
 	b.WriteStringLn("")
@@ -136,7 +144,7 @@ func (g *gen) stub(r *Route) ([]byte, error) {
 		b.WriteStringLn("// NewDP returns the page's data provider.")
 		b.WriteStringLn("func NewDP() *DP { return &DP{} }")
 	}
-	for _, h := range hooks(r.Template) {
+	for _, h := range hooks {
 		b.WriteStringLn("")
 		for line := range strings.SplitSeq(h.doc, "\n") {
 			b.WriteStringLn("// " + line)

@@ -254,7 +254,7 @@ func TestAssetsIgnoreTsconfig(t *testing.T) {
 func TestAssetsAreReplaced(t *testing.T) {
 	dir := copyApp(t, "app")
 	require.NoError(t, Generate(dir))
-	for _, p := range []string{"pages/index.css", "pages/notes/index.ts", "pages/live", "pages/tools"} {
+	for _, p := range []string{"errorpage", "pages/index.css", "pages/notes/index.ts", "pages/live", "pages/tools"} {
 		require.NoError(t, os.RemoveAll(filepath.Join(dir, p)))
 	}
 	write(t, dir, "pages/notes/index.html", `<p>no image</p><ssr:content/>`)

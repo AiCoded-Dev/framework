@@ -78,6 +78,7 @@ var fixes = map[string]string{
 	gen(56): `write role="public" alone, without other roles, guard="true" or shared="true"; put pages for signed-in people in another folder`,
 	gen(57): `move every <ssr:access> that is not role="public" from above the public page down to the pages that need it, or move the public page out from below it`,
 	gen(58): "keep pages/robots.txt a UTF-8 text file of at most 500 KiB and pages/favicon.ico an ICO file of at most 1 MiB, each a file inside pages/",
+	gen(59): "keep <ssr:var>, ssr:if, ssr:for and <ssr:assets/> in errorpage/index.html, and move the rest to a page under pages/",
 }
 
 func gen(n int) string { return fmt.Sprintf("E-GEN-%03d", n) }

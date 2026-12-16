@@ -74,7 +74,7 @@ func scriptTag(src string) string {
 
 // image returns the served URL of an <img src> in the template in routeDir. A path next to the
 // template or /assets/… is copied with a content hash in its name; the file must lie in the
-// app's pages/ or assets/ folder. External, computed and page paths are left alone.
+// app's pages/, errorpage/ or assets/ folder. External, computed and page paths are left alone.
 func (a *assets) image(routeDir, src string) (string, error) {
 	switch {
 	case src == "", strings.Contains(src, "{{"), strings.HasPrefix(src, "//"), strings.Contains(src, ":"):
@@ -94,7 +94,7 @@ func (a *assets) image(routeDir, src string) (string, error) {
 	}
 	rel, ok := a.local(resolved)
 	if !ok {
-		return "", diag("", "E-GEN-035", "the image %s is outside the app's pages/ and assets/ folders", src)
+		return "", diag("", "E-GEN-035", "the image %s is outside the app's pages/ and assets/ folders and its errorpage/", src)
 	}
 	if st, err := os.Stat(resolved); err != nil || !st.Mode().IsRegular() {
 		return "", diag("", "E-GEN-035", "the image %s is not a file", src)
@@ -117,9 +117,10 @@ func (a *assets) image(routeDir, src string) (string, error) {
 }
 
 // local returns the path of the file at resolved, a path without symbolic links, relative to
-// the app, when it lies in the app's pages/ or assets/ folder: the only folders assets come from.
+// the app, when it lies in the app's pages/, errorpage/ or assets/ folder: the only folders
+// assets come from.
 func (a *assets) local(resolved string) (string, bool) {
-	for _, dir := range []string{"pages", "assets"} {
+	for _, dir := range []string{"pages", errorPath, "assets"} {
 		if rel, err := filepath.Rel(filepath.Join(a.root, dir), resolved); err == nil && filepath.IsLocal(rel) {
 			return path.Join(dir, filepath.ToSlash(rel)), true
 		}
@@ -316,9 +317,9 @@ func fromFS(src fs.FS) api.Plugin {
 }
 
 // confine keeps scripts and styles to files of the app. It refuses imports of packages, files
-// outside the app's pages/ and assets/ folders, whether named by path or reached through a
-// symbolic link, files in a node_modules folder, files Go cannot embed that the build would
-// copy, and a reactive_gen.ts this run does not generate. It serves the TypeScript files of
+// outside the app's pages/, errorpage/ and assets/ folders, whether named by path or reached
+// through a symbolic link, files in a node_modules folder, files Go cannot embed that the build
+// would copy, and a reactive_gen.ts this run does not generate. It serves the TypeScript files of
 // this run from memory.
 func (a *assets) confine() api.Plugin {
 	return api.Plugin{Name: "aicoded", Setup: func(b api.PluginBuild) {
@@ -374,7 +375,7 @@ func (a *assets) load(args api.OnLoadArgs) (api.OnLoadResult, error) {
 		if rel, ok := a.appRel(resolved); ok {
 			name = rel
 		}
-		return api.OnLoadResult{}, fmt.Errorf("%s is outside the app's pages/ and assets/ folders", name)
+		return api.OnLoadResult{}, fmt.Errorf("%s is outside the app's pages/ and assets/ folders and its errorpage/", name)
 	case slices.ContainsFunc(strings.Split(rel, "/"), func(e string) bool { return strings.EqualFold(e, "node_modules") }):
 		return api.OnLoadResult{}, fmt.Errorf("%s is in a node_modules folder: scripts import only files of the app", rel)
 	case path.Base(rel) == "reactive_gen.ts":

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<ssr:var name="contact" type="string"/>
+<title>{{ failure.Title }}</title>
+<ssr:assets/>
+</head>
+<body>
+<img src="lost.svg" alt="">
+<h1 ssr:if="failure.Status == 404">No such page</h1>
+<h1 ssr:else>Something is wrong</h1>
+<p>{{ failure.Message }}</p>
+<p ssr:if="contact != ''">Write to {{ contact }}</p>
+<a href="{{ failure.Path }}">Try again</a>
+</body>
+</html>

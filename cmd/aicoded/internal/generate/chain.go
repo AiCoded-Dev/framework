@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"aicoded.dev/framework/cmd/aicoded/internal/generate/template"
 	"aicoded.dev/framework/cmd/aicoded/internal/generate/template/node"
 	"aicoded.dev/framework/internal/errs"
 )
@@ -25,7 +26,7 @@ func chain(p string, routes map[string]*Route) []*Route {
 // checkAssets refuses script and style tags that would never be written. <ssr:assets/> writes
 // the tags of its own route and of the routes rendered inside it, so a route's tags need
 // <ssr:assets/> in that route or in a layout above it: the routes of chain. The layouts above
-// a route are the same on every page it renders on.
+// a route are the same on every page it renders on. The error page has no layout above it.
 func (g *gen) checkAssets(routes []*Route) error {
 	var diags Diagnostics
 	for _, r := range routes {
@@ -35,6 +36,11 @@ func (g *gen) checkAssets(routes []*Route) error {
 		}
 		diags = append(diags, diag(templatePos(r.Path), "E-GEN-050",
 			"%s has scripts or styles that never load: neither it nor a layout above it has <ssr:assets/>", r.Path))
+	}
+	if e := g.errorPage; e != nil && len(g.assets.tags[e.Path]) > 0 && !e.Template.HasAssets() {
+		diags = append(diags, errs.At(templatePos(e.Path), "E-GEN-050",
+			"the error page has scripts or styles that never load: it has no <ssr:assets/>",
+			"add <ssr:assets/> inside <head> of "+templateFile(e.Path)))
 	}
 	return diags.Err()
 }
@@ -58,17 +64,22 @@ func withoutHTML(r *Route, routes map[string]*Route) *errs.Error {
 		return nil
 	}
 	for _, x := range chain(r.Path, routes) {
-		found := false
-		walk(x.Template.GetNodes(), func(n node.Node) {
-			if e, ok := n.(*node.HtmlElement); ok && e.TagName == "html" {
-				found = true
-			}
-		})
-		if found {
+		if hasDocument(x.Template) {
 			return nil
 		}
 	}
 	return diag(templatePos(r.Path), "E-GEN-052", "%s renders without <html>: neither it nor a layout above it has an <html> element", r.Path)
+}
+
+// hasDocument reports whether template t has an <html> element.
+func hasDocument(t *template.Template) bool {
+	found := false
+	walk(t.GetNodes(), func(n node.Node) {
+		if e, ok := n.(*node.HtmlElement); ok && e.TagName == "html" {
+			found = true
+		}
+	})
+	return found
 }
 
 // hasPagesBelow reports whether a route in routes lies below the route at p.

@@ -42,6 +42,9 @@ func (s Summary) WriteText(w io.Writer) error {
 			}
 			b.WriteString("\n")
 		}
+		if a.ErrorPage {
+			b.WriteString("  error page\n")
+		}
 		for _, sv := range a.Serves {
 			fmt.Fprintf(&b, "  serves %s  callers %s", sv.Name, join(sv.Callers))
 			if len(sv.Require) > 0 {

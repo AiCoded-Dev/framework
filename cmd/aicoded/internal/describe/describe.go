@@ -35,6 +35,7 @@ type App struct {
 	Owner      string              `json:"owner,omitempty"`
 	Audience   *Audience           `json:"audience,omitempty"`
 	Pages      []Page              `json:"pages,omitempty"`
+	ErrorPage  bool                `json:"error_page,omitempty"`
 	Serves     []Serve             `json:"serves,omitempty"`
 	Calls      map[string][]string `json:"calls,omitempty"`
 	SQLDB      bool                `json:"sqldb,omitempty"`
@@ -273,6 +274,7 @@ func describeApp(ctx context.Context, a workspace.App, names map[string]string) 
 		Warnings:   res.Warnings,
 		Findings:   problem.From(a.Name, err),
 		Routes:     res.Routes,
+		ErrorPage:  res.ErrorPage,
 	}
 	for _, host := range d.Egress {
 		if b, ok := m.Binding(host); ok {

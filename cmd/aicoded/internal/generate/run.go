@@ -41,6 +41,9 @@ type Result struct {
 	Warnings []string
 	// Routes lists every page and layout of the app, sorted by URL pattern.
 	Routes []RouteInfo
+	// ErrorPage tells whether the app has an error page of its own, in errorpage/. It is none of
+	// the Routes.
+	ErrorPage bool
 }
 
 // Run generates the app in dir as Generate describes. Before it writes anything, it checks the
@@ -93,6 +96,9 @@ func (g *gen) run(opts Options) (Result, error) {
 			return Result{}, err
 		}
 	}
+	if g.errorPage == nil {
+		g.dropErrorPage()
+	}
 	if err := g.plan(routes); err != nil {
 		return Result{}, err
 	}
@@ -103,7 +109,7 @@ func (g *gen) run(opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	res := Result{Changed: slices.Sorted(maps.Keys(changes)), Files: g.owned(), Routes: inventory(routes)}
+	res := Result{Changed: slices.Sorted(maps.Keys(changes)), Files: g.owned(), Routes: inventory(routes), ErrorPage: g.errorPage != nil}
 	if opts.Frozen {
 		var d Diagnostics
 		for _, rel := range res.Changed {
@@ -118,13 +124,23 @@ func (g *gen) run(opts Options) (Result, error) {
 	return res, nil
 }
 
-// discover returns the routes of the app's pages, and whether it has a pages folder.
+// discover returns the routes of the app's pages, and whether it has a pages folder. With one, it
+// keeps the app's error page in g.errorPage.
 func (g *gen) discover() ([]*Route, bool, error) {
 	if _, err := os.Stat(filepath.Join(g.app.Dir, "pages")); errors.Is(err, fs.ErrNotExist) {
 		return nil, false, nil
 	}
 	routes, err := discover(g.app, g.assets.image)
-	return routes, true, err
+	var diags Diagnostics
+	if err != nil && !errors.As(err, &diags) {
+		return nil, true, err
+	}
+	page, problems, err := discoverErrorPage(g.app, g.assets.image)
+	if err != nil {
+		return nil, true, err
+	}
+	g.errorPage = page
+	return routes, true, append(diags, problems...).Err()
 }
 
 // plan generates the code for the functions the app serves and calls, and the sections of its

@@ -156,6 +156,25 @@ func addNote(ctx context.Context, db *sql.DB) error {
 		s.Apps[0].Warnings, "positions relative to the app")
 }
 
+func TestDescribeErrorPage(t *testing.T) {
+	root := copyWorkspace(t)
+	without, text := describeText(t, root, "shop")
+	assert.False(t, without.Apps[0].ErrorPage)
+	assert.NotContains(t, text, "error page")
+
+	dir := filepath.Join(root, "shop")
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "errorpage"), 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "errorpage", "index.html"), []byte("<!doctype html><html></html>"), 0o600))
+	require.NoError(t, generate.Generate(dir))
+	with, text := describeText(t, root, "shop")
+	assert.Contains(t, text, "\n  error page\n")
+	data, err := json.Marshal(with)
+	require.NoError(t, err)
+	assert.Contains(t, string(data), `"error_page":true`)
+	with.Apps[0].ErrorPage = false
+	assert.Equal(t, without, with, "the pages and the surface are the same")
+}
+
 func TestDescribePrecheck(t *testing.T) {
 	root := copyWorkspace(t)
 	notes := "package main\n\nimport \"database/sql\"\n\nfunc addNote(db *sql.DB) { _, _ = db.Exec(\"INSERT INTO notes (body) VALUES ('hi')\") }\n"

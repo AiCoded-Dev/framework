@@ -1,4 +1,5 @@
-// Package generate turns an app's pages/ folder into Go code, assets and live-page scripts.
+// Package generate turns an app's pages/ and errorpage/ folders into Go code, assets and live-page
+// scripts.
 package generate
 
 import (

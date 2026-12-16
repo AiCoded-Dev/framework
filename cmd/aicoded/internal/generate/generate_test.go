@@ -114,6 +114,7 @@ func TestGeneratedPagesRun(t *testing.T) {
 	assert.Contains(t, out, "ok  \texample.com/app/pages/notes/n_id", "./... includes the parameter folder")
 	assert.Contains(t, out, "ok  \texample.com/app/pages/live")
 	assert.Contains(t, out, "ok  \texample.com/app/pages/tools")
+	assert.Contains(t, out, "ok  \texample.com/app/errorpage")
 }
 
 // TestStubsCompile removes the data providers of the fixture: the stubs written in their place
