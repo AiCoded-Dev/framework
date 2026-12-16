@@ -4,6 +4,35 @@ Changes to the API that AI assistants build apps with. Newest first.
 
 ## Unreleased
 
+- A page can answer with a file. Return `web.Download(name, data)` from its `Data`, `Init<Form>` or
+  `Process<Form>`, where `web.Redirect` may stand: the browser saves `data` as `name` and never
+  shows it. The type comes from the extension of `name`; `.html`, `.svg`, `.js` and any other that
+  is not in the list of `guides/web-api` go out as plain bytes. A `Guard`, a `DefaultRoute` and a
+  page call cannot return it (E-WEB-010), a name is 1 to 255 bytes with no `/`, `\` or control
+  character (E-WEB-008), and a file at most 32 MiB (E-WEB-009). A spreadsheet runs a cell that
+  starts with `=`, `+`, `-` or `@`, so put a `'` before such text that people typed
+  (`tasks/offer-a-csv-download`). A new download on a public page needs an approval card, as any new
+  public page.
+- `pages/robots.txt` and `pages/favicon.ico` are served at `/robots.txt` and `/favicon.ico`, before
+  any page, when the app has them (E-GEN-058). In an app with public pages anyone reads them while
+  those pages are open; in any other app they need the sign-in. `robots.txt` asks crawlers to stay
+  away and protects nothing: access rules do. See `guides/assets`.
+- An app may have its own error page: a folder `errorpage/` next to `pages/`, with an `index.html`
+  that writes the whole document and reads the error as `failure`, a `web.Failure` with `Status`,
+  `Title`, `Message` and `Path`. `aicoded generate` writes its `dataprovider.go`, whose `Data`
+  returns nil. It shows for every error of a page, but not for assets, live connections, page calls
+  and the runner's own pages. Show nothing on it that not everyone may see. It takes no forms,
+  calls, live values or access rule (E-GEN-059), and when it fails or takes over 2 seconds the
+  framework's page shows (E-WEB-011). Without the folder nothing changes. The new task is
+  `tasks/own-error-page`.
+- On the platform, from a runner of v0.25.0 on, downloads, `/robots.txt` and `/favicon.ico` are no
+  page views, and visitors of an app with public pages read the two files also where a page
+  `/{name}` at the root needs a sign-in. An earlier runner asks them to sign in there.
+- For runners: `manifest.MatchRoute` and `Routes.Match` return `TargetAssets` for `/robots.txt` and
+  `/favicon.ico`, whether or not the app has the file.
+
+## v0.22.0
+
 - A public page may be kept by browsers and other caches. Set `ETag` with `w.Header()` in its `Data`
   hook, from a version of everything the page shows: the framework adds the release to it, sends
   `Cache-Control: no-cache` with it, and answers 304 with no page when the browser already has that

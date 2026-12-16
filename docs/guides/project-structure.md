@@ -23,6 +23,13 @@ people/
     users/                  the page at /users
       s_login/              the page at /users/<login>
         info/               the page at /users/<login>/info
+    robots.txt              optional: served at /robots.txt
+    favicon.ico             optional: served at /favicon.ico
+  errorpage/                optional: the app's own error page
+    index.html              the whole document
+    dataprovider.go         its data provider
+    index.css               its styles
+    route_gen.go            generated
   assets/                   optional: images any page shows as /assets/<file>
   rpc/                      optional: the functions other apps may call
   services/contacts/        generated: the client of the app contacts
@@ -42,8 +49,9 @@ as a Go module, so its `go.mod` sits next to `aicoded.yaml` (E-GEN-037).
 |---|---|
 | `go.mod`, `main.go`, `deps/`, your `.go` files in `rpc/` | you |
 | `aicoded.yaml` | you, except its `access` and `services` sections |
-| `index.html`, `index.ts`, `index.css`, images and other `.go` files in a page's folder | you |
-| `dataprovider.go` | `aicoded generate`, once, in a page folder that has none; then you |
+| `index.html`, `index.ts`, `index.css`, images and other `.go` files in a page's folder or in `errorpage/` | you |
+| `pages/robots.txt`, `pages/favicon.ico` | you |
+| `dataprovider.go` | `aicoded generate`, once, in a page folder or an `errorpage/` that has none; then you |
 | `*_gen.go`, `*_gen.ts`, `pages/assets_gen/`, `services/<app>/`, the rest of `.aicoded/` | `aicoded generate`, and `aicoded rpc add` for `.aicoded/services/` |
 | `.aicoded/migration.sql`, the draft of the next schema change | you; never committed, and sent by `aicoded publish`, see [schema changes](schema-changes.md) |
 | `.aicoded/migrations.json` | `aicoded dev`, `aicoded check`, and the `aicoded` commands that publish or show a publish's outcome: `aicoded publish` and `aicoded status`; never committed |
@@ -71,6 +79,15 @@ what each one holds.
 - `index.ts` and `index.css` are the page's script and styles, and images sit next to the
   template.
 - Tests sit next to the code as usual `_test.go` files.
+
+## The error page's folder
+
+`errorpage/` sits next to `pages/`, not in it, so it has no address of its own. It holds the same
+files as a page's folder, and is package `errorpage`. What only a page can have, such as
+`<ssr:access>`, forms and live values, is refused there (E-GEN-059). It must be a folder of the app,
+not a symbolic link. To go back to the framework's error page, delete the whole folder: `aicoded
+generate` warns when `index.html` is gone and `dataprovider.go` is left, since that file does not
+build alone. See [Make your own error page](../tasks/own-error-page.md).
 
 ## Folder names
 

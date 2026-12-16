@@ -12,8 +12,7 @@ not for changing the framework itself. Follow them in every change.
   whose hooks fill it: `pages/notes/n_id/` is `/notes/42`. `aicoded generate` makes them Go code.
 - App code imports the framework's packages `app`, `auth`, `config`, `filestore`, `mailer`,
   `outbound`, `rpc`, `secrets`, `sqldb`, `telemetry`, `web`, `web/form` and `web/reactive`: each is
-  `aicoded.dev/framework/<name>`, so the types of form fields, such as
-  `form.SelectOption`, come from `aicoded.dev/framework/web/form`.
+  `aicoded.dev/framework/<name>`, so `form.SelectOption` is in `aicoded.dev/framework/web/form`.
 - What every page shares, such as the database, is `type Deps` in `deps/`. Its `Start` method
   opens the building blocks, and `main` passes it to `app.Main` as `OnStart`.
 - Functions that other apps call are in `rpc/`. The client of another app is in
@@ -50,6 +49,7 @@ not for changing the framework itself. Follow them in every change.
 - To end a request from a hook, return `web.NotFound()`, `web.Forbidden()`,
   `web.Error(status, message)` or `web.Redirect("/path")`; otherwise return nil, or the error.
   The viewer sees only these messages; any other error shows "Something went wrong.", logged.
+- `Data` may return a file, `web.Download("a.csv", b)`; `errorpage/` is the app's own error page.
 - Put scripts in `index.ts` and styles in `index.css` by the template; pass data with `<ssr:json>`.
 - Run `aicoded check` after every change, fix every problem it lists, and commit generated files.
 
@@ -141,9 +141,9 @@ production logs (MCP `logs`). Invite no one. A new publish replaces one waiting 
 
 - `guides/overview` is the place to start: how an app works, with a link to every guide.
 - `guides/rules` lists each rule lint applies to app code, what to do instead, and its code.
-- The recipes `tasks/<name>` use the example apps' code: `new-app`, `add-page`, `add-form`,
-  `add-live-value`, `list-from-database`, `list-by-role`, `ownership-check`, `email-after-a-write`,
-  `upload-a-file`, `public-form`, `call-another-app` and `call-an-outside-service`.
+- The recipes `tasks/<name>`: `new-app`, `add-page`, `add-form`, `add-live-value`, `public-form`,
+  `list-from-database`, `list-by-role`, `ownership-check`, `email-after-a-write`, `upload-a-file`,
+  `offer-a-csv-download`, `own-error-page`, `call-another-app` and `call-an-outside-service`.
 - `changelog` lists what changed in the framework; an error code, such as `E-DEV-003`, its error.
 - `aicoded describe` summarises what each app serves, calls and reaches, and its generated files.
 - `go doc aicoded.dev/framework/<package>` prints a package's overview and rules; its examples

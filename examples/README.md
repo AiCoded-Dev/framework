@@ -138,25 +138,32 @@ on each ticket, the SQL that reads and changes tickets, and the hubs that wake t
 
 ## event-signup
 
-event-signup has public pages, which anyone on the internet opens without signing in, and one
-page for the organisers. Its permission list says `public: true` under `audience`, names
-`group:organisers` under `internal` for the organisers' page, and the app type `public-site`.
+event-signup has public pages, which anyone on the internet opens without signing in, and two
+pages for the organisers. Its permission list says `public: true` under `audience`, names
+`group:organisers` under `internal` for the organisers' pages, and the app type `public-site`.
 
 | Page | Access rule | What it shows |
 |---|---|---|
 | `/` | anyone | the layout of every page: the event's name, and nothing from the database or the viewer; it opens `/signup` |
 | `/signup` | anyone | a form that stores a sign-up and mails the organisers at the setting `team_address` |
-| `/admin` | `organisers` | every sign-up, newest first |
+| `/admin` | `organisers` | every sign-up, newest first, with a link to `/admin/csv` |
+| `/admin/csv` | `organisers` | no page: the browser saves the sign-ups as `signups.csv` |
 
 - The layout, `pages/index.html`, is public, so it runs above `/admin` too, there with the
   organiser who opened it. It shows nothing it would not show to anyone, so no staff data reaches
   a public page.
 - The sign-up form never reads the viewer: on a public page there is none, even for an employee
-  who is signed in. A sign-up has no owner, and only `/admin` lists them.
+  who is signed in. A sign-up has no owner, and only the organisers' two pages show them.
 - The form has no form token. `aicoded dev`, as the runner on the platform, lets its post through
   only from the app's own address, and the app refuses one that does not come that way.
 - A sign-up is stored first and mailed after, with the idempotency key `signup-<id>`, so a retry
   sends no second mail. Mail goes only to `acme.example`, the organisation's own domain.
+- `/admin/csv` puts a `'` before a name or an address that starts with `=`, `+`, `-` or `@`, so that
+  a spreadsheet does not run what a visitor typed.
+- `errorpage/` is the app's own error page. Anyone may get it, so it shows only the error and a link
+  to `/signup`.
+- `pages/robots.txt` asks crawlers to stay away from `/admin`. What keeps people out is its access
+  rule.
 - The app has no `rpc/`, reads no outside source and lets in no outside people, as an app with
   public pages must not.
 

@@ -114,10 +114,11 @@ own folder.
 ## aicoded generate
 
 `aicoded generate [dir]` writes the generated files of the app in `dir`: the code of its pages, a
-`dataprovider.go` in a page folder that has none, the built assets, the server and snapshot of its
-`rpc/` functions, the clients of the apps it calls, and the `access` and `services` sections of
-its permission list. `aicoded dev`, `aicoded check` and `aicoded rpc add` run it themselves. It
-needs `go.mod` next to `aicoded.yaml` (E-GEN-037).
+`dataprovider.go` in a page folder that has none, the code and the `dataprovider.go` of its error
+page in `errorpage/`, the built assets, the server and snapshot of its `rpc/` functions, the clients
+of the apps it calls, and the `access` and `services` sections of its permission list. `aicoded
+dev`, `aicoded check` and `aicoded rpc add` run it themselves. It needs `go.mod` next to
+`aicoded.yaml` (E-GEN-037).
 
 ## aicoded check
 
@@ -209,7 +210,8 @@ mail, and `external audience magic-link` after `audience`. A page with an id in 
 `page /users/{login}/info  require staff  shared`. An app with public pages, which anyone on the
 internet may open, prints `public audience: anyone on the internet` after `audience`, and
 `public` in place of `require` on each public page: the event-signup example prints
-`page /signup  public`.
+`page /signup  public`. An app with its own error page prints `error page` after its pages, and
+`--json` has `"error_page": true`.
 
 `--json` prints the same summary as JSON, and the delivery pipeline builds its simulated attacks
 from it. Each app's `pages` hold what the lines above show, with no `require` on a public page,
@@ -237,17 +239,17 @@ and its `routes` list every page and layout, sorted by path:
 In the room-maintenance example, `/tickets/{id}/status` has `"guard": true` and
 `"guard_at": "/tickets/{id}"`: the `Guard` of the ticket's page runs before the status page.
 
-The surface is the app's size: the larger of its entry points and its effects. Its entry points
-are its pages, its page calls, counted once for each page that offers them, the functions it
-serves other apps and its scheduled jobs. Its effects are the tables its SQL writes, counted
-once for each of `INSERT`, `UPDATE`, `DELETE` and `REPLACE`, its connectors, the outside
-services it may call and the domains it may mail. The writes come from lint, which reads the
+The surface is the app's size: the larger of its entry points and its effects. Its entry points are
+its pages, its page calls, counted once for each page that offers them, the functions it serves
+other apps and its scheduled jobs; its error page is none. Its effects are the tables its SQL
+writes, counted once for each of `INSERT`, `UPDATE`, `DELETE` and `REPLACE`, its connectors, the
+outside services it may call and the domains it may mail. The writes come from lint, which reads the
 SQL; when the app does not compile, or lint's precheck refuses its GOFLAGS or `vendor` folder,
 `describe` counts no writes and says so in a warning. Only `INSERT`, `UPDATE`, `DELETE` and
-`REPLACE` count, and a write to several tables counts its first table; a `SELECT` and a
-`CREATE`, `ALTER` or `DROP` of a table or index are not writes, and statements lint refuses
-outright, such as `CALL`, `TRUNCATE`, `SET`, `PREPARE` and `EXECUTE` (E-LINT-007), never reach
-the surface. Nothing compares the surface with `size` yet.
+`REPLACE` count, and a write to several tables counts its first table; a `SELECT` and a `CREATE`,
+`ALTER` or `DROP` of a table or index are not writes, and statements lint refuses outright, such as
+`CALL`, `TRUNCATE`, `SET`, `PREPARE` and `EXECUTE` (E-LINT-007), never reach the surface. Nothing
+compares the surface with `size` yet.
 
 ## aicoded explain
 

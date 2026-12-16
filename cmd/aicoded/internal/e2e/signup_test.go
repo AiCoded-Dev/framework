@@ -1,8 +1,10 @@
 package e2e
 
 import (
+	"encoding/csv"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -50,4 +52,45 @@ func TestEventSignup(t *testing.T) {
 
 	resp, _ = s.get(t, "erin", "/nowhere")
 	assert.Equal(t, http.StatusNotFound, resp.StatusCode, "an unknown path is 404 for anyone")
+}
+
+// The organisers save the sign-ups as a file that a spreadsheet opens without running what a
+// visitor typed, crawlers read /robots.txt, and an error shows on the app's own page.
+func TestEventSignupFiles(t *testing.T) {
+	s := *startExamples(t)
+	s.app, s.onStop = "event-signup", nil
+
+	_, page := s.get(t, "anonymous", "/signup")
+	name := "=1+" + newLogin()
+	resp, _ := s.post(t, "anonymous", "/signup", url.Values{"_aicoded_form": {field(t, page, "_aicoded_form")},
+		"name": {name}, "email": {"+ann@example.com"}, "session": {"morning"}})
+	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+
+	_, list := s.get(t, "erin", "/admin")
+	link := regexp.MustCompile(`href="(/admin/[^"]+)"`).FindStringSubmatch(list)
+	require.NotNil(t, link, "/admin links to the file")
+	resp, file := s.get(t, "erin", link[1])
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, "attachment; filename=signups.csv", resp.Header.Get("Content-Disposition"))
+	assert.Equal(t, "text/csv; charset=utf-8", resp.Header.Get("Content-Type"))
+	rows, err := csv.NewReader(strings.NewReader(file)).ReadAll()
+	require.NoError(t, err)
+	require.Greater(t, len(rows), 1)
+	assert.Equal(t, []string{"Name", "Email address", "Session", "Signed up"}, rows[0])
+	assert.Equal(t, []string{"'" + name, "'+ann@example.com", "Morning, 10:00 to 12:00"}, rows[1][:3])
+
+	resp, robots := s.get(t, "anonymous", "/robots.txt")
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, "User-agent: *\nDisallow: /admin\n", robots)
+
+	for path, want := range map[string]int{link[1]: http.StatusForbidden, "/nowhere": http.StatusNotFound} {
+		resp, page := s.get(t, "carol", path)
+		assert.Equal(t, want, resp.StatusCode, path)
+		assert.Contains(t, page, `<a href="/signup">`, path)
+		assert.NotContains(t, page, name, path)
+		style := regexp.MustCompile(`href="(/_aicoded/assets/[^"]+\.css)"`).FindStringSubmatch(page)
+		require.NotNil(t, style, path)
+		resp, _ = s.get(t, "carol", style[1])
+		assert.Equal(t, http.StatusOK, resp.StatusCode, "the style of "+path)
+	}
 }

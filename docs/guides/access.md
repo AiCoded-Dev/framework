@@ -202,9 +202,18 @@ no roles or groups. A record a visitor writes has no owner. So:
   admin page below it, with the signed-in employee. Its `Data` must show nothing it would not
   show to anyone: no names, no records, no counts from the database and nothing of the viewer.
   Put staff data only in pages and layouts that are not public.
-- Scripts, styles and images, at `/_aicoded/assets/`, are readable by anyone in an app with
-  public pages while they are open, those of the admin pages included. They hold no data; keep it
-  so, and pass data to scripts with `<ssr:json>` on a page that may show it.
+- Scripts, styles and images, at `/_aicoded/assets/`, are readable by anyone in an app with public
+  pages while they are open, those of the admin pages included. They hold no data; keep it so, and
+  pass data to scripts with `<ssr:json>` on a page that may show it. The same people read
+  `/robots.txt` and `/favicon.ico`, the app's `pages/robots.txt` and `pages/favicon.ico`: they make
+  no page public and need no approval card. `robots.txt` only asks crawlers to stay away; it
+  protects nothing. See [assets](assets.md).
+- The app's error page, in `errorpage/`, shows to anyone who gets an error, so the same holds for it
+  as for a public layout: show nothing on it that not everyone may see. On a public page, and on a
+  path that matches no page, it has no viewer; after a 403 on a page behind sign-in,
+  `auth.Viewer(ctx)` is the employee who was refused.
+- A page that answers with a file, `web.Download`, is a page like any other: its access rules and
+  `Guard`s decide who gets the file, and a new one that is public needs an approval card.
 
 A form on a public page has no form token, since there is no viewer to bind one to. The runner
 lets a form post, or the live connection, of a public page through only when the browser says it

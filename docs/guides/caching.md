@@ -33,6 +33,14 @@ func (p *DP) Data(ctx context.Context, _ *web.Request, w web.ResponseWriter, dat
   run, and on a match answers 304 and renders nothing. The hooks run for a 304 too, so keep them
   fast.
 
+A public page that answers with a file, `web.Download`, is kept the same way. Set the `ETag` before
+you return the file, and the browser downloads it again only when it changed:
+
+```go
+w.Header().Set("ETag", version)
+return web.Download("prices.csv", file)
+```
+
 ## Or let a copy be used without asking
 
 `Cache-Control` with `max-age` lets a browser show its copy for that many seconds without asking:
@@ -62,7 +70,7 @@ These are always sent with `Cache-Control: no-store` and without `ETag`, `Last-M
 `Expires`, whatever a hook set:
 
 - pages behind sign-in;
-- error pages and redirects;
+- error pages, the app's own included, and redirects;
 - answers to a `POST`;
 - any answer that sets a cookie.
 
@@ -85,13 +93,15 @@ release.
    alone this does not happen.
 4. **It also outlives the page.** When a security admin turns public pages off, or a release removes
    the page, a copy that a browser or another cache kept still shows for as long as `max-age` allows.
-5. **A view from a copy with `max-age` reaches no one.** It is no page view in the app's numbers, and
-   its visitor is not counted. A 304 counts as a view.
+5. **A view from a copy with `max-age` reaches no one.** It is no page view in the app's numbers,
+   and its visitor is not counted. A 304 counts as a view. A download is never one, on the platform
+   from a runner of v0.25.0 on.
 
 ## Compression
 
-Pages go out gzipped, with nothing to set. A page of 1 KiB or more is compressed when the browser
-accepts gzip and either
+Pages go out gzipped, with nothing to set, and so do the app's error page and downloads whose name
+ends in `.csv`, `.txt`, `.ics` or `.json`. Any of them of 1 KiB or more is compressed when the
+browser accepts gzip and either
 
 - the page is public and the request carries none of the app's cookies; or
 - the browser says that the request comes from the app's own site or from the person directly, with

@@ -67,50 +67,50 @@ func (s *state) Write(w io.Writer) error {
 	if _, err := io.WriteString(w, _html0); err != nil {
 		return err
 	}
-//line index.html:4
+//line index.html:5
 	if len(signups) == 0 {
 		if _, err := io.WriteString(w, _html1); err != nil {
 			return err
 		}
-//line index.html:5
+//line index.html:6
 	} else {
 		if _, err := io.WriteString(w, _html2); err != nil {
 			return err
 		}
-//line index.html:10
+//line index.html:11
 		for _, entry := range signups {
 			if _, err := io.WriteString(w, _html3); err != nil {
 				return err
 			}
-//line index.html:10
+//line index.html:11
 			if err := render.Attr(w, entry.ID); err != nil {
 				return err
 			}
 			if _, err := io.WriteString(w, _html4); err != nil {
 				return err
 			}
-//line index.html:11
+//line index.html:12
 			if err := render.Text(w, entry.Name); err != nil {
 				return err
 			}
 			if _, err := io.WriteString(w, _html5); err != nil {
 				return err
 			}
-//line index.html:12
+//line index.html:13
 			if err := render.Text(w, entry.Email); err != nil {
 				return err
 			}
 			if _, err := io.WriteString(w, _html5); err != nil {
 				return err
 			}
-//line index.html:13
+//line index.html:14
 			if err := render.Text(w, entry.Session.Label()); err != nil {
 				return err
 			}
 			if _, err := io.WriteString(w, _html5); err != nil {
 				return err
 			}
-//line index.html:14
+//line index.html:15
 			if err := render.Text(w, entry.Created.Format("2006-01-02 15:04 UTC")); err != nil {
 				return err
 			}
@@ -127,7 +127,7 @@ func (s *state) Write(w io.Writer) error {
 }
 
 const (
-	_html0 = "<h1>Sign-ups</h1> "
+	_html0 = "<h1>Sign-ups</h1> <p><a href=\"/admin/csv\">Save as a file</a></p> "
 	_html1 = "<p id=\"no-signups\">No sign-ups yet.</p>"
 	_html2 = "<table id=\"signups\"> <thead> <tr><th>Name</th><th>Email address</th><th>Session</th><th>Signed up</th></tr> </thead> <tbody> "
 	_html3 = "<tr id=\"signup-"

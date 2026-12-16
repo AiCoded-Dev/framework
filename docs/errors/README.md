@@ -71,6 +71,14 @@ Public pages use these generator codes:
 - E-GEN-056: `role="public"` with another role, `guard="true"` or `shared="true"`.
 - E-GEN-057: `role="public"` below a template whose rule is not public.
 
+Downloads, root files and the app's error page use these codes:
+
+- E-WEB-008 to E-WEB-010: `web.Download` with a name that is not a file name, with more than
+  32 MiB, or returned where a page cannot answer with a file.
+- E-WEB-011: the app's error page in `errorpage/` that failed or took longer than 2 seconds.
+- E-GEN-058: a `pages/robots.txt` or `pages/favicon.ico` that cannot be served.
+- E-GEN-059: what only a page can have, such as a form or an access rule, on the error page.
+
 Signing in to the platform uses these codes:
 
 - E-CLI-004: no sign-in to the platform, or one that has ended.

@@ -1,6 +1,7 @@
 <ssr:access role="organisers"/>
 <ssr:var name="signups" type="[]Signup"/>
 <h1>Sign-ups</h1>
+<p><a href="/admin/csv">Save as a file</a></p>
 <p id="no-signups" ssr:if="len(signups) == 0">No sign-ups yet.</p>
 <table id="signups" ssr:else>
   <thead>

@@ -19,5 +19,7 @@ access:
     public: true
   "/admin":
     require: ["organisers"]
+  "/admin/csv":
+    require: ["organisers"]
   "/signup":
     public: true

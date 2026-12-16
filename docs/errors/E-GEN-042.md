@@ -18,4 +18,7 @@ that declares names of its own: the `type` of an `<ssr:var>` cannot use `s`, `r`
 or `msg`, and the `in` and `out` types of an `<ssr:call>` cannot use `s`, `p`, `r`, `ctx`, `in`,
 `name` or `args`.
 
+On the app's error page, `errorpage/index.html`, an `<ssr:var>` cannot be named `failure` either:
+that is the error the page shows, as in `{{ failure.Message }}`.
+
 **Fix:** rename it; `w`, `s`, the names of the packages generated code imports, the names the page's generated files declare, such as `routeKey`, `state`, `RouteData` and `NewHandler`, and names starting with `_html` or `renderBlock_` are reserved, and so are `r`, `ctx`, `conn` and `msg` in a variable's type and `p`, `r`, `ctx`, `in`, `name` and `args` in a call's types

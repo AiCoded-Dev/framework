@@ -8,15 +8,18 @@ import (
 	"aicoded.dev/framework/web"
 
 	"event-signup/deps"
+	"event-signup/errorpage"
 	routeAdmin "event-signup/pages/admin"
+	routeAdminCsv "event-signup/pages/admin/csv"
 	routeSignup "event-signup/pages/signup"
 )
 
 // NewHandler returns the handler for the app's pages.
 func NewHandler(d *deps.Deps) http.Handler {
 	return web.New(map[string]web.Route{
-		"/":       NewRoute(NewDP(d)),
-		"/admin":  routeAdmin.NewRoute(routeAdmin.NewDP(d)),
-		"/signup": routeSignup.NewRoute(routeSignup.NewDP(d)),
-	}, web.Options{Assets: assets})
+		"/":          NewRoute(NewDP(d)),
+		"/admin":     routeAdmin.NewRoute(routeAdmin.NewDP(d)),
+		"/admin/csv": routeAdminCsv.NewRoute(routeAdminCsv.NewDP(d)),
+		"/signup":    routeSignup.NewRoute(routeSignup.NewDP(d)),
+	}, web.Options{Assets: assets, ErrorPage: errorpage.NewRoute(errorpage.NewDP(d))})
 }

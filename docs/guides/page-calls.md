@@ -102,13 +102,14 @@ document.getElementById("star")?.addEventListener("click", () => {
 | takes longer than 30 seconds | 504 | "The call took too long." |
 | has wrong arguments | 400 | "The call has the wrong arguments." |
 | is the fifth at once of this page | 429 | "Too many calls at once." |
-| returns `web.Redirect` (E-WEB-005), another error, or panics | 500 | "Something went wrong.", and the error is logged |
+| returns `web.Redirect` (E-WEB-005), `web.Download` (E-WEB-010), another error, or panics | 500 | "Something went wrong.", and the error is logged |
 | was sent when the connection dropped | 0 | "The connection was lost." |
 
 - A call made before the live connection opens waits for it. A call in flight when the
   connection drops fails with status 0 and is not sent again.
 - To move to another page after a call, return the path in the result and call
-  `location.assign(path)` in the script.
+  `location.assign(path)` in the script. To give a file, do the same with the path of a page whose
+  `Data` returns `web.Download`: the browser saves the file and stays on the page.
 
 ## In the permission list
 

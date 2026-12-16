@@ -13,6 +13,7 @@ notes/
   main.go          app.Main(app.Options{Handler: pages.NewHandler(d), OnStart: d.Start})
   deps/deps.go     optional: type Deps, what every page shares, such as the database
   pages/           the pages, one folder each
+  errorpage/       optional: the app's own error page
   rpc/             optional: the functions other apps may call
 ```
 
@@ -55,6 +56,13 @@ pages/
   `<ssr:var name="notes" type="[]Note"/>`. The page's data provider, `DP` in its
   `dataprovider.go`, fills it in `Data`, and the Go compiler checks the names and the types.
 
+A page usually answers with HTML. Its `Data` may also end the request with a file that the browser
+saves, `web.Download("report.csv", data)`.
+
+Next to the page folders, `pages/robots.txt` and `pages/favicon.ico` are served at `/robots.txt` and
+`/favicon.ico`. A folder `errorpage/` next to `pages/` holds the app's own error page, which shows
+in place of a page that ended with an error; without it the framework's shows.
+
 ## Generated files
 
 `aicoded dev` and `aicoded check` run `aicoded generate` first. Never edit what it writes: change
@@ -62,18 +70,18 @@ the templates, the permission list or the `rpc/` package, and generate again.
 
 | File | Written for | What it holds |
 |---|---|---|
-| `route_gen.go` in a page's folder | every page | the page's rendering, the `RouteData` struct of its values, its form types, its live state, and the `RouteDataProvider` interface of its hooks |
+| `route_gen.go` in a page's folder and in `errorpage/` | every page, and the error page | the page's rendering, the `RouteData` struct of its values, its form types, its live state, and the `RouteDataProvider` interface of its hooks |
 | `reactive_gen.ts` in a page's folder | a page with live values or page calls | the typed `ssr` object that the page's `index.ts` imports |
 | `pages/handler_gen.go` | an app with pages | `NewHandler`, which serves every page |
-| `pages/assets_gen.go`, `pages/assets_gen/` | an app with pages | the pages' scripts, styles and images, built and embedded in the app |
+| `pages/assets_gen.go`, `pages/assets_gen/` | an app with pages | the pages' scripts, styles and images, `robots.txt` and `favicon.ico`, built and embedded in the app |
 | `rpc/server_gen.go`, `.aicoded/rpc.json` | an app that serves calls | the server of its functions, and the snapshot of their types |
 | `services/<app>/client_gen.go` | an app that calls `<app>` | the typed client of `<app>`'s functions |
 | the `access` section of `aicoded.yaml` | every app | the access rules of every page |
 | the `services` section of `aicoded.yaml` | an app that calls or serves | the calls the app makes and serves |
 
-`aicoded generate` also writes a `dataprovider.go` in a page folder that has none. That file is
-yours to edit. It implements every hook the template needs, and the hooks that guard something
-fail closed until you write them:
+`aicoded generate` also writes a `dataprovider.go` in a page folder, or an `errorpage/`, that has
+none. That file is yours to edit. It implements every hook the template needs, and the hooks that
+guard something fail closed until you write them:
 
 - a `Guard` refuses every viewer (403);
 - a `DefaultRoute` names no page (404);
@@ -96,6 +104,8 @@ answers only requests that carry a valid one. Then the app's pages:
    `Process<Form>` for the posted form, only when every field is valid.
 6. Run `Data` for each layout on the path and for the page, root first.
 7. Render the page into a buffer, and send it only when it renders whole.
+
+When a check or a hook ends the request with an error, the app's error page shows, if it has one.
 
 So a check in a layout or a gate always runs before anything a page below it does. A page with
 live values or page calls also opens one live connection. It runs the same access rules and
@@ -134,12 +144,13 @@ live values or page calls also opens one live connection. It runs the same acces
 - [Template syntax](template-syntax.md): the `ssr:` tags and attributes, and what the generator
   refuses.
 - [Expressions](expressions.md): the `{{ }}` language and how each value is escaped.
-- [Routing](routing.md): folders, parameters, layouts, gates, errors and redirects.
+- [Routing](routing.md): folders, parameters, layouts, gates, errors, the error page and redirects.
 - [Access](access.md): access rules, Guards, public pages, the viewer and the order of checks.
 - [Forms](forms.md): fields, the `Init` and `Process` hooks, files and the form token.
 - [Live values](live-values.md): values the server updates and the page writes.
 - [Page calls](page-calls.md): functions a page's script calls on its server.
-- [Assets](assets.md): scripts, styles and images, and how they are built and served.
+- [Assets](assets.md): scripts, styles and images, how they are built and served, `robots.txt` and
+  `favicon.ico`.
 - [TypeScript API](typescript-api.md): the `ssr` object a page's script uses.
 - [The web API](web-api.md): what a data provider uses from `web`, `web/form` and
   `web/reactive`.
@@ -155,7 +166,8 @@ live values or page calls also opens one live connection. It runs the same acces
 - [The SQL database](sql-database.md): the app's own MySQL database, with no DSN.
 - [Schema changes](schema-changes.md): the draft of the next change to the app's tables, and how
   the platform applies it.
-- [File stores](file-stores.md): reading and writing the app's files.
+- [File stores](file-stores.md): reading and writing the app's files, and offering one as a
+  download.
 - [Mail](mail.md): sending mail with an idempotency key, and reading the mailbox.
 - [Outside services](outbound.md): calling services on the internet, with keys the app never
   reads.
@@ -201,6 +213,10 @@ Recipes for common changes, with the code of the example apps:
 - [Take a form from anyone](../tasks/public-form.md): a public page that stores what anyone
   sends and mails the team, and a page for staff that lists it.
 - [Take a file upload](../tasks/upload-a-file.md): file fields, their checks and a file store.
+- [Offer a CSV download](../tasks/offer-a-csv-download.md): a page that answers with a file, and
+  cells that a spreadsheet must not run.
+- [Make your own error page](../tasks/own-error-page.md): the folder `errorpage/`, with a link back
+  into the app.
 - [Ship data files](../tasks/ship-data-files.md): data files uploaded with `aicoded files put`,
   loaded in the background while the pages say the data is being prepared.
 - [Call another app](../tasks/call-another-app.md): a function in `rpc/`, `aicoded rpc add` and

@@ -35,9 +35,9 @@ On a page's live connection, `Data` gets a `ResponseWriter` whose headers are ne
 | `ETag`, `Cache-Control` | kept when a public page is opened and sets no cookie: an `ETag` is sent with the release in it, and answers 304 to a browser that has that page. On any other answer they give way to `no-store`; see [caching](caching.md) |
 | `Last-Modified`, `Expires` | kept only next to one of those two |
 | `Vary` | sent, with `Accept-Encoding` added |
-| the security headers, `Content-Type`, `Content-Encoding`, `Content-Length` | the framework's own replace them |
+| the security headers, `Content-Type`, `Content-Encoding`, `Content-Length` | the framework's own replace them, as they do `Content-Disposition` on a download |
 
-### Errors and redirects
+### Errors, redirects and downloads
 
 | Function | Answer |
 |---|---|
@@ -45,9 +45,42 @@ On a page's live connection, `Data` gets a `ResponseWriter` whose headers are ne
 | `web.Forbidden()` | 403 "You do not have access to this page." |
 | `web.Error(status, message)` | `status`, 400 to 599, showing `message` (E-WEB-004 outside that range) |
 | `web.Redirect(path)` | 303 to a path on this site (E-WEB-002 for any other target) |
+| `web.Download(name, data)` | 200 with `data` as a file that the browser saves as `name` |
 
 They return an `error`; `*web.HTTPError` holds the `Status` and `Message` of `web.Error`. Any
 other error answers 500 and is logged. See [routing](routing.md).
+
+Opening the address of a download always saves the file and never shows it:
+
+- `Data`, `Init<Form>` and `Process<Form>` may return it. From a `Guard`, a `DefaultRoute` or a page
+  call it is E-WEB-010, with 500.
+- Its type comes from the extension of `name`: `.csv`, `.txt`, `.ics`, `.json`, `.pdf`, `.zip`,
+  `.xlsx`, `.docx`, `.png`, `.jpg`, `.jpeg`, `.gif` and `.webp` have their own. Any other goes out
+  as plain bytes, `.html`, `.svg` and `.js` among them, so that no page can run one as a script.
+- `name` is 1 to 255 bytes with no `/`, `\` or control character (E-WEB-008), and `data` at most
+  32 MiB (E-WEB-009). Take the extension from your code, never from what people typed.
+- On a public page it may be kept by browsers, as the page itself; see [caching](caching.md).
+
+### The error page
+
+`web.Failure` is what the app's error page, in `errorpage/`, shows. Its template reads it as
+`failure`, and its `Data` gets it as `f`:
+
+```go
+Data(ctx context.Context, r *web.Request, f web.Failure, data *RouteData) error
+```
+
+| Field | What it is |
+|---|---|
+| `Status` | the status of the answer, from 400 to 599 |
+| `Title` | the status in words, such as `Not Found`, or `""` for a status that has none |
+| `Message` | the message of `web.Error`, or the framework's own; "Something went wrong." for any other error |
+| `Path` | the path the request asked for, which starts with exactly one `/` |
+
+There is no `web.ResponseWriter`: the answer has the status of the error and `Cache-Control:
+no-store`. `r` has neither the body nor the form of the request. On a public page, and on a path
+that matches no page, `auth.Viewer(ctx)` is no one, even for an employee who is signed in. `Path` is
+data from the request, so logging it is E-LINT-008. See [routing](routing.md).
 
 ### Safe markup
 
@@ -63,12 +96,12 @@ other error answers 500 and is logged. See [routing](routing.md).
 
 ### For generated code
 
-`web.New`, `web.Options`, `web.Route`, `web.RouteState`, `web.Frame`, `web.Access`,
-`web.Reactive`, `web.Caller`, `web.DecodeArgs`, `web.CheckNoGuard`, `web.LogError`,
-`web.CSRFField`, `web.FormField` and `r.CSRFToken()` are used by the code `aicoded generate`
-writes. Apps do not call them: `aicoded check` refuses, in hand-written code, a call of `web.New`,
-`web.DecodeArgs`, `web.CheckNoGuard`, `web.LogError`, `r.CSRFToken()` and every other function
-whose go doc says "Generated code only." (E-LINT-005).
+`web.New`, `web.Options`, `web.Route`, `web.RouteState`, `web.ErrorPage`, `web.ErrorState`,
+`web.Frame`, `web.Access`, `web.Reactive`, `web.Caller`, `web.DecodeArgs`, `web.CheckNoGuard`,
+`web.LogError`, `web.CSRFField`, `web.FormField` and `r.CSRFToken()` are used by the code `aicoded
+generate` writes. Apps do not call them: `aicoded check` refuses, in hand-written code, a call of
+`web.New`, `web.DecodeArgs`, `web.CheckNoGuard`, `web.LogError`, `r.CSRFToken()` and every other
+function whose go doc says "Generated code only." (E-LINT-005).
 
 ## Package web/form
 

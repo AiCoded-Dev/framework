@@ -2,7 +2,7 @@
 
 The addresses of an app are the folders under `pages/`: there is no route table. A folder can
 capture part of the URL, a page with pages below it is their layout or their gate, and a hook
-ends a request with an error page or a redirect by returning an error.
+ends a request with an error page, a redirect or a file by returning it as an error.
 
 ## Folders are pages
 
@@ -24,6 +24,8 @@ pages/users/s_login/info/index.html      /users/<login>/info
   `notes/n_id`: that leads to the sign-in first. In any other app every path leads to the sign-in
   first, and then to the 404.
 - Pages take `GET`, `HEAD` and `POST`. Any other method answers 405.
+- `/robots.txt` and `/favicon.ico` are files, not pages: the app serves `pages/robots.txt` and
+  `pages/favicon.ico` there when it has them, before any page; see [assets](assets.md).
 
 ## Parameters
 
@@ -116,15 +118,42 @@ A hook ends the request by returning an error:
 | `web.Forbidden()` | 403 "You do not have access to this page." |
 | `web.Error(status, message)` | `status`, from 400 to 599, with `message` shown to the viewer |
 | `web.Redirect(path)` | 303 to `path` |
+| `web.Download(name, data)` | 200 with `data` as a file that the browser saves as `name` |
 | any other error | 500 "Something went wrong.", and the error is logged |
 
-- The error page is the framework's own: a short HTML page with the status and the message,
-  escaped. There is no custom error page.
+- `Data`, `Init<Form>` and `Process<Form>` may return `web.Download`. From a `Guard`, a
+  `DefaultRoute` or a page call it is E-WEB-010, with 500: see [Offer a CSV
+  download](../tasks/offer-a-csv-download.md).
 - Never put internal details in the message of `web.Error`. A status outside 400 to 599 is
   logged as E-WEB-004 and answers 500.
 - A page that is not public answers a request without a viewer with 401 "Sign in through the company
   login." The runner sends no such request, except for a layout with no rule of its own that has only
   public pages below it; see [access](access.md).
+
+### The error page
+
+Without one of your own, the error page is the framework's: a short HTML page with the status and
+the message, escaped. To show your own, make the folder `errorpage/` next to `pages/`, with an
+`index.html` that writes the whole document, and run `aicoded generate`:
+
+```html
+<h1>{{ failure.Title }}</h1>
+<p>{{ failure.Message }}</p>
+```
+
+- `failure` is the error, a `web.Failure`: `Status`, such as 404; `Title`, the status in words, such
+  as `Not Found`; `Message`, as in the table above; and `Path`, the path that was asked for.
+- It shows for every error of a page: a path that matches no page, a viewer the access rules or a
+  `Guard` refuse, a form that is refused, an error of a hook, and a panic. The status stays that of
+  the error.
+- It does not show for assets, live connections and page calls, nor for what the runner answers
+  itself, such as 429 over a limit, or 403 while public pages are closed (E-RUN-019).
+- `Data` in `errorpage/dataprovider.go` and the template have 2 seconds together. When they fail or
+  take longer, the framework's error page shows instead, with the same status, and E-WEB-011 is in
+  the log.
+- Everyone may get it, so show nothing on it that not everyone may see, as on a public layout.
+
+[Make your own error page](../tasks/own-error-page.md) shows the steps and the code.
 
 ## Redirects
 
@@ -156,3 +185,5 @@ see [page calls](page-calls.md). An app with no pages passes only `RPC`; see
 - [people/pages/users](../../examples/people/pages/users): a layout with a parameter folder and
   `DefaultRoute`.
 - [Add a page](../tasks/add-page.md): a folder, a template, an access rule and `Data`.
+- [Make your own error page](../tasks/own-error-page.md): the folder `errorpage/`.
+- [Offer a CSV download](../tasks/offer-a-csv-download.md): a page that answers with a file.

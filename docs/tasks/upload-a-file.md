@@ -228,7 +228,8 @@ new user in the people example, which it keeps in its store `photos` as `<login>
    }
    ```
 
-   A page cannot send a stored file to the browser yet; that comes later. The user's card shows
+   Showing a stored file inside a page, such as a photo, comes later. A page can offer one as a
+   download, with `web.Download`; see [file stores](../guides/file-stores.md). The user's card shows
    each photo's name and size:
 
    <!-- code: examples/people/pages/users/s_login/dataprovider.go DP.Data -->

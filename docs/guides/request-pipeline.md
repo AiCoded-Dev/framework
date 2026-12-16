@@ -45,14 +45,16 @@ browser ──► company login ──► runner ──► the app's pages
   hook answers 500 and is logged while the app keeps serving.
 - Every answer of the pages carries the security headers: the Content-Security-Policy,
   `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`,
-  `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: same-origin`.
+  `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: same-origin`. So do
+  downloads, `/robots.txt`, `/favicon.ico` and the error page.
 - A public page may be kept by browsers and other caches as its hooks' `ETag` and `Cache-Control`
   say. Every other page, and every redirect, error page, answer to a `POST` and answer that sets a
   cookie, carries `Cache-Control: no-store` and no `ETag`, `Last-Modified` or `Expires`. The app sets
   this, and the runner enforces it. In a preview the runner marks a public page `private`, for the
   browser alone. See [caching](caching.md).
-- A page goes out gzipped when the browser accepts it and no other site could learn from its length;
-  every page carries `Vary: Accept-Encoding`. See [caching](caching.md).
+- A page, a download of text and the app's error page go out gzipped when the browser accepts it and
+  no other site could learn from its length; every one of them carries `Vary: Accept-Encoding`. See
+  [caching](caching.md).
 
 ## Loading a page
 
@@ -64,6 +66,7 @@ GET /users/alice/info
   a layout opened itself: DefaultRoute, then redirect                   302, or 404
   Init<Form> of the forms of the layouts and the page
   Data of each layout and of the page, root first                       its error
+  a hook returned web.Download: the file, in place of the page          200, or 304
   a public page whose ETag the browser already has                      304
   render into a buffer, root layout first, each page inside the one above
   200 text/html
@@ -72,6 +75,30 @@ GET /users/alice/info
 A gate on the path runs its access rule and `Guard` here, but not its forms or `Data`: those
 belong to its own page. Each page has its own `RouteData`; a layout never sees the page's
 values, or the page the layout's.
+
+`Init<Form>`, `Process<Form>` and `Data` may end the request with a file, `web.Download`: the hooks
+after it do not run, and nothing renders. The access rules and `Guard`s have run by then, so whoever
+they refuse never gets the file.
+
+## When a page ends with an error
+
+```text
+a check, a hook or the render ended the request with an error
+  the app has an errorpage/?                         if not, the framework's error page
+  Data of errorpage/, then its template               2 seconds together
+  it failed or took longer?                          the framework's error page, and E-WEB-011 logged
+  send it with the status of the error and Cache-Control: no-store
+```
+
+- It shows for a path that matches no page, 401, 403, 405 and 413, for what `web.Error`,
+  `web.NotFound` and `web.Forbidden` say, and for 500, also after a panic. A redirect is no error.
+- It does not show for assets, live connections and page calls, nor for the pages of the runner
+  itself, such as E-RUN-019, E-RUN-022 or "the app is starting".
+- Its `Data` gets the request without its body and form. There is no viewer on a public page and on
+  a path that matches no page; on any other page it is the signed-in one, also after a 403.
+- No layout is around it, since a layout's `Data` may be what failed.
+- Everything its `Data` waits for must get its `ctx`, which ends after the 2 seconds. Work that
+  ignores it goes on after the answer, once for every request that fails.
 
 ## Posting a form
 
@@ -84,7 +111,7 @@ POST /contact
   check the form token                                                   403
   Init<Form> of every form of the layouts and the page
   read the posted form's fields; required, types and options
-  Process<Form> of the posted form, only when every field is valid       its error or redirect
+  Process<Form> of the posted form, only when every field is valid       its error, redirect or file
   Data of each layout and of the page
   render: the page again, with the values and errors                     200
 ```
@@ -152,6 +179,10 @@ with no access rule of a page: they are the same for everyone and hold no data. 
 public pages the runner lets anyone fetch them while the public pages are open, those of the
 pages for signed-in people included. Browsers keep them; for a signed-in viewer, and in a preview,
 the runner marks them `private`, so that no other cache does. See [assets](assets.md).
+
+`/robots.txt` and `/favicon.ico` are answered before any page is matched, when the app has the file,
+to the same people as the assets: anyone while the public pages of the app are open, and signed-in
+viewers in an app with none. Without the file, the app answers the two paths like any other.
 
 ## What runs where
 

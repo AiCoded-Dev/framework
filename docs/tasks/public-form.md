@@ -33,6 +33,8 @@ up for an open day at `/signup` and organisers list the sign-ups at `/admin`.
        public: true
      "/admin":
        require: ["organisers"]
+     "/admin/csv":
+       require: ["organisers"]
      "/signup":
        public: true
    ```
@@ -186,6 +188,7 @@ up for an open day at `/signup` and organisers list the sign-ups at `/admin`.
    <ssr:access role="organisers"/>
    <ssr:var name="signups" type="[]Signup"/>
    <h1>Sign-ups</h1>
+   <p><a href="/admin/csv">Save as a file</a></p>
    <p id="no-signups" ssr:if="len(signups) == 0">No sign-ups yet.</p>
    <table id="signups" ssr:else>
      <thead>
@@ -230,6 +233,8 @@ up for an open day at `/signup` and organisers list the sign-ups at `/admin`.
 - [App types](../guides/app-types.md): *Public site*, *Public pages allowed* and the approval
   card for each new public page.
 - [Send mail after a write](email-after-a-write.md): commit, then mail with an idempotency key.
+- [Offer a CSV download](offer-a-csv-download.md): the sign-ups as a file, for the organisers.
+- [Make your own error page](own-error-page.md): what visitors see when something fails.
 - [event-signup](../../examples/event-signup): the whole app.
 - [E-RUN-020](../errors/E-RUN-020.md), [E-RUN-022](../errors/E-RUN-022.md) and
   [E-MAIL-015](../errors/E-MAIL-015.md): a form sent from another site, a limit reached, and the

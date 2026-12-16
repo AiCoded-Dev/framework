@@ -130,10 +130,32 @@ a span (E-LINT-008).
 
 ## Showing a stored file
 
-A page cannot send a stored file to the browser yet: pages answer only HTML, and a `{{ }}` URL
-takes only `http`, `https` and `mailto`, so a `data:` URL made from a file is replaced. Serving
-stored files comes later. Until then, show what a page can, such as a file's name and size, as
-the user card of the people example does.
+A page can offer a stored file as a download: read the file in the page's `Data` and return it with
+`web.Download`. The folder `pages/invoices/n_id/pdf/` is the page `/invoices/42/pdf`:
+
+```go
+// Data answers with the invoice. The page's Guard has checked whose it is.
+func (p *DP) Data(_ context.Context, r *web.Request, _ web.ResponseWriter, _ *RouteData) error {
+	number := strconv.FormatInt(r.URLParamInt("id"), 10)
+	data, err := p.d.Invoices.ReadFile(number + ".pdf")
+	if errors.Is(err, fs.ErrNotExist) {
+		return web.NotFound()
+	}
+	if err != nil {
+		return err
+	}
+	return web.Download("invoice-"+number+".pdf", data)
+}
+```
+
+- Opening the address saves the file and never shows it. Its type comes from the extension of the
+  name; see [the web API](web-api.md).
+- The whole file is in memory, and a download is at most 32 MiB (E-WEB-009).
+- The page's access rules and `Guard`s decide who gets the file, as for any page.
+
+Showing a stored file inside a page, such as a photo, comes later: a `{{ }}` URL takes only `http`,
+`https` and `mailto`, so a `data:` URL made from a file is replaced. Until then, show a file's name
+and size, as the user card of the people example does, with a link to its download.
 
 ## Traces
 
@@ -156,5 +178,6 @@ can read that folder (E-DEV-009).
 - [people/deps/users.go](../../examples/people/deps/users.go): photos stored with a new user, and
   listed with their sizes.
 - [Take a file upload](../tasks/upload-a-file.md): file fields, their checks and a file store.
+- [Offer a CSV download](../tasks/offer-a-csv-download.md): a page that answers with a file.
 - [Ship data files](../tasks/ship-data-files.md): data files uploaded with `aicoded files put`,
   loaded in the background.
