@@ -103,9 +103,10 @@ Disallow: /admin
   older than v0.25.0 still asks visitors to sign in for the two addresses when that page needs a
   sign-in.
 - They are sent with an `ETag` and `Cache-Control: no-cache`, so a browser asks each time whether
-  its copy is current; for a signed-in viewer of an app with no public page, the runner on the
-  platform makes that `no-store`. A runner from v0.25.0 does not count a request for them as a page
-  view.
+  its copy is current. The runner on the platform makes that `no-store` for a signed-in viewer of an
+  app with no public page, or of one whose public pages are switched off, and `private, no-cache` at a
+  preview of an app with public pages. A runner from v0.25.0 does not count a request for them as a
+  page view.
 
 ## How they are served
 
