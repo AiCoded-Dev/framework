@@ -37,9 +37,15 @@ package errorpage
 import "shop/texts" // right: only constants
 ```
 
-Lint reads the imports, not what is stored at run time: it does not see a variable, in `errorpage/`
-or in such a package, that a page or `OnStart` fills. Do not read one on the error page: what it
-holds would show to everyone.
+Lint reads the imports, not what other code hands over while the app runs. It does not see
+
+- a variable, in `errorpage/` or in a package that it imports, that a page, `main` or `OnStart` fills
+  with a setting or a record;
+- a variable that holds a function or an interface value set from there, or a function such as
+  `SetItems` that is called from there to hand one over. That is more than one copied value: each
+  time the error page shows, it reads the app's live data.
+
+Do none of these. What the error page gets that way shows to everyone.
 
 A package `errorpage` of your own, in an app whose error page `aicoded generate` did not write, is no
 error page, and the rule does not read it.

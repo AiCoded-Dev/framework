@@ -27,10 +27,11 @@ Changes to the API that AI assistants build apps with. Newest first.
   approval card covers it, so it cannot reach the app's data. Its `NewDP()` takes no `*deps.Deps`,
   and the new rule E-LINT-015 refuses, in `errorpage/` and in every package of the app that it
   imports, `database/sql` and each building block but `web`, `auth` and `telemetry`. A value of its
-  own comes from the error, the request, the viewer or a constant of the app. It takes no forms,
-  calls, live values or access rule (E-GEN-059), and when it fails or takes over 2 seconds the
-  framework's page shows (E-WEB-011). Without the folder nothing changes. The new task is
-  `tasks/own-error-page`.
+  own comes from the error, the request, the viewer or a constant of the app; the rule does not see
+  data, or a function that reads it, which other code hands over at run time, so never do that. It
+  takes no forms, calls, live values or access rule (E-GEN-059), and when it fails or takes over 2
+  seconds the framework's page shows (E-WEB-011). Without the folder nothing changes. The new task
+  is `tasks/own-error-page`.
 - On the platform, from a runner of v0.25.0 on, downloads, `/robots.txt` and `/favicon.ico` are no
   page views, and visitors of an app with public pages read the two files also where a page
   `/{name}` at the root needs a sign-in. An earlier runner asks them to sign in there.

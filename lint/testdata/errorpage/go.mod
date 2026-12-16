@@ -2,7 +2,10 @@ module signup
 
 go 1.26.0
 
-require aicoded.dev/framework v0.0.0-00010101000000-000000000000
+require (
+	aicoded.dev/framework v0.0.0-00010101000000-000000000000
+	example.com/plain v0.1.0
+)
 
 require (
 	connectrpc.com/connect v1.21.0 // indirect
@@ -12,4 +15,7 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 )
 
-replace aicoded.dev/framework => ../../..
+replace (
+	aicoded.dev/framework => ../../..
+	example.com/plain => ./third/plain
+)

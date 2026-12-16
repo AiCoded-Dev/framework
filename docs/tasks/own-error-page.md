@@ -84,8 +84,10 @@ The example is event-signup, whose error page says what went wrong and links to 
   const Phone = "+351 210 000 000"
   ```
 
-  Do not read a variable there that a page or `OnStart` fills, such as a setting copied into
-  package `texts`: everyone would see it, and `aicoded check` does not notice.
+  Never hand the error page data from elsewhere, though `aicoded check` does not notice: not in a
+  variable that a page or `OnStart` fills, such as a setting copied into package `texts`, and not as
+  a function or an interface value that other code sets or passes to a setter. With a function the
+  page reads the app's live data each time it shows, and everyone sees it.
 - **When `Data` fails**: after an error or a panic, or when it and the template take more than 2
   seconds together, the framework's error page shows, and E-WEB-011 is in the log. Leave a value that
   is missing empty, and return nil.

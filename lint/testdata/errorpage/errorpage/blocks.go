@@ -6,6 +6,7 @@ import (
 	_ "database/sql/driver"
 	_ "log/slog"
 
+	// TestErrorPage expects every building block, one import per line, in the order of lint.Blocks.
 	_ "aicoded.dev/framework/app"
 	_ "aicoded.dev/framework/auth"
 	_ "aicoded.dev/framework/config"
