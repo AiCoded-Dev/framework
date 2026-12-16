@@ -207,6 +207,17 @@ func (p *ShowDP) Data(ctx context.Context, _ *web.Request) error {
 	return nil
 }
 
+// ErrorDP provides the app's error page.
+type ErrorDP struct{}
+
+// Data records what failed.
+func (ErrorDP) Data(_ context.Context, _ *web.Request, f web.Failure) error {
+	slog.Info("failure", "status", f.Status) // clean
+	slog.Info("failure", "path", f.Path)     // leak: the request reaches slog.Info
+	slog.Info("failure", "f", f)             // leak: the request reaches slog.Info
+	return nil
+}
+
 // Causes carries the URL parameter login through the cause of a context.
 func Causes(ctx context.Context, r *web.Request) {
 	login := r.URLParam("login")

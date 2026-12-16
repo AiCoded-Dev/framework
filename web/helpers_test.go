@@ -51,6 +51,7 @@ type fakeRoute struct {
 	init     error
 	process  error // returned for a valid form
 	data     error
+	panics   any // Data panics with it, if set
 	invalid  bool
 	children string
 	childErr error       // returned by DefaultRoute
@@ -135,6 +136,9 @@ func (s *fakeState) Data(_ context.Context, r *Request, w ResponseWriter) error 
 	w.Header().Set("X-Route", s.route.name)
 	maps.Copy(w.Header(), s.route.headers)
 	s.kept = w.Header()
+	if s.route.panics != nil {
+		panic(s.route.panics)
+	}
 	return s.route.data
 }
 

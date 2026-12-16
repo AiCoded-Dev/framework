@@ -41,6 +41,8 @@ type Options struct {
 	// Assets holds the scripts, styles and images served under /_aicoded/assets/ and, in its folder
 	// root, the app's robots.txt and favicon.ico, served at /robots.txt and /favicon.ico.
 	Assets fs.FS
+	// ErrorPage shows the errors of the app's pages; nil when the app has no folder errorpage/.
+	ErrorPage ErrorPage
 }
 
 type node struct {
@@ -57,6 +59,8 @@ type mux struct {
 	root   *node
 	assets *assetServer
 	live   *liveConns
+	// errorPage is nil when the app has no error page of its own.
+	errorPage ErrorPage
 	// boot stands for the release in the ETags of an app under aicoded dev.
 	boot string
 }
@@ -67,7 +71,8 @@ type mux struct {
 //
 // Generated code only.
 func New(routes map[string]Route, opts Options) http.Handler {
-	m := &mux{root: &node{children: map[string]*node{}}, assets: newAssetServer(opts.Assets), live: newLiveConns(), boot: newBoot()}
+	m := &mux{root: &node{children: map[string]*node{}}, assets: newAssetServer(opts.Assets), live: newLiveConns(),
+		errorPage: opts.ErrorPage, boot: newBoot()}
 	for p, rt := range routes {
 		n := m.root
 		segs := segments(p)
@@ -175,27 +180,31 @@ func (m *mux) ServeHTTP(w http.ResponseWriter, hr *http.Request) {
 	p, live := strings.CutSuffix(hr.URL.Path, liveSuffix)
 	routes, params, parent, ok := m.match(p)
 	public := ok && publicPath(routes)
-	switch {
-	case public:
+	if public {
 		v = identity.Identity{}
 		hr = hr.WithContext(identity.WithToken(identity.With(hr.Context(), v), ""))
-	case !ok:
-		fail(w, hr, NotFound())
-		return
-	case !v.Authenticated():
-		errorPage(w, http.StatusUnauthorized, "Sign in through the company login.")
-		return
 	}
-	r := &Request{Request: hr, params: params, session: s, viewer: v, public: public}
+	r := &Request{Request: hr, params: params, session: s, viewer: v, public: !v.Authenticated()}
+	refuse := m.fail
+	if live {
+		refuse = func(w http.ResponseWriter, r *Request, err error) { fail(w, r.Request, err) }
+	}
 	switch {
+	case !ok:
+		refuse(w, r, NotFound())
+	case !public && !v.Authenticated():
+		refuse(w, r, Error(http.StatusUnauthorized, "Sign in through the company login."))
 	case live:
 		r.Request = pageRequest(hr, cmp.Or(p, "/"))
 		m.serveLive(w, r, routes, parent)
 	case hr.Method == http.MethodGet, hr.Method == http.MethodHead, hr.Method == http.MethodPost:
+		if m.errorPage != nil {
+			defer m.recoverPage(w, r)
+		}
 		m.servePage(w, r, routes, parent)
 	default:
 		h.Set("Allow", "GET, HEAD, POST")
-		fail(w, hr, Error(http.StatusMethodNotAllowed, "This page does not take this kind of request."))
+		m.fail(w, r, Error(http.StatusMethodNotAllowed, "This page does not take this kind of request."))
 	}
 }
 
@@ -234,34 +243,34 @@ func (m *mux) servePage(w http.ResponseWriter, r *Request, routes []Route, paren
 	post := r.Method == http.MethodPost
 	if post && crossSite(r.Request, r.public) {
 		slog.WarnContext(ctx, "cross-site form refused", "origin", r.Header.Get("Origin"), "host", r.Host)
-		fail(w, r.Request, Forbidden())
+		m.fail(w, r, Forbidden())
 		return
 	}
 	if post && r.unmarked() {
 		slog.WarnContext(ctx, "public form refused: not marked same-origin by the runner")
-		fail(w, r.Request, Forbidden())
+		m.fail(w, r, Forbidden())
 		return
 	}
 	states, err := admit(ctx, r, routes)
 	if err != nil {
-		fail(w, r.Request, err)
+		m.fail(w, r, err)
 		return
 	}
 	if parent {
 		if post {
 			w.Header().Set("Allow", "GET, HEAD")
-			fail(w, r.Request, Error(http.StatusMethodNotAllowed, "This page does not take this kind of request."))
+			m.fail(w, r, Error(http.StatusMethodNotAllowed, "This page does not take this kind of request."))
 			return
 		}
 		sub, err := states[len(states)-1].DefaultRoute(ctx, r)
 		if err != nil {
-			fail(w, r.Request, err)
+			m.fail(w, r, err)
 			return
 		}
 		self := path.Join("/", r.URL.Path)
 		target := url.URL{Path: path.Join(self, sub)}
 		if target.Path == self {
-			fail(w, r.Request, NotFound())
+			m.fail(w, r, NotFound())
 			return
 		}
 		uncached(w.Header())
@@ -276,7 +285,7 @@ func (m *mux) servePage(w http.ResponseWriter, r *Request, routes []Route, paren
 			defer func() { _ = mf.RemoveAll() }()
 		}
 		if err != nil {
-			fail(w, r.Request, err)
+			m.fail(w, r, err)
 			return
 		}
 	}
@@ -304,7 +313,7 @@ func (m *mux) servePage(w http.ResponseWriter, r *Request, routes []Route, paren
 	if m.notModified(w, r) {
 		return
 	}
-	render(w, r, states)
+	m.render(w, r, states)
 }
 
 // notModified settles the caching headers once the hooks have run, and answers 304 when the
@@ -400,13 +409,13 @@ func submit(ctx context.Context, r *Request, w ResponseWriter, states []RouteSta
 }
 
 // render writes the page into a buffer first, so a failing template never sends half a page.
-func render(w http.ResponseWriter, r *Request, states []RouteState) {
+func (m *mux) render(w http.ResponseWriter, r *Request, states []RouteState) {
 	for i := 0; i+1 < len(states); i++ {
 		states[i].frame().child = states[i+1]
 	}
 	var b bytes.Buffer
 	if err := states[0].Write(&b); err != nil {
-		fail(w, r.Request, err)
+		m.fail(w, r, err)
 		return
 	}
 	h := w.Header()

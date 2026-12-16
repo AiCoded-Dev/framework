@@ -74,10 +74,14 @@ func liveSite(t *testing.T, mutate func(root, admin *fakeRoute, live *liveRoute)
 	return serveRoutes(t, map[string]Route{"/": root, "/admin": admin, "/admin/live": live}), log
 }
 
-// serveRoutes serves routes over TCP. The X-Test-Viewer header names the viewer as subject:roles,
-// and X-Test-Env the runner's environment, if any.
+// serveRoutes serves routes over TCP, as servePages does.
 func serveRoutes(t *testing.T, routes map[string]Route) *httptest.Server {
-	h := New(routes, Options{})
+	return servePages(t, New(routes, Options{}))
+}
+
+// servePages serves h over TCP. The X-Test-Viewer header names the viewer as subject:roles, and
+// X-Test-Env the runner's environment, if any.
+func servePages(t *testing.T, h http.Handler) *httptest.Server {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		subject, roles, _ := strings.Cut(r.Header.Get("X-Test-Viewer"), ":")
 		ctx := withViewer(r.Context(), subject, strings.Split(roles, ",")...)

@@ -42,14 +42,19 @@ func (l *logs) Write(p []byte) (int, error) {
 	return l.b.Write(p)
 }
 
+// text returns what was logged so far.
+func (l *logs) text() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
 // line waits for the line logged with msg and returns it.
 func (l *logs) line(t *testing.T, msg string) string {
 	t.Helper()
 	var line string
 	require.Eventually(t, func() bool {
-		l.mu.Lock()
-		defer l.mu.Unlock()
-		for s := range strings.Lines(l.b.String()) {
+		for s := range strings.Lines(l.text()) {
 			if strings.Contains(s, `msg="`+msg+`"`) {
 				line = s
 				return true

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"html"
@@ -62,37 +63,55 @@ func init() {
 	redact.Kind(func(*redirect) string { return "web.Redirect" })
 }
 
-// fail answers a request that a check or a hook ended with err. Only messages meant for the
-// viewer reach the page; anything else is logged, with its text only under aicoded dev in
-// environment `dev`, and answered with 500.
+// errSomething is what the viewer sees of an error that is not meant for them.
+var errSomething = &HTTPError{Status: http.StatusInternalServerError, Message: "Something went wrong."}
+
+// fail answers a request that a check or a hook ended with err, with the built-in error page unless
+// err is a redirect.
 func fail(w http.ResponseWriter, r *http.Request, err error) {
-	var he *HTTPError
+	if redirected(w, r, err) {
+		return
+	}
+	status, message := outcome(r.Context(), err)
+	builtinPage(w, status, message)
+}
+
+// redirected answers the request when err is a redirect, and reports whether it is.
+func redirected(w http.ResponseWriter, r *http.Request, err error) bool {
 	var rd *redirect
+	if !errors.As(err, &rd) {
+		return false
+	}
+	setHeaders(w.Header())
+	uncached(w.Header())
+	http.Redirect(w, r, rd.path, http.StatusSeeOther)
+	return true
+}
+
+// outcome returns the status and the message of the answer to a request that ended with err, which
+// is no redirect. Only messages meant for the viewer are returned; any other error is logged, with
+// its text only under aicoded dev in environment `dev`, and is a 500.
+func outcome(ctx context.Context, err error) (status int, message string) {
+	var he *HTTPError
 	var d *download
 	switch {
-	case errors.As(err, &rd):
-		setHeaders(w.Header())
-		uncached(w.Header())
-		http.Redirect(w, r, rd.path, http.StatusSeeOther)
 	case errors.As(err, &he) && he.Status >= 400 && he.Status <= 599:
-		errorPage(w, he.Status, he.Message)
-	default:
-		switch {
-		case he != nil:
-			err = errBadStatus(he.Status)
-		case errors.As(err, &d):
-			err = errDownloadPlace
-		}
-		slog.ErrorContext(r.Context(), "request failed", "err", redact.For(r.Context(), err))
-		errorPage(w, http.StatusInternalServerError, "Something went wrong.")
+		return he.Status, he.Message
+	case he != nil:
+		err = errBadStatus(he.Status)
+	case errors.As(err, &d):
+		err = errDownloadPlace
 	}
+	slog.ErrorContext(ctx, "request failed", "err", redact.For(ctx, err))
+	return errSomething.Status, errSomething.Message
 }
 
 func errBadStatus(status int) error {
 	return errs.New("E-WEB-004", fmt.Sprintf("web.Error got status %d", status), "pass a status from 400 to 599 to web.Error")
 }
 
-func errorPage(w http.ResponseWriter, status int, message string) {
+// builtinPage writes the framework's own error page.
+func builtinPage(w http.ResponseWriter, status int, message string) {
 	h := w.Header()
 	setHeaders(h)
 	uncached(h)

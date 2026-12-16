@@ -17,7 +17,8 @@ type Request struct {
 	session *runner.Session
 	viewer  identity.Identity
 	token   string
-	// public is whether the request is on a public path, served without a viewer.
+	// public is whether the request is served without a viewer: on a public path, or where none
+	// is signed in and the request is refused.
 	public bool
 }
 

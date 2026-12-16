@@ -90,7 +90,7 @@ func fileName(name string) bool {
 func (m *mux) endHook(w http.ResponseWriter, r *Request, err error) {
 	var d *download
 	if !errors.As(err, &d) {
-		fail(w, r.Request, err)
+		m.fail(w, r, err)
 		return
 	}
 	h := w.Header()

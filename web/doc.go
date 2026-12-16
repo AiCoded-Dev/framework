@@ -20,7 +20,9 @@
 // an [Error] reaches the viewer. Any other error answers 500 "Something went wrong." and is
 // logged, with its text under aicoded dev in environment `dev` and only its kinds and codes
 // anywhere else. [Redirect] goes only to a path on this site (E-WEB-002). Init<Form>,
-// Process<Form> and Data may also answer with a file that the browser saves: [Download].
+// Process<Form> and Data may also answer with a file that the browser saves: [Download]. The
+// browser gets the framework's own page for an error, or the app's page in the folder errorpage/,
+// whose Data and template get the [Failure].
 //
 // {{ }} in a template escapes a value for where it lands: text, an attribute or a URL. {{$ }}
 // writes markup as it is and takes only a [SafeHTML], made with [HTMLConst], [EscapeHTML] or

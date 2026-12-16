@@ -236,8 +236,8 @@ var handles = setOf([]string{
 	Framework + "/web/reactive.Topic", Framework + "/web/reactive.TopicSub",
 })
 
-// requests are the types whose values are the request a page serves.
-var requests = setOf([]string{Framework + "/web.Request", "net/http.Request"})
+// requests are the types whose values are the request a page serves, or hold a part of it.
+var requests = setOf([]string{Framework + "/web.Request", Framework + "/web.Failure", "net/http.Request"})
 
 // tabled holds every function and method that a table names.
 var tabled = setOf(slices.Concat(
