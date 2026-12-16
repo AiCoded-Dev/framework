@@ -5,14 +5,14 @@ Changes to the API that AI assistants build apps with. Newest first.
 ## Unreleased
 
 - A page can answer with a file. Return `web.Download(name, data)` from its `Data`, `Init<Form>` or
-  `Process<Form>`, where `web.Redirect` may stand: the browser saves `data` as `name` and never
-  shows it. The type comes from the extension of `name`; `.html`, `.svg`, `.js` and any other that
-  is not in the list of `guides/web-api` go out as plain bytes. A `Guard`, a `DefaultRoute` and a
-  page call cannot return it (E-WEB-010), a name is 1 to 255 bytes with no `/`, `\` or control
-  character (E-WEB-008), and a file at most 32 MiB (E-WEB-009). A spreadsheet runs a cell that
-  starts with `=`, `+`, `-` or `@`, so put a `'` before such text that people typed
-  (`tasks/offer-a-csv-download`). A new download on a public page needs an approval card, as any new
-  public page.
+  `Process<Form>`, where `web.Redirect` may stand: opening the address of the page saves `data` as
+  `name` and never shows it. The type comes from the extension of `name`; `.html`, `.svg`, `.js` and
+  any other that is not in the list of `guides/web-api` go out as plain bytes. A `Guard`, a
+  `DefaultRoute` and a page call cannot return it (E-WEB-010), a name is 1 to 255 bytes with no `/`,
+  `\` or control character (E-WEB-008), and a file at most 32 MiB (E-WEB-009). A spreadsheet runs a
+  cell that starts with `=`, `+`, `-` or `@`, and many split the file at `;` too, so put a `'`
+  before such a sign in text that people typed, as `tasks/offer-a-csv-download` shows. A new
+  download on a public page needs an approval card, as any new public page.
 - `pages/robots.txt` and `pages/favicon.ico` are served at `/robots.txt` and `/favicon.ico`, before
   any page, when the app has them (E-GEN-058). In an app with public pages anyone reads them while
   those pages are open; in any other app they need the sign-in. `robots.txt` asks crawlers to stay

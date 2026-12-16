@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/csv"
-	"strings"
+	"regexp"
 
 	"aicoded.dev/framework/web"
 
@@ -36,11 +36,10 @@ func (p *DP) Data(ctx context.Context, _ *web.Request, _ web.ResponseWriter, _ *
 	return web.Download("signups.csv", file.Bytes())
 }
 
-// typed returns the text s, which a visitor typed, as a cell that a spreadsheet does not run as a
-// formula.
-func typed(s string) string {
-	if s != "" && strings.Contains("=+-@", s[:1]) {
-		return "'" + s
-	}
-	return s
-}
+// formula matches what makes a spreadsheet run a cell, its first sign, wherever a cell can start in a
+// text: at the start, and after a ";", a tab or a line end, where a spreadsheet may split the file.
+var formula = regexp.MustCompile(`((?:^|[;\t\r\n])[\s"]*)([=+\-@])`)
+
+// typed returns the text s, which a visitor typed, with a "'" before each sign that a spreadsheet
+// would run.
+func typed(s string) string { return formula.ReplaceAllString(s, "$1'$2") }

@@ -158,8 +158,8 @@ pages for the organisers. Its permission list says `public: true` under `audienc
   only from the app's own address, and the app refuses one that does not come that way.
 - A sign-up is stored first and mailed after, with the idempotency key `signup-<id>`, so a retry
   sends no second mail. Mail goes only to `acme.example`, the organisation's own domain.
-- `/admin/csv` puts a `'` before a name or an address that starts with `=`, `+`, `-` or `@`, so that
-  a spreadsheet does not run what a visitor typed.
+- `/admin/csv` puts a `'` before each `=`, `+`, `-` or `@` of a name or an address that can start a
+  cell, so that a spreadsheet does not run what a visitor typed.
 - `errorpage/` is the app's own error page. Anyone may get it, so it shows only the error and a link
   to `/signup`.
 - `pages/robots.txt` asks crawlers to stay away from `/admin`. What keeps people out is its access
@@ -167,8 +167,9 @@ pages for the organisers. Its permission list says `public: true` under `audienc
 - The app has no `rpc/`, reads no outside source and lets in no outside people, as an app with
   public pages must not.
 
-Its tests check the form's checks of the name and the address without a runner, and the database
-code on the test database that `aicoded check` makes, as the other examples' tests do.
+Its tests check the form's checks of the name and the address and the cells of the file without a
+runner, and the database code on the test database that `aicoded check` makes, as the other
+examples' tests do.
 
 ## Schema changes
 

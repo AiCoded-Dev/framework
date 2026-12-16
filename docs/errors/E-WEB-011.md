@@ -8,5 +8,7 @@ for a panic, with the text of the error only under `aicoded dev` in environment 
 
 **Fix:** make `Data` in `errorpage/dataprovider.go` return nil within 2 seconds, and keep what can
 fail out of `errorpage/index.html`. When `Data` reads something that may be missing or slow, such as
-the database, log the error, leave the value empty and return nil. Everything `Data` waits for must
-get its `ctx`: work that ignores it goes on after the answer, once for every request that fails.
+the database, log a fixed text, such as "error page: no phone number", leave the value empty and
+return nil. Log the error itself only when it holds nothing of the request, a file name or other
+data from outside the app: see E-LINT-008. Everything `Data` waits for must get its `ctx`: work that
+ignores it goes on after the answer, once for every request that fails.

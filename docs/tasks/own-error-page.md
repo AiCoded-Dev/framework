@@ -70,8 +70,9 @@ The example is event-signup, whose error page says what went wrong and links to 
 
 - **A value of your own**, such as a phone number from the settings: declare it with `<ssr:var>`,
   and fill it in `Data`. `Data` and the template have 2 seconds together, and everything `Data`
-  waits for must get its `ctx`. When a value is missing, leave it empty and return nil: after an
-  error, a panic or more time, the framework's error page shows, and E-WEB-011 is in the log.
+  waits for must get its `ctx`. When a value is missing, log a fixed text, leave the value empty and
+  return nil: after an error, a panic or more time, the framework's error page shows, and E-WEB-011
+  is in the log.
 - **No forms, calls, live values or access rule**: the error page has no address, so
   `aicoded generate` refuses them there (E-GEN-059).
 - **The framework's page again**: delete the whole folder `errorpage/`, its `dataprovider.go`

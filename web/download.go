@@ -60,15 +60,16 @@ func init() {
 // then. Returned from a Guard, a DefaultRoute or a page call, or while a template renders, it is
 // E-WEB-010, with 500.
 //
-// The file is always saved and never shown. Its type comes from the extension of name: .csv, .txt,
-// .ics, .json, .pdf, .zip, .xlsx, .docx, .png, .jpg, .jpeg, .gif and .webp have their own, and any
-// other, such as .html or .svg, is sent as plain bytes.
+// Opening its address saves the file and never shows it. Its type comes from the extension of name:
+// .csv, .txt, .ics, .json, .pdf, .zip, .xlsx, .docx, .png, .jpg, .jpeg, .gif and .webp have their
+// own, and any other, such as .html or .svg, is sent as plain bytes.
 //
 // name is 1 to 255 bytes of UTF-8 with no "/", "\" or control character (E-WEB-008), and data at
 // most 32 MiB (E-WEB-009). The headers the hooks set cache a download as they cache a page.
 //
 // A spreadsheet runs a cell that starts with "=", "+", "-" or "@" as a formula. In a .csv, write a
-// "'" before such a cell when people typed its text.
+// "'" before such a sign in text that people typed, at its start and after a ";", a tab or a line
+// end, where a spreadsheet may split the file.
 func Download(name string, data []byte) error {
 	if !fileName(name) {
 		return errs.New("E-WEB-008", "web.Download got a name that is not a file name",

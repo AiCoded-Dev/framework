@@ -43,19 +43,24 @@ its own at `/admin/csv`.
    - Any other error ends the request as on a page, such as `web.NotFound()`.
    - The name is a file name of at most 255 bytes, with no `/` (E-WEB-008), and the file at most
      32 MiB (E-WEB-009).
-3. Put a `'` before text that people typed when it starts with `=`, `+`, `-` or `@`. A spreadsheet
-   runs such a cell as a formula, on the computer of the person who opens the file:
+3. In text that people typed, put a `'` before a `=`, `+`, `-` or `@` that can start a cell. A
+   spreadsheet runs such a cell as a formula, on the computer of the person who opens the file. In
+   many countries a spreadsheet splits the file at `;` and not at the comma, and quotes do not stop
+   it. So the name `Ann;=1+1` starts a cell too, and the example looks after each `;`, tab and line
+   end as well as at the start:
+
+   <!-- code: examples/event-signup/pages/admin/csv/dataprovider.go formula -->
+   ```go
+   // formula matches what makes a spreadsheet run a cell, its first sign, wherever a cell can start in a
+   // text: at the start, and after a ";", a tab or a line end, where a spreadsheet may split the file.
+   var formula = regexp.MustCompile(`((?:^|[;\t\r\n])[\s"]*)([=+\-@])`)
+   ```
 
    <!-- code: examples/event-signup/pages/admin/csv/dataprovider.go typed -->
    ```go
-   // typed returns the text s, which a visitor typed, as a cell that a spreadsheet does not run as a
-   // formula.
-   func typed(s string) string {
-   	if s != "" && strings.Contains("=+-@", s[:1]) {
-   		return "'" + s
-   	}
-   	return s
-   }
+   // typed returns the text s, which a visitor typed, with a "'" before each sign that a spreadsheet
+   // would run.
+   func typed(s string) string { return formula.ReplaceAllString(s, "$1'$2") }
    ```
 
 4. Link to the page, as to any other: `<a href="/admin/csv">Save as a file</a>`.
