@@ -227,6 +227,8 @@ change record counts the notes, and security sees them, so fix them when you can
   block;
 - E-GATE-025: a directive silences a check;
 - E-GATE-038: a page the simulated attacks did not reach, which the change record lists too;
+- E-GATE-053: a secret in a commit of an earlier publish that the rewritten history no longer
+  holds. A real one must still be revoked, and the earlier bundle purged;
 - E-GATE-039 to E-GATE-049 and E-GATE-051: why the release *Needs approval*, as
   [app types](app-types.md) explains;
 - E-MIG-003: a destructive schema change, which makes the release *Needs approval* and stops the
@@ -577,7 +579,7 @@ says which sections are enforced today, and which the platform only records for 
 - E-REL-029 and E-REL-030: a preview that the platform does not start.
 - E-REL-037 and E-REL-038: a release that the platform refuses, of a publish that is not held or
   that a newer publish superseded.
-- E-GATE-021 to E-GATE-025, E-GATE-038 to E-GATE-049, E-GATE-051, E-GATE-052, E-MIG-003,
+- E-GATE-021 to E-GATE-025, E-GATE-038 to E-GATE-049, E-GATE-051 to E-GATE-053, E-MIG-003,
   E-DATA-001 and E-REL-039: notes, which do not stop a publish.
 - E-CLI-004 and E-PUB-023 to E-PUB-027: a sign-in that `aicoded publish` lacks, and the app's
   organisation it cannot tell.

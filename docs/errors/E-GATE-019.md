@@ -7,6 +7,6 @@ gitleaks, which the delivery pipeline runs over the commit and its history, foun
 1a2b3c4 Call the partner's API                  adds deps/partner.go with the key: E-GATE-019
 ```
 
-Once no commit of the history holds the secret, such as after a rebase that edits the commit that added it, or `git commit --amend` when that commit is the last one, the next publish sends the whole rewritten history, and its change record says that the history was rewritten. See [publishing](../guides/publishing.md).
+Once no commit of the history holds the secret, such as after a rebase that edits the commit that added it, or `git commit --amend` when that commit is the last one, the next publish sends the whole rewritten history, and its change record says that the history was rewritten. That publish passes this check: the secret in the commits left out is the note E-GATE-053, until the publish after it. See [publishing](../guides/publishing.md).
 
 **Fix:** ask the secret's owner to revoke it, rewrite the history so no commit holds it, and ask your administrator to purge the earlier bundles.

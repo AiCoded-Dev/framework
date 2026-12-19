@@ -171,6 +171,8 @@ Publishing uses these codes:
   public in the version that runs now.
 - E-GATE-052 is a note of the same kind: an address in `domains` that the version that runs now
   does not list in the same list.
+- E-GATE-053 is a note, which does not stop a publish: a secret in a commit of an earlier publish
+  that a rewritten history no longer holds.
 
 Schema changes use these codes:
 

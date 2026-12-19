@@ -37,6 +37,9 @@ Changes to the API that AI assistants build apps with. Newest first.
   `/{name}` at the root needs a sign-in. An earlier runner asks them to sign in there.
 - For runners: `manifest.MatchRoute` and `Routes.Match` return `TargetAssets` for `/robots.txt` and
   `/favicon.ico`, whether or not the app has the file.
+- A publish of a history rewritten without a secret passes the `secrets` step on the platform at
+  once. The secret in the commits left out is the new note E-GATE-053; before, it was E-GATE-019 and
+  stopped that publish.
 
 ## v0.22.0
 
