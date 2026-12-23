@@ -1,6 +1,8 @@
 package template
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -9,6 +11,7 @@ import (
 	"aicoded.dev/framework/cmd/aicoded/internal/generate/gobuf"
 	"aicoded.dev/framework/cmd/aicoded/internal/generate/template/node"
 	"aicoded.dev/framework/internal/errs"
+	"aicoded.dev/framework/web/render"
 )
 
 func code(t *testing.T, src string) string {
@@ -59,6 +62,25 @@ func TestEscaperByContext(t *testing.T) {
 	assert.Contains(t, code(t, `<a title="&quot;&lt;">x</a>`), `&#34;&lt;`)
 }
 
+func TestLDJSON(t *testing.T) {
+	out := code(t, `<ssr:json name="ld" value="v" type="ld+json"/>`)
+	assert.Contains(t, out, `<script type=\"application/ld+json\" id=\"ld\">`)
+	assert.Contains(t, out, "render.JSON(w, v)")
+	assert.Contains(t, code(t, `<ssr:json name="ld" value="v"/>`), `<script type=\"application/json\" id=\"ld\">`)
+
+	v := map[string]string{"name": "</script><!--\"\u2028"}
+	var b strings.Builder
+	require.NoError(t, render.JSON(&b, v))
+	assert.NotContains(t, strings.ToLower(b.String()), "</script")
+	assert.NotContains(t, b.String(), "\u2028")
+	var back map[string]string
+	require.NoError(t, json.Unmarshal([]byte(b.String()), &back))
+	assert.Equal(t, v, back)
+
+	_, err := parse(t, `<ssr:json name="ld" value="v" type="json"/>`)
+	assert.ErrorContains(t, err, `<ssr:json type="json">: the only type is ld+json`)
+}
+
 func TestForbiddenContexts(t *testing.T) {
 	for src, want := range map[string]string{
 		`<script>alert(1)</script>`:                     "E-GEN-020",
@@ -101,6 +123,9 @@ func TestForbiddenContexts(t *testing.T) {
 		`<ssr:json name="a" value="x" id="b"/>`:                                          "E-GEN-033",
 		`<ssr:json name="a" value="{{ x }}"/>`:                                           "E-GEN-033",
 		`<ssr:json name="a" value="x"/><p><ssr:json name="a" value="y"/></p>`:            "E-GEN-033",
+		`<ssr:json name="a" value="x" type="json"/>`:                                     "E-GEN-033",
+		`<ssr:json name="a" value="x" type="ld+json "/>`:                                 "E-GEN-033",
+		`<ssr:json name="a" value="x" type="{{ t }}"/>`:                                  "E-GEN-033",
 		`<iframe srcdoc="<p>hi</p>"></iframe>`:                                           "E-GEN-020",
 		`<iframe SRCDOC=""></iframe>`:                                                    "E-GEN-020",
 		`<link rel="stylesheet" href="{{ x }}">`:                                         "E-GEN-027",

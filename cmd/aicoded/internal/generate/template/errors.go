@@ -53,7 +53,7 @@ var fixes = map[string]string{
 	gen(30): `add <ssr:access role="…"/> to this template or to a parent folder's template`,
 	gen(31): `write one <ssr:access role="a,b"/> per template; roles are lower-case names or "*"`,
 	gen(32): `add guard="true" to this route's <ssr:access>, or remove the Guard method`,
-	gen(33): `write <ssr:json name="lower-case-id" value="expression"/>`,
+	gen(33): `write <ssr:json name="lower-case-id" value="expression"/>, adding type="ld+json" only for JSON-LD`,
 	gen(34): `show the value elsewhere, or drop reactive="true"`,
 	gen(35): "put the file next to the template, or under assets/ and write /assets/<file>",
 	gen(36): "fix the file at this line",

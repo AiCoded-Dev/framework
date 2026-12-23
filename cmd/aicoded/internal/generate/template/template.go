@@ -587,15 +587,21 @@ func (p *parser) callType(name, attr, typ string) (string, error) {
 	return t, nil
 }
 
-// jsonTag adds an <ssr:json name="…" value="…"/>.
+// jsonTag adds an <ssr:json name="…" value="…"/>, with type="ld+json" for JSON-LD.
 func (p *parser) jsonTag(attrs []tagAttr) error {
 	var name, value string
+	typ := "application/json"
 	for _, a := range attrs {
 		switch a.name {
 		case "name":
 			name = a.value
 		case "value":
 			value = a.value
+		case "type":
+			if a.value != "ld+json" {
+				return p.fail("E-GEN-033", "<ssr:json type=%q>: the only type is ld+json", a.value)
+			}
+			typ = "application/ld+json"
 		default:
 			return p.fail("E-GEN-033", "<ssr:json> has the attribute %s", a.name)
 		}
@@ -615,7 +621,7 @@ func (p *parser) jsonTag(attrs []tagAttr) error {
 	if err != nil {
 		return err
 	}
-	p.stack.Top().AddChildren(&node.SsrJSON{BaseNode: p.pos(), Name: name, Value: v})
+	p.stack.Top().AddChildren(&node.SsrJSON{BaseNode: p.pos(), Name: name, Type: typ, Value: v})
 	return nil
 }
 

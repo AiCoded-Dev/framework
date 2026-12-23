@@ -4,16 +4,18 @@ import "aicoded.dev/framework/cmd/aicoded/internal/generate/gobuf"
 
 var _ Node = &SsrJSON{}
 
-// SsrJSON renders a value as JSON in a <script type="application/json"> element with id Name,
-// so page scripts can read it without inline code.
+// SsrJSON renders a value as JSON in a <script> data block of type Type, "application/json" or
+// "application/ld+json", with id Name, so page scripts and search engines can read it without
+// inline code.
 type SsrJSON struct {
 	BaseNode
 	Name  string
+	Type  string
 	Value Node
 }
 
 func (n *SsrJSON) WriteGoCode(buf *gobuf.GoBuf) {
-	buf.WritePrintString(`<script type="application/json" id="` + n.Name + `">`)
+	buf.WritePrintString(`<script type="` + n.Type + `" id="` + n.Name + `">`)
 	buf.WriteStringLn(n.FilePos())
 	buf.WriteString("if err := render.JSON(w, ")
 	n.Value.WriteGoCode(buf)
