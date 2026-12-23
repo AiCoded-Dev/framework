@@ -28,5 +28,6 @@ live value in these tags is E-GEN-034.
 <link rel="canonical" href="{{ canonical }}">
 ```
 
-**Fix:** put the value in `content` of `<meta property="og:title">` or `href` of
-`<link rel="canonical">`, or write the attribute without `{{ }}`
+**Fix:** use a fixed value for this attribute; on a `<meta>` or `<link>`, put the value in
+`content` of `<meta property="og:title">` or `href` of `<link rel="canonical">`, or write the
+attribute without `{{ }}`

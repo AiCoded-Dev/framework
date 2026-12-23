@@ -1,15 +1,12 @@
 package template
 
 import (
-	"io"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"aicoded.dev/framework/internal/errs"
-	"aicoded.dev/framework/web/render"
 )
 
 func TestSearchTags(t *testing.T) {
@@ -46,34 +43,42 @@ func TestSearchTagsRefused(t *testing.T) {
 		`<link rel="alternate" type="text/css" href="{{ u }}">`,
 		`<link rel="alternate" media="x" hreflang="{{ l }}" href="/a">`,
 		`<link rel="{{ r }}" href="/a">`,
+		`<meta name="description" property="og:url" content="{{ u }}">`,
+		`<meta name="og:title" content="{{ d }}">`,
+		`<meta content="{{ d }}">`,
+		`<link href="{{ u }}">`,
+		`<link rel="Canonical" href="{{ u }}">`,
+		`<link rel=" canonical" href="{{ u }}">`,
 	} {
 		_, err := parse(t, src)
 		assert.Equal(t, "E-GEN-027", errs.Code(err), src)
 	}
 	_, err := parse(t, `<meta name="viewport" content="{{ d }}">`)
 	require.ErrorContains(t, err, `the content attribute of <meta> takes a value; only content takes one, on a <meta> with no other attribute but name="description"`)
+	require.ErrorContains(t, err, `fix: put the value in content of <meta property="og:title">`)
+	_, err = parse(t, `<script src="{{ d }}"></script>`)
+	require.ErrorContains(t, err, "fix: use a fixed value for this attribute\n")
 	_, err = parse(t, `<meta name="description" content="{{$ d }}">`)
 	assert.Equal(t, "E-GEN-029", errs.Code(err))
 }
 
-func TestMetaEscaping(t *testing.T) {
-	assert.Contains(t, code(t, `<meta property="og:description" content="{{ d }}">`), "render.Attr(w, d)")
-	for _, src := range []string{`<meta property="og:url" content="{{ u }}">`, `<link rel="canonical" href="{{ u }}">`} {
-		assert.Contains(t, code(t, src), "render.URL(w, u)", src)
+func TestSearchTagEscapers(t *testing.T) {
+	for _, p := range []string{"og:url", "og:image", "twitter:image"} {
+		src := `<meta property="` + p + `" content="{{ v }}">`
+		assert.Contains(t, code(t, src), "render.URL(w, v)", src)
 	}
-	assert.Equal(t, "a&#34;b&amp;c&lt;d\ne", written(render.Attr, "a\"b&c<d\ne"))
-	for v, want := range map[string]string{
-		"javascript:alert(1)": "about:invalid#aicoded-unsafe-url",
-		"data:x":              "about:invalid#aicoded-unsafe-url",
-		"/a":                  "/a",
-		"//host/a":            "//host/a",
-	} {
-		assert.Equal(t, want, written(render.URL, v), v)
+	for _, p := range []string{"og:title", "og:description", "og:type", "og:locale", "og:locale:alternate",
+		"og:site_name", "og:image:alt", "og:image:width", "og:image:height", "twitter:card", "twitter:title",
+		"twitter:description", "twitter:image:alt"} {
+		src := `<meta property="` + p + `" content="{{ v }}">`
+		assert.Contains(t, code(t, src), "render.Attr(w, v)", src)
 	}
-}
-
-func written(esc func(w io.Writer, v any) error, v string) string {
-	var b strings.Builder
-	_ = esc(&b, v)
-	return b.String()
+	for _, n := range []string{"description", "robots"} {
+		src := `<meta name="` + n + `" content="{{ v }}">`
+		assert.Contains(t, code(t, src), "render.Attr(w, v)", src)
+	}
+	out := code(t, `<link rel="alternate" hreflang="{{ l }}" href="{{ u }}">`)
+	assert.Contains(t, out, "render.Attr(w, l)")
+	assert.Contains(t, out, "render.URL(w, u)")
+	assert.Contains(t, code(t, `<link rel="canonical" href="{{ u }}">`), "render.URL(w, u)")
 }

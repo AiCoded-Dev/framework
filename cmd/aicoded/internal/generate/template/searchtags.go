@@ -30,11 +30,17 @@ var searchTagForms = map[string]string{
 	"link": `; only href and hreflang take one, on a <link rel="canonical"> or <link rel="alternate"> with no other attribute`,
 }
 
+// searchTagFix is the fix of E-GEN-027 on a <meta> or <link>.
+const searchTagFix = `put the value in content of <meta property="og:title"> or href of <link rel="canonical">, or write the attribute without {{ }}`
+
 // searchTagAttrs returns the attributes of a <meta> or <link> that may take a value and how each
 // is escaped, or nil when the element is not one of the search and sharing tags: a <meta> with
 // only content and a listed name or property, or a <link> with only href, hreflang and rel
 // canonical or alternate. Directives do not count.
 func searchTagAttrs(tag string, attrs []tagAttr) map[string]clearance {
+	if tag != "meta" && tag != "link" {
+		return nil
+	}
 	byName := map[string]string{}
 	for _, a := range attrs {
 		if !strings.HasPrefix(a.name, "ssr:") {

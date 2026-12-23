@@ -47,7 +47,7 @@ var fixes = map[string]string{
 	gen(24): "put the attribute value in double quotes",
 	gen(25): "use a fixed name; values go only in quoted attribute values and text",
 	gen(26): "move the {{ }} out of <iframe>, <noscript>, <noembed>, <noframes>, <xmp> or <plaintext>",
-	gen(27): `put the value in content of <meta property="og:title"> or href of <link rel="canonical">, or write the attribute without {{ }}`,
+	gen(27): "use a fixed value for this attribute",
 	gen(28): "link to a page, or attach behaviour in index.ts",
 	gen(29): "use {{ }}; {{$ }} works only in element text",
 	gen(30): `add <ssr:access role="…"/> to this template or to a parent folder's template`,
