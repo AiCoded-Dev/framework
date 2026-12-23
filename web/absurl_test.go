@@ -28,6 +28,7 @@ func TestAbsURL(t *testing.T) {
 		{"localhost:8080", "http", "http://localhost:8080/en/a?b=1"},
 		{"ptdados.casa", "HTTP", "https://ptdados.casa/en/a?b=1"},
 		{"ptdados.casa", "ftp", "https://ptdados.casa/en/a?b=1"},
+		{"PTDADOS.casa:8443", "", "https://PTDADOS.casa:8443/en/a?b=1"},
 	} {
 		got, err := AbsURL(hostRequest(t, c.host, c.proto), "/en/a?b=1")
 		require.NoError(t, err, c)
@@ -45,7 +46,7 @@ func TestAbsURLRefused(t *testing.T) {
 		assert.Empty(t, got)
 		assert.NotContains(t, err.Error(), "evil")
 	}
-	for _, path := range []string{"a", "//evil.example/x", `/\evil`, "/a\nb", "/a\x7f", `/a\evil`, ""} {
+	for _, path := range []string{"a", "//evil.example/x", `/\evil`, "/a\nb", "/a\x7f", `/a\evil`, "/50%-off", ""} {
 		refused("ptdados.casa", path)
 	}
 	for _, host := range []string{"evil.example/x", "a b", "a:99999x", "", "evil.example:80\n"} {

@@ -10,7 +10,7 @@ var (
 	absHost = regexp.MustCompile(`^[A-Za-z0-9.-]+(:[0-9]{1,5})?$`)
 
 	errAbsPath = errs.New("E-WEB-012", "web.AbsURL got a path that is not a path on this site",
-		`pass a path that starts with a single "/" and has no "\" or control character, such as "/en/parishes"`)
+		`pass a path that starts with a single "/" and has no "\", control character or "%" that is not an escape, such as "/en/parishes"`)
 	errAbsHost = errs.New("E-WEB-012", "web.AbsURL got a request whose host is not a host name",
 		"call web.AbsURL with the request of a hook, which the runner or aicoded dev forwarded")
 )
