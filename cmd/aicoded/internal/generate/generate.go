@@ -42,9 +42,9 @@ func WriteFile(dir, name string, data []byte) error {
 }
 
 // sections keeps the permission list with its generated sections in g.manifest when the app has
-// one and a section changed: access from the pages, access: {} without them, and services from
-// what the app calls and serves. The services section is written when it says something or was
-// there before.
+// one and a section changed: access from the pages and the sitemap, access: {} without them, and
+// services from what the app calls and serves. The services section is written when it says
+// something or was there before.
 func (g *gen) sections(routes []*Route, services manifest.Services) error {
 	root, err := os.OpenRoot(g.app.Dir)
 	if err != nil {
@@ -59,7 +59,12 @@ func (g *gen) sections(routes []*Route, services manifest.Services) error {
 		return err
 	}
 	g.accessFrom = accessSources(routes)
-	access, err := accessSection(accessMap(routes))
+	entries := accessMap(routes)
+	if g.sitemap != "" {
+		entries[manifest.SitemapPath] = accessEntry{Public: true}
+		g.accessFrom[manifest.SitemapPath] = g.sitemap
+	}
+	access, err := accessSection(entries)
 	if err != nil {
 		return err
 	}
@@ -100,6 +105,8 @@ type gen struct {
 	routes map[string]*Route
 	// errorPage is the app's error page, or nil. It is not one of routes.
 	errorPage *Route
+	// sitemap is the file:line of the Sitemap method of the root page's data provider, or "".
+	sitemap string
 	// warnings holds the warnings of the run besides those of the assets.
 	warnings []string
 	// manifest is the permission list to write, or nil when it stays as it is.

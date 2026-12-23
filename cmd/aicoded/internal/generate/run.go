@@ -110,7 +110,7 @@ func (g *gen) run(opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	res := Result{Changed: slices.Sorted(maps.Keys(changes)), Files: g.owned(), Routes: inventory(routes), ErrorPage: g.errorPage != nil}
+	res := Result{Changed: slices.Sorted(maps.Keys(changes)), Files: g.owned(), Routes: inventory(routes, g.sitemap != ""), ErrorPage: g.errorPage != nil}
 	if opts.Frozen {
 		var d Diagnostics
 		for _, rel := range res.Changed {
@@ -126,7 +126,8 @@ func (g *gen) run(opts Options) (Result, error) {
 }
 
 // discover returns the routes of the app's pages, and whether it has a pages folder. With one, it
-// keeps the app's error page in g.errorPage.
+// keeps the app's error page in g.errorPage and the place of the root page's Sitemap method in
+// g.sitemap.
 func (g *gen) discover() ([]*Route, bool, error) {
 	if _, err := os.Stat(filepath.Join(g.app.Dir, "pages")); errors.Is(err, fs.ErrNotExist) {
 		return nil, false, nil
@@ -136,12 +137,22 @@ func (g *gen) discover() ([]*Route, bool, error) {
 	if err != nil && !errors.As(err, &diags) {
 		return nil, true, err
 	}
+	found := err == nil
 	page, problems, err := discoverErrorPage(g.app, g.assets.image)
 	if err != nil {
 		return nil, true, err
 	}
 	g.errorPage = page
-	return routes, true, append(diags, problems...).Err()
+	diags = append(diags, problems...)
+	if found {
+		at, problems, err := findSitemap(g.app, routes)
+		if err != nil {
+			return nil, true, err
+		}
+		g.sitemap = at
+		diags = append(diags, problems...)
+	}
+	return routes, true, diags.Err()
 }
 
 // plan generates the code for the functions the app serves and calls, and the sections of its

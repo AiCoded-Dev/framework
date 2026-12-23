@@ -9,6 +9,12 @@ audience:
   public: true                     # anyone on the internet may open the public pages
 ```
 
+The sitemap, `/sitemap.xml`, is open to anyone on the internet too: `aicoded generate` writes it as
+public when the root page's data provider has a `Sitemap` method. On that entry the error says
+that the sitemap is open to anyone on the internet. Add `public: true` under `audience` when the
+app is meant to have public pages, or remove the `Sitemap` method from `pages/dataprovider.go` and
+run `aicoded generate`.
+
 See [access](../guides/access.md).
 
-**Fix:** if the page must stay private, give it a role other than `public` in its `<ssr:access>` and run `aicoded generate`; only if it is meant for anyone on the internet, add `public: true` under `audience`
+**Fix:** if the page must stay private, give it a role other than `public` in its `<ssr:access>` and run `aicoded generate`; only if it is meant for anyone on the internet, add `public: true` under `audience`; for the sitemap, set `public: true` under `audience`, or remove the `Sitemap` method from `pages/dataprovider.go`

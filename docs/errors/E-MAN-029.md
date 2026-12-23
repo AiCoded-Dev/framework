@@ -1,6 +1,9 @@
 # E-MAN-029: a public audience with no public page
 
-The permission list (`aicoded.yaml`) says `public: true` under `audience`, but no entry of the `access` section is public, so nothing in the app is open to anyone on the internet. A page is public when its `<ssr:access>` has `role="public"`; `aicoded generate` then writes `public: true` in its entry.
+The permission list (`aicoded.yaml`) says `public: true` under `audience`, but no entry of the `access` section is a public page, so no page of the app is open to anyone on the internet. A page is public when its `<ssr:access>` has `role="public"`; `aicoded generate` then writes `public: true` in its entry.
+
+The sitemap, `/sitemap.xml`, is public too, but it is not a page: it only lists the public pages
+for search engines. An app whose only public entry is the sitemap gets this error.
 
 See [access](../guides/access.md).
 

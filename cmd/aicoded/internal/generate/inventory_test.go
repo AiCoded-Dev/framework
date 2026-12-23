@@ -40,7 +40,7 @@ func TestInventoryAccess(t *testing.T) {
 			Guard: true, GuardAt: "/users/{login}/contacts", Calls: noCalls, Forms: noForms},
 		{Path: "/users/{login}/info", Template: "pages/users/s_login/info/index.html", Params: login, Require: staff,
 			Shared: true, Calls: noCalls, Forms: noForms},
-	}, inventory(rs), "sorted by pattern; a Guard above counts; a page with its own Guard under a shared layout is not shared")
+	}, inventory(rs, false), "sorted by pattern; a Guard above counts; a page with its own Guard under a shared layout is not shared")
 }
 
 func TestInventoryLiveAndForms(t *testing.T) {
@@ -73,7 +73,7 @@ func TestInventoryLiveAndForms(t *testing.T) {
 		{Path: "/board/notes", Template: "pages/board/notes/index.html", Params: noParams, Require: all, Live: true, Calls: noCalls, Forms: noForms},
 		{Path: "/chat", Template: "pages/chat/index.html", Params: noParams, Require: all, Live: true, Calls: []string{"send"}, Forms: noForms},
 		{Path: "/frame", Template: "pages/frame/index.html", Params: noParams, Require: all, Calls: noCalls, Forms: noForms},
-	}, inventory(rs), "a page under a live layout opens a live connection too; a layout with no pages below is a page")
+	}, inventory(rs, false), "a page under a live layout opens a live connection too; a layout with no pages below is a page")
 }
 
 func TestInventoryPublic(t *testing.T) {
@@ -89,5 +89,14 @@ func TestInventoryPublic(t *testing.T) {
 		{Path: "/admin", Template: "pages/admin/index.html", Params: noParams, Require: []string{"organisers"}, Calls: noCalls, Forms: noForms},
 		{Path: "/events", Template: "pages/events/index.html", Params: noParams, Require: []string{}, Public: true, Calls: noCalls, Forms: noForms},
 		{Path: "/staff", Template: "pages/staff/index.html", Params: noParams, Require: []string{"*"}, Calls: noCalls, Forms: noForms},
-	}, inventory(rs), "a public page and layout say so and require nothing; a page below a public layout without a rule of its own is for any signed-in viewer")
+	}, inventory(rs, false), "a public page and layout say so and require nothing; a page below a public layout without a rule of its own is for any signed-in viewer")
+}
+
+func TestInventorySitemap(t *testing.T) {
+	rs, err := discover(newApp(t, map[string]string{"pages/index.html": `<ssr:access role="public"/>`}), noImages)
+	require.NoError(t, err)
+	assert.Equal(t, []RouteInfo{
+		{Path: "/", Template: "pages/index.html", Params: noParams, Require: []string{}, Public: true, Calls: noCalls, Forms: noForms},
+		{Path: "/sitemap.xml", Params: noParams, Require: []string{}, Public: true, Calls: noCalls, Forms: noForms},
+	}, inventory(rs, true), "the sitemap is public and has no template")
 }

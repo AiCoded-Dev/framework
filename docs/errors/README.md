@@ -87,6 +87,8 @@ Search engines and sharing use these codes:
 - E-WEB-013: a sitemap entry that is not a public page, a language tag that is not one, or more
   than 1,000 images on a page.
 - E-WEB-014: a sitemap of more than 50,000 pages or 52,428,800 bytes.
+- E-GEN-060: a `Sitemap` method with another signature, of a data provider other than the root
+  page's, or in an app with no root page.
 
 Signing in to the platform uses these codes:
 

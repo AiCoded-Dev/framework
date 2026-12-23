@@ -175,6 +175,40 @@ func TestDescribeErrorPage(t *testing.T) {
 	assert.Equal(t, without, with, "the pages and the surface are the same")
 }
 
+// An app with a Sitemap method describes /sitemap.xml as its sitemap, open to anyone on the internet.
+func TestDescribeSitemap(t *testing.T) {
+	root := copyWorkspace(t)
+	dir := filepath.Join(root, "site")
+	require.NoError(t, os.CopyFS(dir, os.DirFS("../check/testdata/shop")))
+	framework, err := filepath.Abs(filepath.Join("..", "..", "..", ".."))
+	require.NoError(t, err)
+	write := func(rel, data string) { require.NoError(t, os.WriteFile(filepath.Join(dir, rel), []byte(data), 0o600)) }
+	gomod, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+	require.NoError(t, err)
+	write("go.mod", strings.Replace(string(gomod), "=> ../../../../../..", "=> "+framework, 1))
+	write("aicoded.yaml", "app: site\naudience: {public: true}\n")
+	write("pages/index.html", `<!doctype html><html><head><ssr:access role="public"/></head><body></body></html>`)
+	write("pages/sitemap.go", `package pages
+
+import (
+	"context"
+
+	"aicoded.dev/framework/web"
+)
+
+// Sitemap lists no page.
+func (p *DP) Sitemap(ctx context.Context, r *web.Request, w web.ResponseWriter) ([]web.SitemapURL, error) {
+	return nil, nil
+}
+`)
+	require.NoError(t, generate.Generate(dir))
+
+	s, text := describeText(t, root, "site")
+	assert.Contains(t, text, "\n  page /  public\n  sitemap /sitemap.xml  public\n")
+	assert.Contains(t, s.Apps[0].Routes, generate.RouteInfo{Path: "/sitemap.xml", Params: []generate.ParamInfo{}, Require: []string{},
+		Public: true, Calls: []string{}, Forms: []generate.FormInfo{}})
+}
+
 func TestDescribePrecheck(t *testing.T) {
 	root := copyWorkspace(t)
 	notes := "package main\n\nimport \"database/sql\"\n\nfunc addNote(db *sql.DB) { _, _ = db.Exec(\"INSERT INTO notes (body) VALUES ('hi')\") }\n"

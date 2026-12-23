@@ -513,8 +513,8 @@ func (c *checker) checkNames(names []string, key string, n *yaml.Node) {
 }
 
 // checkAccess refuses an access entry that is both guarded and shared, or public with any role
-// rule, guard or shared, which aicoded generate never writes, and a public entry when the
-// audience is not public. The problem is at the entry's path.
+// rule, guard or shared, which aicoded generate never writes, and a public entry, the sitemap's
+// included, when the audience is not public. The problem is at the entry's path.
 func (c *checker) checkAccess(access map[string]Access, public bool, n *yaml.Node) {
 	if n == nil || n.Kind != yaml.MappingNode {
 		return
@@ -530,16 +530,20 @@ func (c *checker) checkAccess(access map[string]Access, public bool, n *yaml.Nod
 			c.add(path.Line, "E-MAN-027", fmt.Sprintf("access %q is public and also has require, guard or shared", path.Value),
 				"run aicoded generate and do not edit the access section by hand")
 		}
-		if a.Public && !public {
+		switch {
+		case a.Public && !public && path.Value == SitemapPath:
+			c.add(path.Line, "E-MAN-028", "the sitemap is open to anyone on the internet, but audience.public is not true",
+				"set public: true under audience, or remove the Sitemap method from pages/dataprovider.go")
+		case a.Public && !public:
 			c.add(path.Line, "E-MAN-028", fmt.Sprintf("access %q is public, but audience.public is not true", path.Value),
 				"if the page must stay private, give it a role other than public in its <ssr:access> and run aicoded generate; only if it is meant for anyone on the internet, add public: true under audience")
 		}
 	}
 }
 
-// checkPublic refuses audience.public without a public page, with a page that is not public
-// while audience.internal lists no one, or with an outside audience, a connector or calls
-// between apps.
+// checkPublic refuses audience.public without a public page, which the sitemap is not, with a
+// page that is not public while audience.internal lists no one, or with an outside audience, a
+// connector or calls between apps.
 func (c *checker) checkPublic(m Manifest) {
 	if !m.Audience.Public {
 		return
@@ -554,7 +558,7 @@ func (c *checker) checkPublic(m Manifest) {
 		}
 	}
 	audience := c.section("audience")
-	if !slices.ContainsFunc(slices.Collect(maps.Values(m.Access)), func(a Access) bool { return a.Public }) {
+	if !slices.ContainsFunc(slices.Collect(maps.Keys(m.Access)), func(p string) bool { return p != SitemapPath && m.Access[p].Public }) {
 		c.add(line(value(audience, "public")), "E-MAN-029", "audience.public is true, but no page is public",
 			`remove public from audience, or make a page public with <ssr:access role="public"> and run aicoded generate`)
 	}

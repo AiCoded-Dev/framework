@@ -74,10 +74,11 @@ type SitemapAlternate struct {
 // E-WEB-014. Either answers 500, with no sitemap.
 //
 // It runs with no viewer, even when one is signed in, and with a request that has the sitemap's path
-// and host but no query, body or header of the visitor. It runs once at a time per release and
-// host, for at most 2 minutes: a request that comes while it runs waits for it and gets the same
-// answer, or 503 once the 2 minutes are over. Only the ETag and Cache-Control it sets on w reach
-// the answer, as on a public page; nothing is kept after it ends.
+// and host but no query, body or header of the visitor. It runs once at a time per release, scheme
+// and host, the host in lower case, for at most 2 minutes: a request that comes while it runs waits
+// for it and gets the same answer, or 503 once the 2 minutes are over. At most 8 such builds run at
+// once, and a request that would start another gets 503. Only the ETag and Cache-Control it sets on
+// w reach the answer, as on a public page; nothing is kept after it ends.
 type SitemapFunc func(ctx context.Context, r *Request, w ResponseWriter) ([]SitemapURL, error)
 
 // sitemapBuild is one run of the sitemap hook, whose result every request that comes while it runs
@@ -90,7 +91,7 @@ type sitemapBuild struct {
 	err     error
 }
 
-// sitemapBuilds holds the builds that run, by release and host.
+// sitemapBuilds holds the builds that run, by release, scheme and host.
 type sitemapBuilds struct {
 	mu   sync.Mutex
 	runs map[string]*sitemapBuild
@@ -103,7 +104,7 @@ func underSitemap(p string) bool {
 }
 
 // serveSitemap answers a request for /sitemap.xml as no one, with the build that runs for the
-// release and host, or a new one.
+// release, scheme and host, or a new one.
 func (m *mux) serveSitemap(w http.ResponseWriter, hr *http.Request, s *runner.Session) {
 	hr = hr.WithContext(identity.WithToken(identity.With(hr.Context(), identity.Identity{}), ""))
 	r := &Request{Request: hr, session: s, public: true}
@@ -154,9 +155,9 @@ func (m *mux) serveSitemap(w http.ResponseWriter, hr *http.Request, s *runner.Se
 }
 
 // sitemapBuild returns the build that runs for r's release, scheme and host, or starts one, or nil
-// when maxSitemapBuilds run already. A build has
-// sitemapTime and outlives r, whose client may go away while other requests wait for it; it stays
-// in the map until the hook returns, so a hook that ignores its deadline still runs once at a time.
+// when maxSitemapBuilds run already. A build has sitemapTime and outlives r, whose client may go
+// away while other requests wait for it; it stays in the map until the hook returns, so a hook that
+// ignores its deadline still runs once at a time.
 func (m *mux) sitemapBuild(r *Request) *sitemapBuild {
 	key := r.session.Version + "\x00" + scheme(r) + "\x00" + strings.ToLower(r.Host)
 	s := &m.sitemaps

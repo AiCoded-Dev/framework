@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"aicoded.dev/framework/cmd/aicoded/internal/generate/template"
+	"aicoded.dev/framework/manifest"
 )
 
 // RouteInfo is one page or layout of an app, as its templates and the access section describe
@@ -72,8 +73,9 @@ var fieldKinds = map[template.FormElementType]string{
 	template.FormElementSelect:    "select",
 }
 
-// inventory returns every page and layout of routes, sorted by URL pattern.
-func inventory(routes []*Route) []RouteInfo {
+// inventory returns every page and layout of routes, and with sitemap the app's sitemap, which is
+// public and has no template, sorted by URL pattern.
+func inventory(routes []*Route, sitemap bool) []RouteInfo {
 	byPath := routeIndex(routes)
 	var out []RouteInfo
 	for _, r := range routes {
@@ -114,6 +116,10 @@ func inventory(routes []*Route) []RouteInfo {
 			info.Forms = append(info.Forms, form)
 		}
 		out = append(out, info)
+	}
+	if sitemap {
+		out = append(out, RouteInfo{Path: manifest.SitemapPath, Params: []ParamInfo{}, Require: []string{}, Public: true,
+			Calls: []string{}, Forms: []FormInfo{}})
 	}
 	slices.SortFunc(out, func(a, b RouteInfo) int { return strings.Compare(a.Path, b.Path) })
 	return out

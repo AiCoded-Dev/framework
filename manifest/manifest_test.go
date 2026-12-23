@@ -209,6 +209,21 @@ func TestPublic(t *testing.T) {
 	assert.False(t, load(t, a1("")).HasPublic())
 }
 
+func TestSitemapEntry(t *testing.T) {
+	assert.True(t, load(t, a1(`audience: {public: true}
+access: {/: {public: true}, "/sitemap.xml": {public: true}}`)).Access[manifest.SitemapPath].Public)
+
+	_, err := manifest.Parse(manifest.FileName, []byte(a1("access:\n  /: {require: [\"*\"]}\n  /sitemap.xml: {public: true}")))
+	var e *errs.Error
+	require.ErrorAs(t, err, &e)
+	assert.Equal(t, []string{manifest.FileName + ":4", "E-MAN-028", "the sitemap is open to anyone on the internet, but audience.public is not true",
+		"set public: true under audience, or remove the Sitemap method from pages/dataprovider.go"}, []string{e.Pos, e.Code, e.Msg, e.Fix})
+
+	assert.Equal(t, []string{"aicoded.yaml:2 E-MAN-029"},
+		problems(t, a1("audience: {public: true, internal: [everyone]}\naccess: {/: {require: [a]}, /sitemap.xml: {public: true}}")),
+		"the sitemap alone is no public page")
+}
+
 func TestServices(t *testing.T) {
 	m := load(t, `app: shop
 audience: {internal: [everyone]}

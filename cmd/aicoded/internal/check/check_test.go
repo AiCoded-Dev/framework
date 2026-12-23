@@ -290,6 +290,52 @@ func TestCheckLintTemplateLogs(t *testing.T) {
 	assert.Equal(t, "a form value reaches slog.Logger.With", r.Apps[0].Problems[0].Message)
 }
 
+// The analyzers know Sitemap as a hook: logging the request's query there is refused as in Data.
+func TestCheckLintSitemap(t *testing.T) {
+	requireGo(t)
+	root := tempRoot(t)
+	dir := pagesApp(t, root, "shop")
+	write(t, filepath.Join(dir, "aicoded.yaml"), "app: shop\naudience: {public: true}\naccess: {/: {public: true}}\n")
+	write(t, filepath.Join(dir, "pages", "index.html"), strings.Replace(read(t, filepath.Join(dir, "pages", "index.html")), `role="*"`, `role="public"`, 1))
+	write(t, filepath.Join(dir, "pages", "dataprovider.go"), `package pages
+
+import (
+	"context"
+	"log/slog"
+
+	"aicoded.dev/framework/web"
+)
+
+var _ RouteDataProvider = &DP{}
+
+// DP provides the data of this page.
+type DP struct{}
+
+// NewDP returns the page's data provider.
+func NewDP() *DP { return &DP{} }
+
+// Data logs the query.
+func (p *DP) Data(ctx context.Context, r *web.Request, w web.ResponseWriter, data *RouteData) error {
+	slog.InfoContext(ctx, "page", "query", r.URL.Query())
+	return nil
+}
+
+// Sitemap logs the query.
+func (p *DP) Sitemap(ctx context.Context, r *web.Request, w web.ResponseWriter) ([]web.SitemapURL, error) {
+	slog.InfoContext(ctx, "sitemap", "query", r.URL.Query())
+	return nil, nil
+}
+`)
+
+	r, err := Run(t.Context(), root, Options{FrameworkDir: checkout(t)})
+	require.NoError(t, err)
+	require.Equal(t, []brief{
+		{"shop", "E-LINT-008", "pages/dataprovider.go:20"},
+		{"shop", "E-LINT-008", "pages/dataprovider.go:26"},
+	}, briefs(r.Apps[0].Problems))
+	assert.Equal(t, "the request reaches slog.InfoContext", r.Apps[0].Problems[1].Message)
+}
+
 func TestCheckLintCannotRun(t *testing.T) {
 	requireGo(t)
 	root := tempRoot(t)

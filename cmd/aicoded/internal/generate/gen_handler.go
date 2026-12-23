@@ -26,8 +26,8 @@ var assetsDir embed.FS
 var assets, _ = fs.Sub(assetsDir, "assets_gen")
 `
 
-// handler returns pages/handler_gen.go, which serves every route, and the app's error page, with
-// web.New.
+// handler returns pages/handler_gen.go, which serves every route, the app's error page and the
+// root page's Sitemap method, with web.New.
 func (g *gen) handler(routes []*Route) ([]byte, error) {
 	aliases := routeAliases(routes)
 	var imports []string
@@ -64,17 +64,27 @@ func (g *gen) handler(routes []*Route) ([]byte, error) {
 	b.WriteStringLn("")
 	b.WriteStringLn("// NewHandler returns the handler for the app's pages.")
 	b.WriteStringLn("func NewHandler(" + param + ") http.Handler {")
+	if g.sitemap != "" {
+		b.WriteStringLn("root := NewDP(" + arg + ")")
+	}
 	b.WriteStringLn("return web.New(map[string]web.Route{")
 	for _, r := range routes {
 		pkg := ""
 		if r.Path != "/" {
 			pkg = aliases[r.Path] + "."
 		}
-		b.WriteQuotedString(r.Path, ": "+pkg+"NewRoute("+pkg+"NewDP("+arg+")),\n")
+		dp := pkg + "NewDP(" + arg + ")"
+		if r.Path == "/" && g.sitemap != "" {
+			dp = "root"
+		}
+		b.WriteQuotedString(r.Path, ": "+pkg+"NewRoute("+dp+"),\n")
 	}
 	options := "Assets: assets"
 	if g.errorPage != nil {
 		options += ", ErrorPage: " + errorPath + ".NewRoute(" + errorPath + ".NewDP())"
+	}
+	if g.sitemap != "" {
+		options += ", Sitemap: root.Sitemap"
 	}
 	b.WriteStringLn("}, web.Options{" + options + "})")
 	b.WriteStringLn("}")

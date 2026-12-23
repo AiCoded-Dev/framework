@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"aicoded.dev/framework/manifest"
 )
 
 // WriteText writes the summary as aicoded describe prints it: a compact block per app, with no
@@ -26,9 +28,12 @@ func (s Summary) WriteText(w io.Writer) error {
 			}
 		}
 		for _, p := range a.Pages {
-			if p.Public {
+			switch {
+			case p.Path == manifest.SitemapPath && p.Public:
+				fmt.Fprintf(&b, "  sitemap %s  public", p.Path)
+			case p.Public:
 				fmt.Fprintf(&b, "  page %s  public", p.Path)
-			} else {
+			default:
 				fmt.Fprintf(&b, "  page %s  require %s", p.Path, join(p.Require))
 			}
 			if p.Guard {
