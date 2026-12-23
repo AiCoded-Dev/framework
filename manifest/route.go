@@ -12,6 +12,10 @@ const (
 	TargetOther  = "other"
 )
 
+// SitemapPath is the path of the sitemap that an app serves when its root page's data provider has
+// a Sitemap method.
+const SitemapPath = "/sitemap.xml"
+
 const (
 	assetsPrefix = "/_aicoded/assets/"
 	liveSuffix   = "/__ws"

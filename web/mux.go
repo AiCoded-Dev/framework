@@ -43,6 +43,9 @@ type Options struct {
 	Assets fs.FS
 	// ErrorPage shows the errors of the app's pages; nil when the app has no folder errorpage/.
 	ErrorPage ErrorPage
+	// Sitemap lists the public pages served at /sitemap.xml; nil when the root page's data provider
+	// has no Sitemap method, and then /sitemap.xml is a path like any other.
+	Sitemap SitemapFunc
 }
 
 type node struct {
@@ -63,6 +66,9 @@ type mux struct {
 	errorPage ErrorPage
 	// boot stands for the release in the ETags of an app under aicoded dev.
 	boot string
+	// sitemap is nil when the app has no sitemap.
+	sitemap  SitemapFunc
+	sitemaps sitemapBuilds
 }
 
 // New returns the handler for an app's pages. routes maps paths such as "/notes/n_id" to
@@ -72,7 +78,7 @@ type mux struct {
 // Generated code only.
 func New(routes map[string]Route, opts Options) http.Handler {
 	m := &mux{root: &node{children: map[string]*node{}}, assets: newAssetServer(opts.Assets), live: newLiveConns(),
-		errorPage: opts.ErrorPage, boot: newBoot()}
+		errorPage: opts.ErrorPage, boot: newBoot(), sitemap: opts.Sitemap, sitemaps: sitemapBuilds{runs: map[string]*sitemapBuild{}}}
 	for p, rt := range routes {
 		n := m.root
 		segs := segments(p)
@@ -176,9 +182,16 @@ func (m *mux) ServeHTTP(w http.ResponseWriter, hr *http.Request) {
 		fail(w, hr, errNoRunner)
 		return
 	}
+	if m.sitemap != nil && hr.URL.Path == sitemapPath {
+		m.serveSitemap(w, hr, s)
+		return
+	}
 	v := identity.From(hr.Context())
 	p, live := strings.CutSuffix(hr.URL.Path, liveSuffix)
 	routes, params, parent, ok := m.match(p)
+	if m.sitemap != nil && underSitemap(p) {
+		ok = false // the runner knows no page below the sitemap
+	}
 	public := ok && publicPath(routes)
 	if public || !ok {
 		v = identity.Identity{}

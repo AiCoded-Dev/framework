@@ -84,6 +84,9 @@ Search engines and sharing use these codes:
 
 - E-WEB-012: `web.AbsURL` with a path that is not a path on this site, or a request whose host is
   not a host name.
+- E-WEB-013: a sitemap entry that is not a public page, a language tag that is not one, or more
+  than 1,000 images on a page.
+- E-WEB-014: a sitemap of more than 50,000 pages or 52,428,800 bytes.
 
 Signing in to the platform uses these codes:
 
