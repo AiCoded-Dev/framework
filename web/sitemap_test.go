@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/xml"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -37,7 +38,7 @@ func sitemapSite(fn SitemapFunc) http.Handler {
 		"/admin":              &fakeRoute{name: "admin", access: Access{Roles: []string{"admin"}}, log: log, layout: true, children: "/users"},
 		"/admin/users":        &fakeRoute{name: "users", log: log},
 	}
-	return New(routes, Options{Assets: fstest.MapFS{"logo.png": {Data: []byte("png")}}, Sitemap: fn})
+	return New(routes, Options{Assets: fstest.MapFS{"logo.png": {Data: []byte("png")}, "root/robots.txt": {Data: []byte("x")}}, Sitemap: fn})
 }
 
 func listing(urls []SitemapURL) SitemapFunc {
@@ -108,7 +109,7 @@ func TestSitemapRefused(t *testing.T) {
 		"/admin", "/admin/users", "/pt/private", "/en/parishes", "/items/abc", "/sitemap.xml",
 		"/en/parishes/../../admin/users", "/en/parishes/%2e%2e/x", "/en/parishes/a%2Fb", "/en/parishes/a%5Cb",
 		`/en\x`, "//evil.example/x", "/en//parishes/a", "/en/parishes/a#x", "/en/parishes/a\x01", "en/parishes/a",
-		"/items/7?a b", `/items/7?a"`,
+		"/items/7?a b", `/items/7?a"`, "/en/parishes/a%2fb", "/en/parishes/a%5cb", "/pt//", "/__ws", "/%5F%5Fws",
 	} {
 		w, logs := getSitemapLogs(t, "ptdados.casa", []SitemapURL{{Path: "/pt"}, {Path: p}})
 		assert.Equal(t, http.StatusInternalServerError, w.Code, p)
@@ -126,6 +127,7 @@ func TestSitemapFieldsRefused(t *testing.T) {
 	}{
 		{"entry 0 image 0", SitemapURL{Path: "/pt", Images: []string{"/admin"}}},
 		{"entry 0 image 1", SitemapURL{Path: "/pt", Images: []string{logo, "/_aicoded/assets/none.png"}}},
+		{"entry 0 image 0", SitemapURL{Path: "/pt", Images: []string{"/_aicoded/assets/root/robots.txt"}}},
 		{"entry 0 image 1000", SitemapURL{Path: "/pt", Images: slices.Repeat([]string{logo}, 1001)}},
 		{"entry 0 alternate 0", SitemapURL{Path: "/pt", Alternates: []SitemapAlternate{{Lang: "english", Path: "/en"}}}},
 		{"entry 0 alternate 1", SitemapURL{Path: "/pt", Alternates: []SitemapAlternate{{Lang: "pt", Path: "/pt"}, {Lang: "e", Path: "/en"}}}},
@@ -165,6 +167,8 @@ func TestSitemapCaching(t *testing.T) {
 	h := sitemapSite(func(_ context.Context, _ *Request, w ResponseWriter) ([]SitemapURL, error) {
 		w.Header().Set("ETag", "v1")
 		w.Header().Set("Cache-Control", "public, max-age=60")
+		w.Header().Set("Set-Cookie", "__Host-s=1; Path=/; Secure")
+		w.Header().Set("X-Other", "1")
 		return urls, nil
 	})
 	get := func(header ...string) *httptest.ResponseRecorder {
@@ -172,7 +176,10 @@ func TestSitemapCaching(t *testing.T) {
 		for i := 0; i+1 < len(header); i += 2 {
 			r.Header.Set(header[i], header[i+1])
 		}
-		return serveSitemap(h, r)
+		w := serveSitemap(h, r)
+		assert.Empty(t, w.Header().Values("Set-Cookie"))
+		assert.Empty(t, w.Header().Values("X-Other"))
+		return w
 	}
 	w := get()
 	require.Equal(t, http.StatusOK, w.Code)
@@ -203,6 +210,7 @@ func TestSitemapCaching(t *testing.T) {
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 	assert.Equal(t, "application/xml; charset=utf-8", resp.Header.Get("Content-Type"))
 	assert.NotEmpty(t, resp.Header.Get("ETag"))
+	assert.Empty(t, resp.Header.Values("Set-Cookie"))
 	assert.Empty(t, body)
 
 	assert.Equal(t, "no-store", getSitemap(t, "ptdados.casa", urls).Header().Get("Cache-Control"))
@@ -210,15 +218,87 @@ func TestSitemapCaching(t *testing.T) {
 
 func TestSitemapAsNoOne(t *testing.T) {
 	var viewer auth.Identity
+	var seen *http.Request
 	token := "unset"
-	h := sitemapSite(func(ctx context.Context, _ *Request, _ ResponseWriter) ([]SitemapURL, error) {
-		viewer, token = auth.Viewer(ctx), identity.Token(ctx)
+	h := sitemapSite(func(ctx context.Context, r *Request, _ ResponseWriter) ([]SitemapURL, error) {
+		viewer, token, seen = auth.Viewer(ctx), identity.Token(ctx), r.Request
 		return nil, nil
 	})
-	r := request(http.MethodGet, "/sitemap.xml", "alice", nil, "admin")
+	r := request(http.MethodGet, "/sitemap.xml?x=1", "alice", nil, "admin")
+	for k, v := range map[string]string{"Cookie": "__Host-s=1", "Authorization": "Bearer t", "X-Custom": "1", "X-Forwarded-Proto": "http"} {
+		r.Header.Set(k, v)
+	}
 	assert.Equal(t, http.StatusOK, serveSitemap(h, withToken(r)).Code)
 	assert.False(t, viewer.Authenticated())
 	assert.Empty(t, token)
+	assert.Equal(t, http.Header{"X-Forwarded-Proto": {"http"}}, seen.Header)
+	assert.Empty(t, seen.URL.RawQuery)
+	assert.Equal(t, "/sitemap.xml", seen.RequestURI)
+	assert.Equal(t, "site.test", seen.Host)
+}
+
+func TestSitemapDeadline(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		release := make(chan struct{})
+		var calls atomic.Int32
+		h := sitemapSite(func(context.Context, *Request, ResponseWriter) ([]SitemapURL, error) {
+			calls.Add(1)
+			<-release
+			return nil, nil
+		})
+		get := func() *httptest.ResponseRecorder {
+			return serveSitemap(h, sitemapRequest(context.Background(), http.MethodGet, "ptdados.casa", "/sitemap.xml"))
+		}
+		for range 2 {
+			w := get()
+			assert.Equal(t, http.StatusServiceUnavailable, w.Code)
+			assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+		}
+		assert.EqualValues(t, 1, calls.Load(), "a request past the deadline joins the build that still runs")
+		close(release)
+		synctest.Wait()
+		assert.Equal(t, http.StatusOK, get().Code)
+		assert.EqualValues(t, 2, calls.Load())
+	})
+}
+
+func TestSitemapFailures(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := captureLogs(t)
+		release := make(chan struct{})
+		var calls atomic.Int32
+		h := sitemapSite(func(_ context.Context, _ *Request, w ResponseWriter) ([]SitemapURL, error) {
+			w.Header().Set("ETag", "v1")
+			w.Header().Set("Cache-Control", "public, max-age=60")
+			<-release
+			switch calls.Add(1) {
+			case 1:
+				return nil, errors.New("db down")
+			case 2:
+				panic("boom")
+			}
+			return nil, nil
+		})
+		get := func() *httptest.ResponseRecorder {
+			return serveSitemap(h, sitemapRequest(context.Background(), http.MethodGet, "ptdados.casa", "/sitemap.xml"))
+		}
+		ws := make([]*httptest.ResponseRecorder, 3)
+		var wg sync.WaitGroup
+		for i := range ws {
+			wg.Go(func() { ws[i] = get() })
+		}
+		synctest.Wait()
+		close(release)
+		wg.Wait()
+		for _, w := range append(ws, get()) {
+			assert.Equal(t, http.StatusInternalServerError, w.Code)
+			assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+			assert.Empty(t, w.Header().Values("ETag"))
+		}
+		assert.Equal(t, 1, strings.Count(l.text(), `msg="request failed"`), "one failed build is logged once")
+		assert.Contains(t, l.text(), `msg="panic serving request"`)
+		assert.Equal(t, http.StatusOK, get().Code)
+	})
 }
 
 func TestSitemapOneBuild(t *testing.T) {
@@ -276,6 +356,14 @@ func TestSitemapEdges(t *testing.T) {
 	w = serveSitemap(h, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/sitemap.xml", nil))
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
 	assert.Contains(t, l.text(), "E-WEB-001")
+
+	ran := false
+	r := sitemapRequest(t.Context(), http.MethodGet, "ptdados.casa", "/sitemap.xml")
+	r.Host = "ptdados.casa/x"
+	w = serveSitemap(sitemapSite(func(context.Context, *Request, ResponseWriter) ([]SitemapURL, error) { ran = true; return nil, nil }), r)
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	assert.Contains(t, l.text(), "E-WEB-012")
+	assert.False(t, ran)
 
 	for code, err := range map[string]error{"404": NotFound(), "E-WEB-005": Redirect("/pt"), "E-WEB-010": Download("a.csv", nil)} {
 		failing := sitemapSite(func(context.Context, *Request, ResponseWriter) ([]SitemapURL, error) { return nil, err })

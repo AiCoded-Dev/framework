@@ -30,6 +30,8 @@ const (
 	maxSitemapURLs   = 50_000
 	maxSitemapBytes  = 52_428_800
 	maxSitemapImages = 1_000
+	// sitemapTime bounds one build of the sitemap.
+	sitemapTime = 2 * time.Minute
 )
 
 var (
@@ -66,45 +68,27 @@ type SitemapAlternate struct {
 // 1,000 images on a page is E-WEB-013. More than 50,000 pages or 52,428,800 bytes of XML is
 // E-WEB-014. Either answers 500, with no sitemap.
 //
-// It runs with no viewer, even when one is signed in, and once at a time per release and host: a
-// request that comes while it runs waits for it and gets the same answer. The ETag and
-// Cache-Control it sets on w are kept as on a public page; nothing is kept after it ends.
+// It runs with no viewer, even when one is signed in, and with a request that has the sitemap's path
+// and host but no query, body or header of the visitor. It runs once at a time per release and
+// host, for at most 2 minutes: a request that comes while it runs waits for it and gets the same
+// answer, or 503 once the 2 minutes are over. Only the ETag and Cache-Control it sets on w reach
+// the answer, as on a public page; nothing is kept after it ends.
 type SitemapFunc func(ctx context.Context, r *Request, w ResponseWriter) ([]SitemapURL, error)
 
 // sitemapBuild is one run of the sitemap hook, whose result every request that comes while it runs
-// shares.
+// shares. expired closes at the build's deadline, or once the hook has returned and done is closed.
 type sitemapBuild struct {
-	done   chan struct{}
-	header http.Header
-	body   []byte
-	err    error
+	done    chan struct{}
+	expired <-chan struct{}
+	header  http.Header
+	body    []byte
+	err     error
 }
 
 // sitemapBuilds holds the builds that run, by release and host.
 type sitemapBuilds struct {
 	mu   sync.Mutex
 	runs map[string]*sitemapBuild
-}
-
-// join returns the build that runs under key, or starts run as a new one.
-func (s *sitemapBuilds) join(key string, run func(*sitemapBuild)) *sitemapBuild {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if b := s.runs[key]; b != nil {
-		return b
-	}
-	b := &sitemapBuild{done: make(chan struct{}), header: http.Header{}}
-	s.runs[key] = b
-	go func() {
-		defer func() {
-			s.mu.Lock()
-			delete(s.runs, key)
-			s.mu.Unlock()
-			close(b.done)
-		}()
-		run(b)
-	}()
-	return b
 }
 
 // underSitemap reports whether the decoded path p has sitemap.xml as its first segment.
@@ -119,24 +103,37 @@ func (m *mux) serveSitemap(w http.ResponseWriter, hr *http.Request, s *runner.Se
 	hr = hr.WithContext(identity.WithToken(identity.With(hr.Context(), identity.Identity{}), ""))
 	r := &Request{Request: hr, session: s, public: true}
 	h := w.Header()
-	if hr.Method != http.MethodGet && hr.Method != http.MethodHead {
+	switch {
+	case hr.Method != http.MethodGet && hr.Method != http.MethodHead:
 		h.Set("Allow", "GET, HEAD")
 		m.fail(w, r, Error(http.StatusMethodNotAllowed, "This page does not take this kind of request."))
 		return
+	case !absHost.MatchString(hr.Host):
+		m.fail(w, r, errAbsHost)
+		return
 	}
-	b := m.sitemaps.join(s.Version+"\x00"+hr.Host, func(b *sitemapBuild) { m.buildSitemap(r, b) })
+	b := m.sitemapBuild(r)
 	select {
 	case <-b.done:
 	case <-hr.Context().Done():
 		return
-	}
-	h.Del("Cache-Control") // so that cache sees only the hook's own
-	for k, v := range b.header {
-		h[k] = slices.Clone(v)
+	case <-b.expired:
+		select {
+		case <-b.done:
+		default:
+			m.fail(w, r, Error(http.StatusServiceUnavailable, "This page took too long. Try again later."))
+			return
+		}
 	}
 	if b.err != nil {
 		m.fail(w, r, b.err)
 		return
+	}
+	h.Del("Cache-Control") // so that cache sees only the hook's own
+	for _, k := range []string{"Etag", "Cache-Control"} {
+		if v := b.header.Values(k); len(v) > 0 {
+			h[k] = slices.Clone(v)
+		}
 	}
 	if m.notModified(w, r) {
 		return
@@ -147,28 +144,68 @@ func (m *mux) serveSitemap(w http.ResponseWriter, hr *http.Request, s *runner.Se
 	writeBody(w, r, http.StatusOK, b.body, true)
 }
 
-// buildSitemap runs the hook for r into b. The build outlives r, whose client may go away while
-// other requests wait for it.
-func (m *mux) buildSitemap(r *Request, b *sitemapBuild) {
-	ctx := context.WithoutCancel(r.Context())
-	hr := r.Clone(ctx)
-	hr.Body, hr.ContentLength = http.NoBody, 0
-	br := &Request{Request: hr, session: r.session, public: true}
+// sitemapBuild returns the build that runs for r's release and host, or starts one. A build has
+// sitemapTime and outlives r, whose client may go away while other requests wait for it; it stays
+// in the map until the hook returns, so a hook that ignores its deadline still runs once at a time.
+func (m *mux) sitemapBuild(r *Request) *sitemapBuild {
+	key := r.session.Version + "\x00" + r.Host
+	s := &m.sitemaps
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if b := s.runs[key]; b != nil {
+		return b
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), sitemapTime)
+	b := &sitemapBuild{done: make(chan struct{}), expired: ctx.Done(), header: http.Header{}}
+	br := hookRequest(ctx, r)
+	s.runs[key] = b
+	go func() {
+		defer func() {
+			s.mu.Lock()
+			delete(s.runs, key)
+			s.mu.Unlock()
+			close(b.done)
+			cancel()
+		}()
+		m.runSitemap(ctx, br, b)
+	}()
+	return b
+}
+
+// hookRequest returns the request the sitemap hook gets: r's host and the sitemap's path, with no
+// query, body or header of the client but X-Forwarded-Proto, which web.AbsURL reads.
+func hookRequest(ctx context.Context, r *Request) *Request {
+	h := http.Header{}
+	if v := r.Header.Values("X-Forwarded-Proto"); len(v) > 0 {
+		h["X-Forwarded-Proto"] = slices.Clone(v)
+	}
+	u := &url.URL{Path: sitemapPath}
+	hr := (&http.Request{
+		Method: http.MethodGet, URL: u, Proto: r.Proto, ProtoMajor: r.ProtoMajor, ProtoMinor: r.ProtoMinor,
+		Header: h, Body: http.NoBody, Host: r.Host, RequestURI: u.RequestURI(),
+	}).WithContext(ctx)
+	return &Request{Request: hr, session: r.session, public: true}
+}
+
+// runSitemap runs the hook with r into b, and logs once what fails, so that every waiting request
+// gets an error meant for the visitor.
+func (m *mux) runSitemap(ctx context.Context, r *Request, b *sitemapBuild) {
 	defer func() {
 		if v := recover(); v != nil {
 			slog.ErrorContext(ctx, "panic serving request", "value", redact.ValueFor(ctx, v), "stack", string(debug.Stack()))
 			b.err = errSomething
 		}
 	}()
-	urls, err := m.sitemap(ctx, br, headerWriter{h: b.header})
-	if rd := (*redirect)(nil); errors.As(err, &rd) {
-		err = errCallRedirect
-	}
+	urls, err := m.sitemap(ctx, r, headerWriter{h: b.header})
 	if err != nil {
-		b.err = err
+		if rd := (*redirect)(nil); errors.As(err, &rd) {
+			err = errCallRedirect
+		}
+		status, message := outcome(ctx, err)
+		b.err = &HTTPError{Status: status, Message: message}
 		return
 	}
-	body, at, err := m.sitemapXML(br, urls)
+	body, at, err := m.sitemapXML(r, urls)
 	if err != nil {
 		attrs := []any{"err", err}
 		if at != "" {
@@ -268,14 +305,16 @@ func (m *mux) sitemapXML(r *Request, urls []SitemapURL) (body []byte, at string,
 }
 
 // sitemapAddr returns the address of p, a path in a sitemap, which must be that of a public page,
-// or for an image also of a file of the app's assets; any other path is E-WEB-013.
+// or for an image also of a file of the app's assets, and not of a live connection; any other path
+// is E-WEB-013.
 func (m *mux) sitemapAddr(r *Request, p string, image bool) (string, error) {
 	raw, query, hasQuery := strings.Cut(p, "?")
 	if !sitemapRawPath(raw) || !sitemapQuery(query) {
 		return "", errSitemapEntry
 	}
 	u, err := url.ParseRequestURI(p)
-	if err != nil || !m.publicPage(u.Path) && (!image || !m.isAsset(u.Path)) {
+	if err != nil || strings.HasSuffix(strings.TrimSuffix(u.Path, "/"), liveSuffix) ||
+		!m.publicPage(u.Path) && (!image || !m.isAsset(u.Path)) {
 		return "", errSitemapEntry
 	}
 	target := u.EscapedPath()
