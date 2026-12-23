@@ -8,8 +8,12 @@ assets, under `/_aicoded/assets/`. A path is refused when it
 - names a page behind sign-in, a folder with no page, or a value that a number folder (`n_id`) does
   not take, such as `/items/abc`;
 - has a `#`, a `\`, a control character such as a line break, an empty segment (`//`), a `.` or
-  `..` segment, or an escaped `/`, `\` or `.` (`%2F`, `%5C`, `%2E`);
-- has a query with a space or one of `#"<>\` and `` ` ``.
+  `..` segment, an escaped `/`, `\` or `.` (`%2F`, `%5C`, `%2E`), or a last segment `__ws`, the
+  page's live connection;
+- has a query with a space, a control character, a byte that is not ASCII, or one of `#"<>\` and
+  `` ` ``.
+
+A trailing slash is allowed, as the page answers it too.
 
 A language tag must be `x-default`, or letters and digits in groups of 1 to 8 joined by `-`, the
 first of 2 or 3 letters, such as `pt` or `en-GB`. A page may list at most 1,000 images.

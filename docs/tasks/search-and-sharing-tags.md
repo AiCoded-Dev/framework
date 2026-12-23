@@ -94,20 +94,25 @@ event as JSON-LD.
    parish at `/en/parishes/{slug}`, from the folder `pages/en/parishes/s_slug/`:
 
    ```go
-   // Data fills the tags of the page asked for: a parish's own, the list's, or none.
+   // Data fills the tags of the page asked for: a parish's own, the list's, or none. It runs
+   // before the page's own Data, so it answers a parish that does not exist with 404.
    func (p *DP) Data(ctx context.Context, r *web.Request, _ web.ResponseWriter, data *RouteData) error {
    	var path string
-   	switch slug := r.URLParam("slug"); {
-   	case slug != "":
+   	slug := r.URLParam("slug")
+   	switch strings.TrimSuffix(r.URL.Path, "/") {
+   	case "/en/parishes":
+   		data.Title, data.Description = "Parishes", "Every parish, with its figures."
+   		path = "/en/parishes"
+   	case "/en/parishes/" + slug:
    		parish, err := p.d.Parish(ctx, slug)
+   		if errors.Is(err, sql.ErrNoRows) {
+   			return web.NotFound()
+   		}
    		if err != nil {
    			return err
    		}
    		data.Title, data.Description = parish.Name, parish.Summary
    		path = "/en/parishes/" + url.PathEscape(slug)
-   	case strings.TrimSuffix(r.URL.Path, "/") == "/en/parishes":
-   		data.Title, data.Description = "Parishes", "Every parish, with its figures."
-   		path = "/en/parishes"
    	default:
    		return nil
    	}
@@ -117,6 +122,13 @@ event as JSON-LD.
    }
    ```
 
+   - The layout's `Data` runs before the `Data` of the page below it, so it is the first to read a
+     record: answer one that does not exist with `web.NotFound()`, here when `p.d.Parish` returns
+     `sql.ErrNoRows`. Any other error answers 500.
+   - Choose by the whole path, as the cases do, not by a parameter alone. When a parameter name
+     stands in several folders, such as `slug` in `parishes/s_slug/` and `districts/s_slug/`, or a
+     page lies below the parish's, such as `/en/parishes/{slug}/history`, check which page it is
+     before choosing its canonical.
    - Build each address from known parts, and escape each value with `url.PathEscape`. Compare
      `r.URL.Path` with known paths, but never pass it to `web.AbsURL`: it is decoded, so a `%` in
      it is refused (E-WEB-012) and a space goes out unescaped. Compare it without a trailing
@@ -187,6 +199,8 @@ event as JSON-LD.
 
 - In `aicoded dev`, open `/signup` and look at the page's source: the tags and the JSON-LD hold
   `http://event-signup.localhost:8080/signup`.
+- Choose a persona with the role `organisers` and open `/admin`: its source has the description
+  but no `og:url` and no canonical link.
 - Search engines' testing tools for structured data and sharing previews need an address on the
   internet: try them once the page is live.
 

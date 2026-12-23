@@ -30,7 +30,8 @@ sign-up page.
      `n_id`, is E-WEB-013, and the whole sitemap answers 500, so no address behind sign-in reaches
      search engines. So is a path with a `#`, a `\`, a control character, an empty segment (`//`),
      a `.` or `..` segment, an escaped `/`, `\` or `.` (`%2F`, `%5C`, `%2E`), a last segment
-     `__ws`, or a query with a space or one of `#"<>\` and `` ` ``; a trailing slash is allowed.
+     `__ws`, or a query with a space, a control character, a byte that is not ASCII, or one of
+     `#"<>\` and `` ` ``; a trailing slash is allowed.
      See [E-WEB-013](../errors/E-WEB-013.md).
    - Each entry may have `LastMod`, `Alternates`, the same page in other languages with a language
      tag such as `pt`, `en-GB` or `x-default`, and `Images`, at most 1,000 paths of public pages or
