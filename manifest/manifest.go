@@ -513,8 +513,8 @@ func (c *checker) checkNames(names []string, key string, n *yaml.Node) {
 }
 
 // checkAccess refuses an access entry that is both guarded and shared, or public with any role
-// rule, guard or shared, which aicoded generate never writes, and a public entry, the sitemap's
-// included, when the audience is not public. The problem is at the entry's path.
+// rule, guard or shared, which aicoded generate never writes, and a public entry when the
+// audience is not public. The problem is at the entry's path.
 func (c *checker) checkAccess(access map[string]Access, public bool, n *yaml.Node) {
 	if n == nil || n.Kind != yaml.MappingNode {
 		return
@@ -522,6 +522,10 @@ func (c *checker) checkAccess(access map[string]Access, public bool, n *yaml.Nod
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		path := n.Content[i]
 		a := access[path.Value]
+		if path.Value == SitemapPath {
+			c.checkSitemap(path, n.Content[i+1], a, public)
+			continue
+		}
 		if a.Guard && a.Shared {
 			c.add(path.Line, "E-MAN-023", fmt.Sprintf("access %q is both guarded and shared", path.Value),
 				"run aicoded generate and do not edit the access section by hand")
@@ -530,20 +534,29 @@ func (c *checker) checkAccess(access map[string]Access, public bool, n *yaml.Nod
 			c.add(path.Line, "E-MAN-027", fmt.Sprintf("access %q is public and also has require, guard or shared", path.Value),
 				"run aicoded generate and do not edit the access section by hand")
 		}
-		switch {
-		case a.Public && !public && path.Value == SitemapPath:
-			c.add(path.Line, "E-MAN-028", "the sitemap is open to anyone on the internet, but audience.public is not true",
-				"set public: true under audience, or remove the Sitemap method from pages/dataprovider.go")
-		case a.Public && !public:
+		if a.Public && !public {
 			c.add(path.Line, "E-MAN-028", fmt.Sprintf("access %q is public, but audience.public is not true", path.Value),
 				"if the page must stay private, give it a role other than public in its <ssr:access> and run aicoded generate; only if it is meant for anyone on the internet, add public: true under audience")
 		}
 	}
 }
 
+// checkSitemap refuses the sitemap's access entry, at path, with the value v, when it is anything
+// but {public: true}, which aicoded generate writes, and when the audience is not public.
+func (c *checker) checkSitemap(path, v *yaml.Node, a Access, public bool) {
+	switch {
+	case v.Kind != yaml.MappingNode || len(v.Content) != 2 || v.Content[0].Value != "public" || !a.Public:
+		c.add(path.Line, "E-MAN-028", "the /sitemap.xml entry is written by aicoded generate and is only {public: true}",
+			"run aicoded generate; do not edit the /sitemap.xml entry")
+	case !public:
+		c.add(path.Line, "E-MAN-028", "the sitemap is open to anyone on the internet, but audience.public is not true",
+			"set public: true under audience, or remove the Sitemap method from pages/dataprovider.go")
+	}
+}
+
 // checkPublic refuses audience.public without a public page, which the sitemap is not, with a
 // page that is not public while audience.internal lists no one, or with an outside audience, a
-// connector or calls between apps.
+// connector or calls between apps. The shape of the sitemap's entry is checkSitemap's.
 func (c *checker) checkPublic(m Manifest) {
 	if !m.Audience.Public {
 		return
@@ -551,7 +564,7 @@ func (c *checker) checkPublic(m Manifest) {
 	if len(m.Audience.Internal) == 0 {
 		access := c.section("access")
 		for i := 0; access != nil && i+1 < len(access.Content); i += 2 {
-			if path := access.Content[i]; !m.Access[path.Value].Public {
+			if path := access.Content[i]; path.Value != SitemapPath && !m.Access[path.Value].Public {
 				c.add(path.Line, "E-MAN-033", fmt.Sprintf("access %q is not public, but audience.internal lists no one", path.Value),
 					`list who signs in under audience, such as internal: [everyone] or [group:<name>], or make the page public with <ssr:access role="public"> and run aicoded generate`)
 			}

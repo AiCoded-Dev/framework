@@ -15,6 +15,11 @@ that the sitemap is open to anyone on the internet. Add `public: true` under `au
 app is meant to have public pages, or remove the `Sitemap` method from `pages/dataprovider.go` and
 run `aicoded generate`.
 
+`aicoded generate` writes the sitemap's entry as `"/sitemap.xml": {public: true}` and nothing else.
+Any other shape of that entry, such as `require`, `guard`, `shared`, `calls` or `public: false`, is
+this error too, saying that the entry is written by `aicoded generate`: run it again and do not
+edit the entry.
+
 See [access](../guides/access.md).
 
-**Fix:** if the page must stay private, give it a role other than `public` in its `<ssr:access>` and run `aicoded generate`; only if it is meant for anyone on the internet, add `public: true` under `audience`; for the sitemap, set `public: true` under `audience`, or remove the `Sitemap` method from `pages/dataprovider.go`
+**Fix:** if the page must stay private, give it a role other than `public` in its `<ssr:access>` and run `aicoded generate`; only if it is meant for anyone on the internet, add `public: true` under `audience`; for the sitemap, set `public: true` under `audience`, or remove the `Sitemap` method from `pages/dataprovider.go`; for an edited `/sitemap.xml` entry, run `aicoded generate` and do not edit it

@@ -219,6 +219,16 @@ access: {/: {public: true}, "/sitemap.xml": {public: true}}`)).Access[manifest.S
 	assert.Equal(t, []string{manifest.FileName + ":4", "E-MAN-028", "the sitemap is open to anyone on the internet, but audience.public is not true",
 		"set public: true under audience, or remove the Sitemap method from pages/dataprovider.go"}, []string{e.Pos, e.Code, e.Msg, e.Fix})
 
+	for _, entry := range []string{"{public: false}", "{}", "{require: [\"*\"]}", "{public: true, require: [a]}", "{public: true, guard: true}",
+		"{public: true, shared: true}", "{public: true, calls: [Get]}", "{public: true, require: []}"} {
+		_, err := manifest.Parse(manifest.FileName, []byte(a1("audience: {public: true}\naccess:\n  /: {public: true}\n  /sitemap.xml: "+entry)))
+		var e *errs.Error
+		require.ErrorAs(t, err, &e, entry)
+		assert.Equal(t, []string{manifest.FileName + ":5", "E-MAN-028", "the /sitemap.xml entry is written by aicoded generate and is only {public: true}",
+			"run aicoded generate; do not edit the /sitemap.xml entry"}, []string{e.Pos, e.Code, e.Msg, e.Fix}, entry)
+		assert.Len(t, err.(interface{ Unwrap() []error }).Unwrap(), 1, entry)
+	}
+
 	assert.Equal(t, []string{"aicoded.yaml:2 E-MAN-029"},
 		problems(t, a1("audience: {public: true, internal: [everyone]}\naccess: {/: {require: [a]}, /sitemap.xml: {public: true}}")),
 		"the sitemap alone is no public page")

@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"aicoded.dev/framework/internal/errs"
 	"aicoded.dev/framework/manifest"
 )
 
@@ -92,6 +93,18 @@ func TestSitemapRefused(t *testing.T) {
 			"pages/dataprovider.go": "package pages\n\nimport (\n\t\"context\"\n\n\tw2 \"aicoded.dev/framework/web\"\n)\n\n" +
 				"func (p *DP) Sitemap(ctx context.Context, r *w2.Request, w w2.ResponseWriter) ([]w2.SitemapURL, error)\n"},
 			"pages/dataprovider.go:9", "import the packages under their own names"},
+		"another web": {map[string]string{"pages/index.html": root,
+			"pages/dataprovider.go": "package pages\n\nimport (\n\t\"context\"\n\n\tweb \"example.com/site/web\"\n)\n\n" + sitemapMethod + "\n"},
+			"pages/dataprovider.go:9", "import the packages under their own names"},
+		"another context": {map[string]string{"pages/index.html": root,
+			"pages/dataprovider.go": "package pages\n\nimport (\n\tcontext \"example.com/site/ctx\"\n\n\t\"aicoded.dev/framework/web\"\n)\n\n" + sitemapMethod + "\n"},
+			"pages/dataprovider.go:9", "import the packages under their own names"},
+		"generic receiver": {map[string]string{"pages/index.html": root,
+			"pages/dataprovider.go": provider("pages", "func (p *DP[T]) Sitemap(ctx context.Context, r *web.Request, w web.ResponseWriter) ([]web.SitemapURL, error)")},
+			"pages/dataprovider.go:9", signature},
+		"parenthesised receiver": {map[string]string{"pages/index.html": root,
+			"pages/dataprovider.go": provider("pages", "func (p (*DP)) Sitemap(ctx context.Context, r *web.Request, w web.ResponseWriter) ([]web.SitemapURL, error)")},
+			"pages/dataprovider.go:9", signature},
 		"another page": {map[string]string{"pages/index.html": root, "pages/s_lang/index.html": `<ssr:access role="public"/>`,
 			"pages/s_lang/dataprovider.go": provider("s_lang", sitemapMethod)},
 			"pages/s_lang/dataprovider.go:9", move},
@@ -109,4 +122,16 @@ func TestSitemapRefused(t *testing.T) {
 		require.Len(t, d, 1, name)
 		assert.Equal(t, []string{c.pos, "E-GEN-060", c.fix}, []string{d[0].Pos, d[0].Code, d[0].Fix}, name)
 	}
+}
+
+func TestSitemapWithoutPublicAudience(t *testing.T) {
+	app := newApp(t, map[string]string{
+		"aicoded.yaml":          "app: site\naudience: {internal: [everyone]}\n",
+		"pages/index.html":      `<!doctype html><html><head><ssr:access role="*"/></head><body></body></html>`,
+		"pages/dataprovider.go": provider("pages", sitemapMethod),
+	})
+	_, err := Run(app.Dir, Options{})
+	var e *errs.Error
+	require.ErrorAs(t, err, &e)
+	assert.Equal(t, []string{"pages/dataprovider.go:9", "E-MAN-028"}, []string{e.Pos, e.Code})
 }
