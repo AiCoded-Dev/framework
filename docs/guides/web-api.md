@@ -23,11 +23,11 @@ import "aicoded.dev/framework/web"
 `web.AbsURL(r, path)` returns the whole address of `path` on the host the request came to, such as
 `https://events.acme.example/signup` for `"/signup"`. Search engines and sharing previews need whole
 addresses in `<meta property="og:url">` and `<link rel="canonical">`, which take a bare path too.
-The scheme is `https`, and `http` under `aicoded dev`. On the platform the host is the address the
-runner served, in lower case and without a port: the app's address in production, the preview's in a
-preview. A path that does not start with a single `/`, or holds a `\`, a control character or a `%`
-that is not an escape, is E-WEB-012. Put the result into the page's data; see [Add search and
-sharing tags](../tasks/search-and-sharing-tags.md).
+The scheme is `https`, and `http` under `aicoded dev`. On the platform, from a runner of v0.26.0 on,
+the host is the address the runner served, in lower case and without a port: the app's address in
+production, the preview's in a preview. A path that does not start with a single `/`, or holds a
+`\`, a control character or a `%` that is not an escape, is E-WEB-012. Put the result into the
+page's data; see [Add search and sharing tags](../tasks/search-and-sharing-tags.md).
 
 Use the context of the request, `ctx` or `r.Context()`, for everything the app calls: it carries
 the viewer, the runner and the trace. A building block called with `context.Background()`

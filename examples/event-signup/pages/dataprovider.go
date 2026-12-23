@@ -2,6 +2,7 @@ package pages
 
 import (
 	"context"
+	"strings"
 
 	"aicoded.dev/framework/web"
 
@@ -18,15 +19,19 @@ type DP struct{ d *deps.Deps }
 // NewDP returns the layout's data provider.
 func NewDP(d *deps.Deps) *DP { return &DP{d: d} }
 
-// Data fills the tags that search engines and sharing previews read: the open day, and the
-// address of the sign-up page on the host the request came to. The organisers' page carries them
-// too, but no crawler opens it: it needs the sign-in.
+// Data fills the tags that search engines and sharing previews read, for the page asked for:
+// every page describes the open day, and only the sign-up page names its own address, on the host
+// the request came to, as canonical. The path is compared with known paths, never passed on.
 func (p *DP) Data(_ context.Context, r *web.Request, _ web.ResponseWriter, data *RouteData) error {
+	data.Event = deps.OpenDay
+	if strings.TrimSuffix(r.URL.Path, "/") != "/signup" {
+		return nil
+	}
 	page, err := web.AbsURL(r, "/signup")
 	if err != nil {
 		return err
 	}
-	data.Event, data.Page = deps.OpenDay, page
+	data.Page = page
 	return nil
 }
 

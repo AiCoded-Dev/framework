@@ -100,43 +100,64 @@ func (s *state) Write(w io.Writer) error {
 		return err
 	}
 //line index.html:14
-	if err := render.URL(w, page); err != nil {
-		return err
+	if page != "" {
+		if _, err := io.WriteString(w, _html5); err != nil {
+			return err
+		}
+//line index.html:14
+		if err := render.URL(w, page); err != nil {
+			return err
+		}
+		if _, err := io.WriteString(w, _html6); err != nil {
+			return err
+		}
 	}
-	if _, err := io.WriteString(w, _html5); err != nil {
+	if _, err := io.WriteString(w, _html7); err != nil {
 		return err
 	}
 //line index.html:16
-	if err := render.URL(w, page); err != nil {
-		return err
+	if page != "" {
+		if _, err := io.WriteString(w, _html8); err != nil {
+			return err
+		}
+//line index.html:16
+		if err := render.URL(w, page); err != nil {
+			return err
+		}
+		if _, err := io.WriteString(w, _html6); err != nil {
+			return err
+		}
 	}
-	if _, err := io.WriteString(w, _html6); err != nil {
+	if _, err := io.WriteString(w, _html9); err != nil {
 		return err
 	}
 	if err := s.WriteAssets(w); err != nil {
 		return err
 	}
-	if _, err := io.WriteString(w, _html7); err != nil {
+	if _, err := io.WriteString(w, _html10); err != nil {
 		return err
 	}
 	if err := s.WriteChild(w); err != nil {
 		return err
 	}
-//line route_gen.go:126
-	if _, err := io.WriteString(w, _html8); err != nil {
+//line route_gen.go:144
+	if _, err := io.WriteString(w, _html11); err != nil {
 		return err
 	}
 	return nil
 }
 
 const (
-	_html0 = "<!doctype html> <html lang=\"en\"> <head> <meta charset=\"utf-8\"> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> <title>"
-	_html1 = "</title> <meta name=\"description\" content=\""
-	_html2 = "\"> <meta property=\"og:type\" content=\"website\"> <meta property=\"og:title\" content=\""
-	_html3 = "\"> <meta property=\"og:description\" content=\""
-	_html4 = "\"> <meta property=\"og:url\" content=\""
-	_html5 = "\"> <meta property=\"twitter:card\" content=\"summary\"> <link rel=\"canonical\" href=\""
-	_html6 = "\"> "
-	_html7 = " </head> <body> <header> <a class=\"brand\" href=\"/signup\">Spring open day</a> </header> <main> "
-	_html8 = " </main> </body> </html>"
+	_html0  = "<!doctype html> <html lang=\"en\"> <head> <meta charset=\"utf-8\"> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> <title>"
+	_html1  = "</title> <meta name=\"description\" content=\""
+	_html2  = "\"> <meta property=\"og:type\" content=\"website\"> <meta property=\"og:title\" content=\""
+	_html3  = "\"> <meta property=\"og:description\" content=\""
+	_html4  = "\"> "
+	_html5  = "<meta property=\"og:url\" content=\""
+	_html6  = "\">"
+	_html7  = " <meta property=\"twitter:card\" content=\"summary\"> "
+	_html8  = "<link rel=\"canonical\" href=\""
+	_html9  = " "
+	_html10 = " </head> <body> <header> <a class=\"brand\" href=\"/signup\">Spring open day</a> </header> <main> "
+	_html11 = " </main> </body> </html>"
 )

@@ -24,9 +24,9 @@ event as JSON-LD.
    <meta property="og:type" content="website">
    <meta property="og:title" content="{{ event.Name }}">
    <meta property="og:description" content="{{ event.Summary }}">
-   <meta property="og:url" content="{{ page }}">
+   <meta property="og:url" content="{{ page }}" ssr:if="page != ''">
    <meta property="twitter:card" content="summary">
-   <link rel="canonical" href="{{ page }}">
+   <link rel="canonical" href="{{ page }}" ssr:if="page != ''">
    <ssr:assets/>
    </head>
    <body>
@@ -52,27 +52,33 @@ event as JSON-LD.
    - A tag with fixed values only, such as `og:type` here, is written as it is.
    - The tags are written once, when the page loads: a live value in them, or around them, is
      E-GEN-034.
-   - A page below a layout cannot add to `<head>`. Here the site is one event, so the layout
-     describes it for every page. When each page needs tags of its own, let each write its whole
-     document, as the pages below a gate do; see [routing](../guides/routing.md).
-2. Fill the values in the layout's `Data`. Search engines and sharing previews need whole
+   - A page below the layout cannot add to `<head>`: the layout's `Data` fills the tags for each
+     page. An empty `page` leaves out `og:url` and the canonical link, by their `ssr:if`.
+2. Fill the values in the layout's `Data`, by page. Search engines and sharing previews need whole
    addresses, so make them with `web.AbsURL`:
 
    <!-- code: examples/event-signup/pages/dataprovider.go DP.Data -->
    ```go
-   // Data fills the tags that search engines and sharing previews read: the open day, and the
-   // address of the sign-up page on the host the request came to. The organisers' page carries them
-   // too, but no crawler opens it: it needs the sign-in.
+   // Data fills the tags that search engines and sharing previews read, for the page asked for:
+   // every page describes the open day, and only the sign-up page names its own address, on the host
+   // the request came to, as canonical. The path is compared with known paths, never passed on.
    func (p *DP) Data(_ context.Context, r *web.Request, _ web.ResponseWriter, data *RouteData) error {
+   	data.Event = deps.OpenDay
+   	if strings.TrimSuffix(r.URL.Path, "/") != "/signup" {
+   		return nil
+   	}
    	page, err := web.AbsURL(r, "/signup")
    	if err != nil {
    		return err
    	}
-   	data.Event, data.Page = deps.OpenDay, page
+   	data.Page = page
    	return nil
    }
    ```
 
+   - Here every page describes the open day, and only the sign-up page names its address as
+     canonical. Never give several pages one canonical address: search engines then keep only
+     that one.
    - `web.AbsURL(r, "/signup")` gives the address of `/signup` on the host the request came to:
      the app's address in production, the preview's in a preview, and
      `http://event-signup.localhost:8080/signup` under `aicoded dev`. A path that does not start
@@ -83,7 +89,41 @@ event as JSON-LD.
      `about:invalid#aicoded-unsafe-url`.
    - The layout is public, so its `Data` shows only what anyone may see, also above the
      organisers' page; see [access](../guides/access.md).
-3. Describe the page as structured data with `<ssr:json type="ld+json">`. On the sign-up page:
+3. In an app with many public pages, the layout's `Data` chooses each page's tags from what it
+   sees: the URL parameters of the page below it, with `r.URLParam`, and `r.URL.Path`. For a
+   parish at `/en/parishes/{slug}`, from the folder `pages/en/parishes/s_slug/`:
+
+   ```go
+   // Data fills the tags of the page asked for: a parish's own, the list's, or none.
+   func (p *DP) Data(ctx context.Context, r *web.Request, _ web.ResponseWriter, data *RouteData) error {
+   	var path string
+   	switch slug := r.URLParam("slug"); {
+   	case slug != "":
+   		parish, err := p.d.Parish(ctx, slug)
+   		if err != nil {
+   			return err
+   		}
+   		data.Title, data.Description = parish.Name, parish.Summary
+   		path = "/en/parishes/" + url.PathEscape(slug)
+   	case strings.TrimSuffix(r.URL.Path, "/") == "/en/parishes":
+   		data.Title, data.Description = "Parishes", "Every parish, with its figures."
+   		path = "/en/parishes"
+   	default:
+   		return nil
+   	}
+   	canonical, err := web.AbsURL(r, path)
+   	data.Canonical = canonical
+   	return err
+   }
+   ```
+
+   - Build each address from known parts, and escape each value with `url.PathEscape`. Compare
+     `r.URL.Path` with known paths, but never pass it to `web.AbsURL`: it is decoded, so a `%` in
+     it is refused (E-WEB-012) and a space goes out unescaped. Compare it without a trailing
+     slash, which the page also answers.
+   - Read only what the public pages show: the layout also runs above the pages behind sign-in,
+     for which it sets nothing.
+4. Describe the page as structured data with `<ssr:json type="ld+json">`. On the sign-up page:
 
    ```html
    <ssr:var name="event" type="EventData"/>
@@ -141,7 +181,7 @@ event as JSON-LD.
      escapes `<`, `>` and `&`, so no text in it ends the element. Browsers never run it.
    - The value is written without `{{ }}`, and `type` takes only `ld+json` (E-GEN-033).
    - A `time.Time` goes out as an RFC 3339 date, as schema.org's dates are written.
-4. Run `aicoded check`.
+5. Run `aicoded check`.
 
 ## Check it
 

@@ -19,16 +19,16 @@ Changes to the API that AI assistants build apps with. Newest first.
 - `<ssr:json name="x" value="data" type="ld+json"/>` renders JSON-LD, `<script
   type="application/ld+json">`, which search engines read; `type` takes no other value
   (E-GEN-033).
-- An app with public pages may serve a sitemap of them at `/sitemap.xml`: write
-  `func (p *DP) Sitemap(ctx context.Context, r *web.Request, w web.ResponseWriter)
-  ([]web.SitemapURL, error)` on the root page's data provider, in `pages/` (E-GEN-060). It returns
-  paths of public pages, each with `LastMod`, `Alternates` in other languages and `Images`; the
-  framework writes the XML with addresses on the host asked. A path that is not of a public page is
-  E-WEB-013, more than 50,000 pages or 52,428,800 bytes E-WEB-014, and either answers 500 with no
-  sitemap. It runs with no viewer and once at a time for each release and host; only the `ETag`
-  and `Cache-Control` it sets reach the answer. `aicoded generate` writes `"/sitemap.xml": {public:
-  true}` into the permission list, which an app without `public: true` under `audience` fails
-  (E-MAN-028), so the release that adds it needs an approval card. Name it in `robots.txt` by its
+- An app with public pages may serve a sitemap of them at `/sitemap.xml`: write `func (p *DP)
+  Sitemap(ctx context.Context, r *web.Request, w web.ResponseWriter) ([]web.SitemapURL, error)` on
+  the root page's data provider, in `pages/` (E-GEN-060). It returns paths of public pages, each
+  with `LastMod`, `Alternates` in other languages and `Images`; the framework writes the XML with
+  addresses on the host asked. A path that is not of a public page is E-WEB-013, more than 50,000
+  pages or 52,428,800 bytes E-WEB-014, and either answers 500 with no sitemap. It runs with no
+  viewer and once at a time for each release and host; only the `ETag` and `Cache-Control` it sets
+  reach the answer. `aicoded generate` writes `"/sitemap.xml": {public: true}` into the permission
+  list, which an app without `public: true` under `audience` fails (E-MAN-028). The sitemap is a new
+  public page, so the release that adds it needs an approval card. Name it in `robots.txt` by its
   whole address. A sitemap protects nothing: access rules do. The new task is `tasks/sitemap`.
 - For runners: `manifest.SitemapPath` is `/sitemap.xml`, the public entry of the access map that is
   no page: it alone makes no app one with public pages. On the platform, from a runner of v0.26.0

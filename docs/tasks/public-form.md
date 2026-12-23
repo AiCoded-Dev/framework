@@ -64,9 +64,9 @@ up for an open day at `/signup` and organisers list the sign-ups at `/admin`.
    <meta property="og:type" content="website">
    <meta property="og:title" content="{{ event.Name }}">
    <meta property="og:description" content="{{ event.Summary }}">
-   <meta property="og:url" content="{{ page }}">
+   <meta property="og:url" content="{{ page }}" ssr:if="page != ''">
    <meta property="twitter:card" content="summary">
-   <link rel="canonical" href="{{ page }}">
+   <link rel="canonical" href="{{ page }}" ssr:if="page != ''">
    <ssr:assets/>
    </head>
    <body>

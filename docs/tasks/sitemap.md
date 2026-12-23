@@ -28,8 +28,10 @@ sign-up page.
    - Every path is that of a public page, with an optional query. A path of any other page, of a
      folder with no page, or that its parameter folder does not take, such as `/items/abc` for
      `n_id`, is E-WEB-013, and the whole sitemap answers 500, so no address behind sign-in reaches
-     search engines. So is a path with a `#`, a `\`, an empty or `.` segment, or an escaped `/`,
-     `\` or `.`.
+     search engines. So is a path with a `#`, a `\`, a control character, an empty segment (`//`),
+     a `.` or `..` segment, an escaped `/`, `\` or `.` (`%2F`, `%5C`, `%2E`), a last segment
+     `__ws`, or a query with a space or one of `#"<>\` and `` ` ``; a trailing slash is allowed.
+     See [E-WEB-013](../errors/E-WEB-013.md).
    - Each entry may have `LastMod`, `Alternates`, the same page in other languages with a language
      tag such as `pt`, `en-GB` or `x-default`, and `Images`, at most 1,000 paths of public pages or
      of files of the app's assets.
@@ -38,7 +40,7 @@ sign-up page.
    - It runs with no viewer, even for an employee who is signed in, and with a request that has
      only the host and the scheme: no query, cookie or other header of the visitor.
    - It runs once at a time for each release and host. A request that comes while it runs waits for
-     it and gets the same answer; after 2 minutes, or when 8 hosts' sitemaps are being built at
+     it and gets the same answer; after 2 minutes, or when 8 sitemaps are being built at
      once, the answer is 503.
    - Errors end it as a page's `Data`, such as `web.NotFound()`, with the app's error page.
 3. Run `aicoded generate`. It writes the sitemap into the `access` section of the permission list

@@ -106,9 +106,10 @@ Search engines and sharing previews in chat apps and social sites read a few tag
   request came to; see [the web API](web-api.md).
 - These tags are written once, when the page loads, so a live value in them, or around them in an
   `ssr:if` or `ssr:for`, is E-GEN-034. Raw output, `{{$ }}`, is E-GEN-029, as in every attribute.
-- `<head>` is in the top layout, and a page below a layout cannot add to it: the layout's `Data`
-  fills the tags, or a page that needs its own writes its whole document, as a page below a gate
-  does; see [routing](routing.md).
+- `<head>` is in the top layout, and a page below it cannot add to it: the layout's `Data` chooses
+  each page's tags, from the page's URL parameters with `r.URLParam` and from `r.URL.Path`. Build
+  each address from known parts with `url.PathEscape`, never from `r.URL.Path` itself, which is
+  decoded; see [Add search and sharing tags](../tasks/search-and-sharing-tags.md).
 
 ## Attributes on HTML elements
 
