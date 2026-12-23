@@ -249,12 +249,17 @@ func TestSitemapDeadline(t *testing.T) {
 		get := func() *httptest.ResponseRecorder {
 			return serveSitemap(h, sitemapRequest(context.Background(), http.MethodGet, "ptdados.casa", "/sitemap.xml"))
 		}
-		for range 2 {
-			w := get()
+		ws := make([]*httptest.ResponseRecorder, 2)
+		var wg sync.WaitGroup
+		for i := range ws {
+			wg.Go(func() { ws[i] = get() })
+		}
+		wg.Wait()
+		for _, w := range append(ws, get()) {
 			assert.Equal(t, http.StatusServiceUnavailable, w.Code)
 			assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
 		}
-		assert.EqualValues(t, 1, calls.Load(), "a request past the deadline joins the build that still runs")
+		assert.EqualValues(t, 1, calls.Load(), "requests before and past the deadline join the build that still runs")
 		close(release)
 		synctest.Wait()
 		assert.Equal(t, http.StatusOK, get().Code)
@@ -325,7 +330,10 @@ func TestSitemapOneBuild(t *testing.T) {
 		var wg sync.WaitGroup
 		for i := range ws {
 			host := "ptdados.casa"
-			if i == len(ws)-1 {
+			switch i {
+			case 1:
+				host = "PTDADOS.CASA"
+			case len(ws) - 1:
 				host = "www.ptdados.casa"
 			}
 			wg.Go(func() { ws[i] = get(context.Background(), host) })
@@ -343,6 +351,44 @@ func TestSitemapOneBuild(t *testing.T) {
 
 		assert.Equal(t, http.StatusOK, get(context.Background(), "ptdados.casa").Code)
 		assert.EqualValues(t, 3, calls.Load())
+	})
+}
+
+func TestSitemapBuildCap(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		release := make(chan struct{})
+		var calls atomic.Int32
+		h := sitemapSite(func(context.Context, *Request, ResponseWriter) ([]SitemapURL, error) {
+			calls.Add(1)
+			<-release
+			return nil, nil
+		})
+		get := func(host, proto string) *httptest.ResponseRecorder {
+			r := sitemapRequest(context.Background(), http.MethodGet, host, "/sitemap.xml")
+			r.Header.Set("X-Forwarded-Proto", proto)
+			return serveSitemap(h, r)
+		}
+		ws := make([]*httptest.ResponseRecorder, maxSitemapBuilds+1)
+		var wg sync.WaitGroup
+		for i := range maxSitemapBuilds {
+			host, proto := "h"+strconv.Itoa(i)+".example", "https"
+			if i == maxSitemapBuilds-1 {
+				host, proto = "h0.example", "http"
+			}
+			wg.Go(func() { ws[i] = get(host, proto) })
+		}
+		synctest.Wait()
+		w := get("h9.example", "https")
+		assert.Equal(t, http.StatusServiceUnavailable, w.Code)
+		assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+		wg.Go(func() { ws[maxSitemapBuilds] = get("H1.EXAMPLE", "https") })
+		synctest.Wait()
+		assert.EqualValues(t, maxSitemapBuilds, calls.Load())
+		close(release)
+		wg.Wait()
+		for _, w := range ws {
+			assert.Equal(t, http.StatusOK, w.Code)
+		}
 	})
 }
 

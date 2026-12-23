@@ -29,9 +29,13 @@ func AbsURL(r *Request, path string) (string, error) {
 	if !absHost.MatchString(r.Host) {
 		return "", errAbsHost
 	}
-	scheme := "https"
+	return scheme(r) + "://" + r.Host + path, nil
+}
+
+// scheme returns the scheme of the addresses web.AbsURL writes for r.
+func scheme(r *Request) string {
 	if r.Header.Get("X-Forwarded-Proto") == "http" {
-		scheme = "http"
+		return "http"
 	}
-	return scheme + "://" + r.Host + path, nil
+	return "https"
 }

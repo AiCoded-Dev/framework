@@ -32,6 +32,8 @@ const (
 	maxSitemapImages = 1_000
 	// sitemapTime bounds one build of the sitemap.
 	sitemapTime = 2 * time.Minute
+	// maxSitemapBuilds bounds the builds that run at once, one per release, scheme and host.
+	maxSitemapBuilds = 8
 )
 
 var (
@@ -40,6 +42,9 @@ var (
 		`list paths of public pages, and for images also of the app's assets, that start with a single "/" and have no "#", "\", "//", "." or ".." segment, or escaped "/", "\" or "."; tags such as "pt", "en-GB" or "x-default"; at most 1,000 images per page`)
 	errSitemapSize = errs.New("E-WEB-014", "the sitemap is larger than search engines read",
 		"list at most 50,000 pages in at most 52,428,800 bytes of XML: leave out the pages that matter least")
+
+	errSitemapSlow = Error(http.StatusServiceUnavailable, "This page took too long. Try again later.")
+	errSitemapBusy = Error(http.StatusServiceUnavailable, "This page is busy. Try again later.")
 
 	langTag = regexp.MustCompile(`^(x-default|[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*)$`)
 )
@@ -113,6 +118,10 @@ func (m *mux) serveSitemap(w http.ResponseWriter, hr *http.Request, s *runner.Se
 		return
 	}
 	b := m.sitemapBuild(r)
+	if b == nil {
+		m.fail(w, r, errSitemapBusy)
+		return
+	}
 	select {
 	case <-b.done:
 	case <-hr.Context().Done():
@@ -121,7 +130,7 @@ func (m *mux) serveSitemap(w http.ResponseWriter, hr *http.Request, s *runner.Se
 		select {
 		case <-b.done:
 		default:
-			m.fail(w, r, Error(http.StatusServiceUnavailable, "This page took too long. Try again later."))
+			m.fail(w, r, errSitemapSlow)
 			return
 		}
 	}
@@ -144,16 +153,20 @@ func (m *mux) serveSitemap(w http.ResponseWriter, hr *http.Request, s *runner.Se
 	writeBody(w, r, http.StatusOK, b.body, true)
 }
 
-// sitemapBuild returns the build that runs for r's release and host, or starts one. A build has
+// sitemapBuild returns the build that runs for r's release, scheme and host, or starts one, or nil
+// when maxSitemapBuilds run already. A build has
 // sitemapTime and outlives r, whose client may go away while other requests wait for it; it stays
 // in the map until the hook returns, so a hook that ignores its deadline still runs once at a time.
 func (m *mux) sitemapBuild(r *Request) *sitemapBuild {
-	key := r.session.Version + "\x00" + r.Host
+	key := r.session.Version + "\x00" + scheme(r) + "\x00" + strings.ToLower(r.Host)
 	s := &m.sitemaps
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if b := s.runs[key]; b != nil {
 		return b
+	}
+	if len(s.runs) >= maxSitemapBuilds {
+		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), sitemapTime)
 	b := &sitemapBuild{done: make(chan struct{}), expired: ctx.Done(), header: http.Header{}}
@@ -172,8 +185,8 @@ func (m *mux) sitemapBuild(r *Request) *sitemapBuild {
 	return b
 }
 
-// hookRequest returns the request the sitemap hook gets: r's host and the sitemap's path, with no
-// query, body or header of the client but X-Forwarded-Proto, which web.AbsURL reads.
+// hookRequest returns the request the sitemap hook gets: r's host in lower case and the sitemap's
+// path, with no query, body or header of the client but X-Forwarded-Proto, which web.AbsURL reads.
 func hookRequest(ctx context.Context, r *Request) *Request {
 	h := http.Header{}
 	if v := r.Header.Values("X-Forwarded-Proto"); len(v) > 0 {
@@ -182,7 +195,7 @@ func hookRequest(ctx context.Context, r *Request) *Request {
 	u := &url.URL{Path: sitemapPath}
 	hr := (&http.Request{
 		Method: http.MethodGet, URL: u, Proto: r.Proto, ProtoMajor: r.ProtoMajor, ProtoMinor: r.ProtoMinor,
-		Header: h, Body: http.NoBody, Host: r.Host, RequestURI: u.RequestURI(),
+		Header: h, Body: http.NoBody, Host: strings.ToLower(r.Host), RequestURI: u.RequestURI(),
 	}).WithContext(ctx)
 	return &Request{Request: hr, session: r.session, public: true}
 }
