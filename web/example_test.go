@@ -1,8 +1,10 @@
 package web_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"unicode/utf8"
 
@@ -41,4 +43,13 @@ func ExampleRedirect() {
 	// E-WEB-002: web.Redirect got a target that is not a path on this site
 	//   fix: redirect to a path that starts with a single "/", such as "/notes/42"
 	//   docs: https://aicoded.dev/docs/errors/E-WEB-002
+}
+
+// A Data hook puts the page's absolute address into its data, for <meta property="og:url"> and
+// <link rel="canonical">, which search engines and sharing read.
+func ExampleAbsURL() {
+	r := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "https://ptdados.casa/en/parishes", nil)
+	canonical, err := web.AbsURL(&web.Request{Request: r}, "/en/parishes")
+	fmt.Println(canonical, err)
+	// Output: https://ptdados.casa/en/parishes <nil>
 }

@@ -80,6 +80,11 @@ Downloads, root files and the app's error page use these codes:
 - E-GEN-059: what only a page can have, such as a form or an access rule, on the error page.
 - E-LINT-015: an import in `errorpage/` that reaches the app's data.
 
+Search engines and sharing use these codes:
+
+- E-WEB-012: `web.AbsURL` with a path that is not a path on this site, or a request whose host is
+  not a host name.
+
 Signing in to the platform uses these codes:
 
 - E-CLI-004: no sign-in to the platform, or one that has ended.
