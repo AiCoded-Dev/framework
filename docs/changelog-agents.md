@@ -4,6 +4,36 @@ Changes to the API that AI assistants build apps with. Newest first.
 
 ## Unreleased
 
+- Search and sharing tags may take values: `content` of `<meta name="description">`,
+  `<meta name="robots">` and the `og:` and `twitter:` properties that `guides/template-syntax`
+  lists, and `href` and `hreflang` of `<link rel="canonical">` and `<link rel="alternate">`. Such a
+  `<meta>` has only `content` and `name` or `property`, such a `<link>` only `rel`, `href` and
+  `hreflang`; `ssr:if` and `ssr:for` do not count. Write `twitter:` tags with a value under
+  `property`. Every other attribute of `<meta>` and `<link>` stays fixed (E-GEN-027), and a live
+  value in these tags is E-GEN-034. `og:url`, `og:image`, `twitter:image` and `href` are escaped
+  as links, so a path passes too, but crawlers need a whole address: the new `web.AbsURL(r, path)`
+  gives it on the host the request came to, and refuses a path that does not start with a single
+  `/` (E-WEB-012). On the platform, from a runner of v0.26.0 on, that host is the address the
+  runner served, in lower case and without a port, whatever the client sent. The new task is
+  `tasks/search-and-sharing-tags`.
+- `<ssr:json name="x" value="data" type="ld+json"/>` renders JSON-LD, `<script
+  type="application/ld+json">`, which search engines read; `type` takes no other value
+  (E-GEN-033).
+- An app with public pages may serve a sitemap of them at `/sitemap.xml`: write
+  `func (p *DP) Sitemap(ctx context.Context, r *web.Request, w web.ResponseWriter)
+  ([]web.SitemapURL, error)` on the root page's data provider, in `pages/` (E-GEN-060). It returns
+  paths of public pages, each with `LastMod`, `Alternates` in other languages and `Images`; the
+  framework writes the XML with addresses on the host asked. A path that is not of a public page is
+  E-WEB-013, more than 50,000 pages or 52,428,800 bytes E-WEB-014, and either answers 500 with no
+  sitemap. It runs with no viewer and once at a time for each release and host; only the `ETag`
+  and `Cache-Control` it sets reach the answer. `aicoded generate` writes `"/sitemap.xml": {public:
+  true}` into the permission list, which an app without `public: true` under `audience` fails
+  (E-MAN-028), so the release that adds it needs an approval card. Name it in `robots.txt` by its
+  whole address. A sitemap protects nothing: access rules do. The new task is `tasks/sitemap`.
+- For runners: `manifest.SitemapPath` is `/sitemap.xml`, the public entry of the access map that is
+  no page: it alone makes no app one with public pages. On the platform, from a runner of v0.26.0
+  on, a request for it is no page view.
+
 - A page can answer with a file. Return `web.Download(name, data)` from its `Data`, `Init<Form>` or
   `Process<Form>`, where `web.Redirect` may stand: opening the address of the page saves `data` as
   `name` and never shows it. The type comes from the extension of `name`; `.html`, `.svg`, `.js` and

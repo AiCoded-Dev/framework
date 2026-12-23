@@ -41,6 +41,10 @@ w.Header().Set("ETag", version)
 return web.Download("prices.csv", file)
 ```
 
+The sitemap, `/sitemap.xml`, is kept the same way: set the `ETag` or `Cache-Control` on `w` in
+the `Sitemap` method. Without them it is built again for each request that does not come while a
+build runs; see [A sitemap of public pages](../tasks/sitemap.md).
+
 ## Or let a copy be used without asking
 
 `Cache-Control` with `max-age` lets a browser show its copy for that many seconds without asking:

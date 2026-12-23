@@ -26,6 +26,10 @@ pages/users/s_login/info/index.html      /users/<login>/info
 - Pages take `GET`, `HEAD` and `POST`. Any other method answers 405.
 - `/robots.txt` and `/favicon.ico` are files, not pages: the app serves `pages/robots.txt` and
   `pages/favicon.ico` there when it has them, before any page; see [assets](assets.md).
+- `/sitemap.xml` is the sitemap when the root page's data provider has a `Sitemap` method. It wins
+  over a parameter folder at the root, such as `pages/s_lang/`, and no page answers below it:
+  `/sitemap.xml/x` is 404. It takes `GET` and `HEAD`, and 405 for any other method. See
+  [A sitemap of public pages](../tasks/sitemap.md).
 
 ## Parameters
 
@@ -197,3 +201,5 @@ see [page calls](page-calls.md). An app with no pages passes only `RPC`; see
 - [Add a page](../tasks/add-page.md): a folder, a template, an access rule and `Data`.
 - [Make your own error page](../tasks/own-error-page.md): the folder `errorpage/`.
 - [Offer a CSV download](../tasks/offer-a-csv-download.md): a page that answers with a file.
+- [A sitemap of public pages](../tasks/sitemap.md): `/sitemap.xml`, from the root page's data
+  provider.

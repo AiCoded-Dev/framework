@@ -89,10 +89,16 @@ Two files are served at the root of the site, as they are: `pages/robots.txt` at
 ```text
 User-agent: *
 Disallow: /admin
+
+Sitemap: https://event-signup.acme.apps.aicoded.cloud/sitemap.xml
 ```
 
 - `robots.txt` is UTF-8 text of at most 500 KiB, and `favicon.ico` an ICO file of at most 1 MiB
   (E-GEN-058).
+- A `Sitemap:` line names the app's [sitemap](../tasks/sitemap.md) by its whole address. The file
+  is the same on every host, so write the address search engines should use: the app's own, such
+  as `https://event-signup.acme.apps.aicoded.cloud/sitemap.xml`, or the first under `domains` in
+  the permission list.
 - **`robots.txt` protects nothing.** It asks search engines and other crawlers to stay away from an
   address, and tells anyone who reads it that the address exists. Who may open a page is for its
   [access rule](access.md) to say.

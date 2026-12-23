@@ -22,9 +22,19 @@ type DP struct{ d *deps.Deps }
 // NewDP returns the page's data provider.
 func NewDP(d *deps.Deps) *DP { return &DP{d: d} }
 
-// Data shows the banner after a sign-up.
+// Data shows the banner after a sign-up, and describes the open day for search engines.
 func (p *DP) Data(_ context.Context, r *web.Request, _ web.ResponseWriter, data *RouteData) error {
 	data.Sent = r.URL.Query().Get("sent") == "1"
+	page, err := web.AbsURL(r, "/signup")
+	if err != nil {
+		return err
+	}
+	e := deps.OpenDay
+	data.Event = EventData{
+		Context: "https://schema.org", Type: "Event",
+		Name: e.Name, Description: e.Summary, StartDate: e.Start, EndDate: e.End, URL: page,
+		Location: Place{Type: "Place", Name: e.Place, Address: e.Address},
+	}
 	return nil
 }
 

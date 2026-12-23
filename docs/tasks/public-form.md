@@ -37,11 +37,15 @@ up for an open day at `/signup` and organisers list the sign-ups at `/admin`.
        require: ["organisers"]
      "/signup":
        public: true
+     "/sitemap.xml":
+       public: true
    ```
 
-   `aicoded generate` writes the `access` section: `public: true` for each public page. An app with
-   public pages reads no outside source, lets no outside people sign in, and neither calls other
-   apps nor is called by them (E-MAN-030 to E-MAN-032).
+   `aicoded generate` writes the `access` section: `public: true` for each public page, and for
+   the sitemap, `/sitemap.xml`, which lists them for search engines; see
+   [A sitemap of public pages](sitemap.md). An app with public pages reads no outside source, lets
+   no outside people sign in, and neither calls other apps nor is called by them (E-MAN-030 to
+   E-MAN-032).
 2. Make the layout public, and keep it the same for everyone. It runs above every page, the admin
    page included, so it shows no name, record or count:
 
@@ -53,7 +57,16 @@ up for an open day at `/signup` and organisers list the sign-ups at `/admin`.
    <meta charset="utf-8">
    <meta name="viewport" content="width=device-width, initial-scale=1">
    <ssr:access role="public"/>
-   <title>Spring open day</title>
+   <ssr:var name="event" type="Event"/>
+   <ssr:var name="page" type="string"/>
+   <title>{{ event.Name }}</title>
+   <meta name="description" content="{{ event.Summary }}">
+   <meta property="og:type" content="website">
+   <meta property="og:title" content="{{ event.Name }}">
+   <meta property="og:description" content="{{ event.Summary }}">
+   <meta property="og:url" content="{{ page }}">
+   <meta property="twitter:card" content="summary">
+   <link rel="canonical" href="{{ page }}">
    <ssr:assets/>
    </head>
    <body>
@@ -67,8 +80,10 @@ up for an open day at `/signup` and organisers list the sign-ups at `/admin`.
    </html>
    ```
 
-   Its data provider sets nothing. A layout that showed the viewer's name would show the
-   organiser's on the admin page, and that is fine only on a layout that is not public.
+   Its data provider sets only the tags that search engines read, the same for everyone; see
+   [Add search and sharing tags](search-and-sharing-tags.md). A layout that showed the viewer's
+   name would show the organiser's on the admin page, and that is fine only on a layout that is
+   not public.
 3. Store each request in a table of its own. A visitor has no identity, so a request has no
    owner column:
 
@@ -106,6 +121,8 @@ up for an open day at `/signup` and organisers list the sign-ups at `/admin`.
    ```html
    <ssr:access role="public"/>
    <ssr:var name="sent" type="bool"/>
+   <ssr:var name="event" type="EventData"/>
+   <ssr:json name="event" value="event" type="ld+json"/>
    <h1>Sign up for the open day</h1>
    <p>Come and see how we work. We mail the organisers your name and address, and nothing else.</p>
    <p id="sent" class="alert success" ssr:if="sent">Thank you, you are signed up.</p>

@@ -50,6 +50,7 @@ not for changing the framework itself. Follow them in every change.
   `web.Error(status, message)` or `web.Redirect("/path")`; otherwise return nil, or the error.
   The viewer sees only these messages; any other error shows "Something went wrong.", logged.
 - `Data` may return a file, `web.Download("a.csv", b)`; `errorpage/` is the app's own error page.
+  Public pages take search tags and a sitemap: `tasks/search-and-sharing-tags`, `tasks/sitemap`.
 - Put scripts in `index.ts` and styles in `index.css` by the template; pass data with `<ssr:json>`.
 - Run `aicoded check` after every change, fix every problem it lists, and commit generated files.
 
@@ -83,9 +84,8 @@ not for changing the framework itself. Follow them in every change.
 - Never change data in a form's `Init<Form>` hook: it runs every time the page shows or
   receives the form, on a GET too, so opening the page would change the data. Change data in
   `Process<Form>`, which runs only when the form is posted with every field valid.
-- Never write inline `<script>` code, `<style>` elements, or `on*` or `style` attributes.
-- Never write markup with `{{$ }}` from anything but a `web.SafeHTML` made with
-  `web.HTMLConst`, `web.EscapeHTML` or `web.JoinHTML`.
+- Never write inline `<script>` code, `<style>` elements, `on*` or `style` attributes, or `{{$ }}`
+  of anything but a `web.SafeHTML` from `web.HTMLConst`, `web.EscapeHTML` or `web.JoinHTML`.
 - Never add a `replace` line to `go.mod`, a `go.work` file or a `vendor` folder: `aicoded check`
   refuses them (E-LINT-011) but for the framework's `replace` that `aicoded init` writes from a
   checkout, and the delivery pipeline refuses every one (E-GATE-001). Require released versions.

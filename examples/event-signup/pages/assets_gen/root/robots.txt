@@ -1,2 +1,4 @@
 User-agent: *
 Disallow: /admin
+
+Sitemap: https://event-signup.acme.apps.aicoded.cloud/sitemap.xml

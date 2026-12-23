@@ -23,3 +23,5 @@ access:
     require: ["organisers"]
   "/signup":
     public: true
+  "/sitemap.xml":
+    public: true

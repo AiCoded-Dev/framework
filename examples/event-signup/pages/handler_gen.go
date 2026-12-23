@@ -16,10 +16,11 @@ import (
 
 // NewHandler returns the handler for the app's pages.
 func NewHandler(d *deps.Deps) http.Handler {
+	root := NewDP(d)
 	return web.New(map[string]web.Route{
-		"/":          NewRoute(NewDP(d)),
+		"/":          NewRoute(root),
 		"/admin":     routeAdmin.NewRoute(routeAdmin.NewDP(d)),
 		"/admin/csv": routeAdminCsv.NewRoute(routeAdminCsv.NewDP(d)),
 		"/signup":    routeSignup.NewRoute(routeSignup.NewDP(d)),
-	}, web.Options{Assets: assets, ErrorPage: errorpage.NewRoute(errorpage.NewDP())})
+	}, web.Options{Assets: assets, ErrorPage: errorpage.NewRoute(errorpage.NewDP()), Sitemap: root.Sitemap})
 }

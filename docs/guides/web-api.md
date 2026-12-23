@@ -20,6 +20,15 @@ import "aicoded.dev/framework/web"
 | `r.URLParam(name)` | the part of the URL that the folder `s_<name>` or `n_<name>` matched, or `""` |
 | `r.URLParamInt(name)` | the number that the folder `n_<name>` matched, as an `int64`, or 0 |
 
+`web.AbsURL(r, path)` returns the whole address of `path` on the host the request came to, such as
+`https://events.acme.example/signup` for `"/signup"`. Search engines and sharing previews need whole
+addresses in `<meta property="og:url">` and `<link rel="canonical">`, which take a bare path too.
+The scheme is `https`, and `http` under `aicoded dev`. On the platform the host is the address the
+runner served, in lower case and without a port: the app's address in production, the preview's in a
+preview. A path that does not start with a single `/`, or holds a `\`, a control character or a `%`
+that is not an escape, is E-WEB-012. Put the result into the page's data; see [Add search and
+sharing tags](../tasks/search-and-sharing-tags.md).
+
 Use the context of the request, `ctx` or `r.Context()`, for everything the app calls: it carries
 the viewer, the runner and the trace. A building block called with `context.Background()`
 fails (E-RUN-004).
@@ -61,6 +70,36 @@ Opening the address of a download always saves the file and never shows it:
 - `name` is 1 to 255 bytes with no `/`, `\` or control character (E-WEB-008), and `data` at most
   32 MiB (E-WEB-009). Take the extension from your code, never from what people typed.
 - On a public page it may be kept by browsers, as the page itself; see [caching](caching.md).
+
+### The sitemap
+
+The `Sitemap` method of the root page's data provider, in `pages/`, lists the public pages for
+search engines, which read them at `/sitemap.xml`:
+
+```go
+Sitemap(ctx context.Context, r *web.Request, w web.ResponseWriter) ([]web.SitemapURL, error)
+```
+
+| Field of `web.SitemapURL` | What it is |
+|---|---|
+| `Path` | the path of a public page, with an optional query, such as `/en/parishes/alvalade` |
+| `LastMod` | when the page last changed; the zero time leaves it out |
+| `Alternates` | the same page in other languages, each a `web.SitemapAlternate` with `Lang`, such as `pt`, `en-GB` or `x-default`, and `Path` |
+| `Images` | paths of images on the page, at most 1,000, each a public page or a file of the app's assets |
+
+- It returns paths, not addresses: the framework writes each as `web.AbsURL` would, on the host
+  the request came to.
+- A path that is not of a public page, a language tag that is not one, or more than 1,000 images
+  is E-WEB-013; more than 50,000 pages or 52,428,800 bytes of XML is E-WEB-014. Either answers
+  500, with no sitemap.
+- It runs with no viewer, and with a request that has only the host and the scheme: no query,
+  cookie or other header of the visitor.
+- Of what it sets on `w`, only `ETag` and `Cache-Control` reach the answer, as on a public page.
+- It returns errors as a page's `Data` does; `web.Redirect` and `web.Download` are E-WEB-005 and
+  E-WEB-010, with 500.
+
+Another signature, or a `Sitemap` of another page's data provider, is E-GEN-060. See
+[A sitemap of public pages](../tasks/sitemap.md).
 
 ### The error page
 

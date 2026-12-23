@@ -1,5 +1,7 @@
 <ssr:access role="public"/>
 <ssr:var name="sent" type="bool"/>
+<ssr:var name="event" type="EventData"/>
+<ssr:json name="event" value="event" type="ld+json"/>
 <h1>Sign up for the open day</h1>
 <p>Come and see how we work. We mail the organisers your name and address, and nothing else.</p>
 <p id="sent" class="alert success" ssr:if="sent">Thank you, you are signed up.</p>

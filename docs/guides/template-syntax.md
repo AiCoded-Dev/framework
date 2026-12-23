@@ -18,7 +18,7 @@ attributes do not work on `ssr:` tags (E-GEN-005).
 | `<ssr:assets/>` | the script and style tags of the page and the pages inside it; see [assets](assets.md) |
 | `<ssr:form name="…">` | a form that posts to the page; see [forms](forms.md) |
 | `<ssr:input>`, `<ssr:select>`, `<ssr:textarea>` | the fields of a form |
-| `<ssr:json name="…" value="…"/>` | passes a value to the page's script as JSON |
+| `<ssr:json name="…" value="…"/>` | passes a value to the page's script as JSON, or with `type="ld+json"` to search engines |
 | `<ssr:call name="…" in="…" out="…"/>` | a function the page's script may call; see [page calls](page-calls.md) |
 
 ### `<ssr:var>`
@@ -55,6 +55,60 @@ A script reads it with `JSON.parse(document.getElementById("langs-data")?.textCo
 The name is lower-case letters, digits and `-`, used once per template, and the value is an
 expression written without `{{ }}` (E-GEN-033). Browsers never run it, so it is the way to hand
 data to a script.
+
+With `type="ld+json"`, its only other value, it renders the structured data that search engines
+read, JSON-LD, in `<script type="application/ld+json">`:
+
+```html
+<ssr:var name="event" type="EventData"/>
+<ssr:json name="event" value="event" type="ld+json"/>
+```
+
+The value is a type whose JSON is the schema.org object, with fields such as
+`` `json:"@context"` `` and `` `json:"@type"` ``. Its JSON escapes `<`, `>` and `&`, so no value
+ends the element. It may stand in the body; see
+[Add search and sharing tags](../tasks/search-and-sharing-tags.md).
+
+## Search and sharing tags
+
+Search engines and sharing previews in chat apps and social sites read a few tags in `<head>`. A
+`{{ }}` may stand in these attributes only:
+
+| Tag | Attribute that takes a value | Escaped as |
+|---|---|---|
+| `<meta name="description">`, `<meta name="robots">` | `content` | text |
+| `<meta property="…">` with `og:title`, `og:description`, `og:type`, `og:locale`, `og:locale:alternate`, `og:site_name`, `og:image:alt`, `og:image:width`, `og:image:height`, `twitter:card`, `twitter:title`, `twitter:description` or `twitter:image:alt` | `content` | text |
+| `<meta property="…">` with `og:url`, `og:image` or `twitter:image` | `content` | a URL, as `href` |
+| `<link rel="canonical">`, `<link rel="alternate">` | `href` | a URL, as `href` |
+| the same | `hreflang` | text |
+
+```html
+<meta name="description" content="{{ event.Summary }}">
+<meta property="og:url" content="{{ page }}">
+<link rel="canonical" href="{{ page }}">
+<link rel="alternate" hreflang="pt" href="{{ pt }}">
+```
+
+- A `<meta>` that takes a value has exactly two attributes, `content` and `name` or `property`; a
+  `<link>`, only `rel`, `href` and `hreflang`. `ssr:if` and `ssr:for` do not count, so
+  `<meta property="og:locale:alternate" content="{{ l }}" ssr:for="l in locales">` writes one tag
+  for each language.
+- `name`, `property` and `rel` are fixed and written in lower case, as in the table. `rel` is one
+  word: `alternate stylesheet` is refused.
+- Twitter reads its `twitter:` tags under `property` as well as `name`; with a value, write them
+  under `property`.
+- Every other attribute of `<meta>` and `<link>` stays fixed, such as `charset`, `http-equiv`,
+  `itemprop`, a property not in the table, or `type` on a `<link>` (E-GEN-027). A tag with fixed
+  values only is written as it is, whatever its attributes.
+- A URL value passes what `href` passes: an http or https address, a path or `mailto:`; any other
+  becomes `about:invalid#aicoded-unsafe-url`. Search engines and sharing previews need a whole
+  address, so make it with `web.AbsURL(r, "/signup")`, which gives the address on the host the
+  request came to; see [the web API](web-api.md).
+- These tags are written once, when the page loads, so a live value in them, or around them in an
+  `ssr:if` or `ssr:for`, is E-GEN-034. Raw output, `{{$ }}`, is E-GEN-029, as in every attribute.
+- `<head>` is in the top layout, and a page below a layout cannot add to it: the layout's `Data`
+  fills the tags, or a page that needs its own writes its whole document, as a page below a gate
+  does; see [routing](routing.md).
 
 ## Attributes on HTML elements
 
@@ -114,7 +168,8 @@ It also refuses a value where no escaping makes it safe:
 - in a tag or attribute name (E-GEN-025);
 - inside `<iframe>`, `<noscript>`, `<noembed>`, `<noframes>`, `<xmp>` or `<plaintext>` (E-GEN-026);
 - in an attribute of `<script>`, `<base>`, `<meta>`, `<link>`, `<object>`, `<embed>` or an SVG
-  animation, or in `srcset`, `imagesrcset` or `http-equiv` (E-GEN-027);
+  animation, or in `srcset`, `imagesrcset` or `http-equiv` (E-GEN-027), but for the
+  [search and sharing tags](#search-and-sharing-tags) above;
 - where it could choose a URL's scheme, as in `href="{{ proto }}://x"` (E-GEN-038).
 
 Attributes starting with `data-ssr-` are the generated code's own (E-GEN-042).
@@ -140,5 +195,7 @@ name and served from there. See [assets](assets.md).
 ## See also
 
 - [Expressions](expressions.md): the `{{ }}` language.
+- [Add search and sharing tags](../tasks/search-and-sharing-tags.md): a description, Open Graph
+  tags, the canonical address and JSON-LD on a public page.
 - [people/pages/home/index.html](../../examples/people/pages/home/index.html): a page that uses
   most of this guide.

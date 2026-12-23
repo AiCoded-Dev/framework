@@ -24,7 +24,7 @@ The parameter names are free. `aicoded generate` refuses:
 
 Files ending in `_gen.go` or `_test.go` are not checked.
 
-See [access](../guides/access.md).
+See [A sitemap of public pages](../tasks/sitemap.md) and [access](../guides/access.md).
 
 **Fix:** write `func (p *DP) Sitemap(ctx context.Context, r *web.Request, w web.ResponseWriter)
 ([]web.SitemapURL, error)` in `pages/`, with `context` and `aicoded.dev/framework/web` imported under

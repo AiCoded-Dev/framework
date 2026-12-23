@@ -20,8 +20,9 @@ The name, property and `rel` are fixed and in lower case; `ssr:if` and `ssr:for`
 attributes, so a list such as `og:locale:alternate` can be written with a loop. Twitter reads its
 `twitter:` tags under `property` as well as `name`; only `property` takes them here. A URL value
 that is not http, https, mailto or a path becomes `about:invalid#aicoded-unsafe-url`; search
-engines and sharing previews need a whole address, such as `https://events.example/spring`. A
-live value in these tags is E-GEN-034.
+engines and sharing previews need a whole address, such as `https://events.example/spring`, which
+`web.AbsURL(r, "/spring")` makes in a hook on the host the request came to. A live value in these
+tags is E-GEN-034. See [Add search and sharing tags](../tasks/search-and-sharing-tags.md).
 
 ```html
 <meta property="og:title" content="{{ event.Title }}">

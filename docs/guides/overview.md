@@ -60,9 +60,11 @@ A page usually answers with HTML. Its `Data` may also end the request with a fil
 saves, `web.Download("report.csv", data)`.
 
 Next to the page folders, `pages/robots.txt` and `pages/favicon.ico` are served at `/robots.txt` and
-`/favicon.ico`. A folder `errorpage/` next to `pages/` holds the app's own error page, which shows
-in place of a page that ended with an error; without it the framework's shows. Everyone may get it,
-so it cannot reach the app's data (E-LINT-015).
+`/favicon.ico`, and an app with public pages may list those pages for search engines at
+`/sitemap.xml`, with the `Sitemap` method of the root page's data provider. A folder `errorpage/`
+next to `pages/` holds the app's own error page, which shows in place of a page that ended with an
+error; without it the framework's shows. Everyone may get it, so it cannot reach the app's data
+(E-LINT-015).
 
 ## Generated files
 
@@ -218,6 +220,10 @@ Recipes for common changes, with the code of the example apps:
   cells that a spreadsheet must not run.
 - [Make your own error page](../tasks/own-error-page.md): the folder `errorpage/`, with a link back
   into the app.
+- [Add search and sharing tags](../tasks/search-and-sharing-tags.md): a description, Open Graph
+  tags, the canonical address and JSON-LD on a public page.
+- [A sitemap of public pages](../tasks/sitemap.md): `/sitemap.xml` for search engines, named in
+  `robots.txt`.
 - [Ship data files](../tasks/ship-data-files.md): data files uploaded with `aicoded files put`,
   loaded in the background while the pages say the data is being prepared.
 - [Call another app](../tasks/call-another-app.md): a function in `rpc/`, `aicoded rpc add` and

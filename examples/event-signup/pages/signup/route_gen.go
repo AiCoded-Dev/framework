@@ -16,7 +16,8 @@ const routeKey = "847d8d45"
 
 // RouteData holds the variables the template declares with <ssr:var>.
 type RouteData struct {
-	Sent bool
+	Event EventData
+	Sent  bool
 }
 
 // FormSignupValues holds the fields of the form signup.
@@ -95,48 +96,58 @@ func (s *state) Data(ctx context.Context, r *web.Request, w web.ResponseWriter) 
 func (s *state) DefaultRoute(context.Context, *web.Request) (string, error) { return "", nil }
 
 func (s *state) Write(w io.Writer) error {
+//line index.html:3
+	event := s.RouteData.Event
+	_ = event
 //line index.html:2
 	sent := s.RouteData.Sent
 	_ = sent
 	if _, err := io.WriteString(w, _html0); err != nil {
 		return err
 	}
-//line index.html:5
+//line index.html:4
+	if err := render.JSON(w, event); err != nil {
+		return err
+	}
+	if _, err := io.WriteString(w, _html1); err != nil {
+		return err
+	}
+//line index.html:7
 	if sent {
-		if _, err := io.WriteString(w, _html1); err != nil {
+		if _, err := io.WriteString(w, _html2); err != nil {
 			return err
 		}
 	}
-	if _, err := io.WriteString(w, _html2); err != nil {
+	if _, err := io.WriteString(w, _html3); err != nil {
 		return err
 	}
 	{
 		form := s.FormSignup
 		_ = form
-		if _, err := io.WriteString(w, _html3); err != nil {
+		if _, err := io.WriteString(w, _html4); err != nil {
 			return err
 		}
 		if err := render.Attr(w, form.ID()); err != nil {
 			return err
 		}
-		if _, err := io.WriteString(w, _html4); err != nil {
+		if _, err := io.WriteString(w, _html5); err != nil {
 			return err
 		}
 		if err := render.Attr(w, form.Token()); err != nil {
 			return err
 		}
-		if _, err := io.WriteString(w, _html5); err != nil {
+		if _, err := io.WriteString(w, _html6); err != nil {
 			return err
 		}
 		{
-//line index.html:10
+//line index.html:12
 			input := form.Name
 			_ = input
-			if _, err := io.WriteString(w, _html6); err != nil {
+			if _, err := io.WriteString(w, _html7); err != nil {
 				return err
 			}
 			if input.IsNotNull() {
-				if _, err := io.WriteString(w, _html7); err != nil {
+				if _, err := io.WriteString(w, _html8); err != nil {
 					return err
 				}
 				v := any(input.GetValue())
@@ -146,49 +157,49 @@ func (s *state) Write(w io.Writer) error {
 				if err := render.Attr(w, v); err != nil {
 					return err
 				}
-				if _, err := io.WriteString(w, _html8); err != nil {
+				if _, err := io.WriteString(w, _html9); err != nil {
 					return err
 				}
-			}
-			if _, err := io.WriteString(w, _html9); err != nil {
-				return err
-			}
-//line index.html:10
-			if err := render.Attr(w, render.If(form.IsValidated(), render.If(input.HasError(), "invalid", "valid"), "")); err != nil {
-				return err
 			}
 			if _, err := io.WriteString(w, _html10); err != nil {
 				return err
 			}
-		}
-		if _, err := io.WriteString(w, _html2); err != nil {
-			return err
-		}
 //line index.html:12
-		if form.Name.HasError() {
+			if err := render.Attr(w, render.If(form.IsValidated(), render.If(input.HasError(), "invalid", "valid"), "")); err != nil {
+				return err
+			}
 			if _, err := io.WriteString(w, _html11); err != nil {
 				return err
 			}
-//line index.html:12
-			if err := render.Text(w, form.Name.GetError()); err != nil {
-				return err
-			}
+		}
+		if _, err := io.WriteString(w, _html3); err != nil {
+			return err
+		}
+//line index.html:14
+		if form.Name.HasError() {
 			if _, err := io.WriteString(w, _html12); err != nil {
 				return err
 			}
+//line index.html:14
+			if err := render.Text(w, form.Name.GetError()); err != nil {
+				return err
+			}
+			if _, err := io.WriteString(w, _html13); err != nil {
+				return err
+			}
 		}
-		if _, err := io.WriteString(w, _html13); err != nil {
+		if _, err := io.WriteString(w, _html14); err != nil {
 			return err
 		}
 		{
-//line index.html:16
+//line index.html:18
 			input := form.Email
 			_ = input
-			if _, err := io.WriteString(w, _html14); err != nil {
+			if _, err := io.WriteString(w, _html15); err != nil {
 				return err
 			}
 			if input.IsNotNull() {
-				if _, err := io.WriteString(w, _html7); err != nil {
+				if _, err := io.WriteString(w, _html8); err != nil {
 					return err
 				}
 				v := any(input.GetValue())
@@ -198,52 +209,52 @@ func (s *state) Write(w io.Writer) error {
 				if err := render.Attr(w, v); err != nil {
 					return err
 				}
-				if _, err := io.WriteString(w, _html8); err != nil {
+				if _, err := io.WriteString(w, _html9); err != nil {
 					return err
 				}
 			}
-			if _, err := io.WriteString(w, _html15); err != nil {
-				return err
-			}
-//line index.html:16
-			if err := render.Attr(w, render.If(form.IsValidated(), render.If(input.HasError(), "invalid", "valid"), "")); err != nil {
-				return err
-			}
-			if _, err := io.WriteString(w, _html10); err != nil {
-				return err
-			}
-		}
-		if _, err := io.WriteString(w, _html2); err != nil {
-			return err
-		}
-//line index.html:18
-		if form.Email.HasError() {
 			if _, err := io.WriteString(w, _html16); err != nil {
 				return err
 			}
 //line index.html:18
-			if err := render.Text(w, form.Email.GetError()); err != nil {
-				return err
-			}
-			if _, err := io.WriteString(w, _html12); err != nil {
-				return err
-			}
-		}
-		if _, err := io.WriteString(w, _html17); err != nil {
-			return err
-		}
-		{
-//line index.html:22
-			input := form.Session
-			_ = input
-			if _, err := io.WriteString(w, _html18); err != nil {
-				return err
-			}
-//line index.html:22
 			if err := render.Attr(w, render.If(form.IsValidated(), render.If(input.HasError(), "invalid", "valid"), "")); err != nil {
 				return err
 			}
-			if _, err := io.WriteString(w, _html10); err != nil {
+			if _, err := io.WriteString(w, _html11); err != nil {
+				return err
+			}
+		}
+		if _, err := io.WriteString(w, _html3); err != nil {
+			return err
+		}
+//line index.html:20
+		if form.Email.HasError() {
+			if _, err := io.WriteString(w, _html17); err != nil {
+				return err
+			}
+//line index.html:20
+			if err := render.Text(w, form.Email.GetError()); err != nil {
+				return err
+			}
+			if _, err := io.WriteString(w, _html13); err != nil {
+				return err
+			}
+		}
+		if _, err := io.WriteString(w, _html18); err != nil {
+			return err
+		}
+		{
+//line index.html:24
+			input := form.Session
+			_ = input
+			if _, err := io.WriteString(w, _html19); err != nil {
+				return err
+			}
+//line index.html:24
+			if err := render.Attr(w, render.If(form.IsValidated(), render.If(input.HasError(), "invalid", "valid"), "")); err != nil {
+				return err
+			}
+			if _, err := io.WriteString(w, _html11); err != nil {
 				return err
 			}
 			isSelected := func(v string) bool { return v == input.GetValue() }
@@ -252,55 +263,56 @@ func (s *state) Write(w io.Writer) error {
 					return err
 				}
 			}
-			if _, err := io.WriteString(w, _html19); err != nil {
-				return err
-			}
-		}
-		if _, err := io.WriteString(w, _html2); err != nil {
-			return err
-		}
-//line index.html:24
-		if form.Session.HasError() {
 			if _, err := io.WriteString(w, _html20); err != nil {
 				return err
 			}
-//line index.html:24
+		}
+		if _, err := io.WriteString(w, _html3); err != nil {
+			return err
+		}
+//line index.html:26
+		if form.Session.HasError() {
+			if _, err := io.WriteString(w, _html21); err != nil {
+				return err
+			}
+//line index.html:26
 			if err := render.Text(w, form.Session.GetError()); err != nil {
 				return err
 			}
-			if _, err := io.WriteString(w, _html12); err != nil {
+			if _, err := io.WriteString(w, _html13); err != nil {
 				return err
 			}
 		}
-		if _, err := io.WriteString(w, _html21); err != nil {
+		if _, err := io.WriteString(w, _html22); err != nil {
 			return err
 		}
 	}
-//line route_gen.go:280
+//line route_gen.go:291
 	return nil
 }
 
 const (
-	_html0  = "<h1>Sign up for the open day</h1> <p>Come and see how we work. We mail the organisers your name and address, and nothing else.</p> "
-	_html1  = "<p id=\"sent\" class=\"alert success\">Thank you, you are signed up.</p>"
-	_html2  = " "
-	_html3  = "<form method=\"post\" enctype=\"application/x-www-form-urlencoded\"><input type=\"hidden\" name=\"_aicoded_form\" value=\""
-	_html4  = "\"><input type=\"hidden\" name=\"_aicoded_csrf\" value=\""
-	_html5  = "\"> <div class=\"field\"> <label for=\"signup-name\">Your name</label> "
-	_html6  = "<input name=\"name\" type=\"text\""
-	_html7  = " value=\""
-	_html8  = "\""
-	_html9  = " required maxlength=\"100\" id=\"signup-name\" class=\""
-	_html10 = "\">"
-	_html11 = "<p id=\"signup-name-error\" class=\"error\">"
-	_html12 = "</p>"
-	_html13 = " </div> <div class=\"field\"> <label for=\"signup-email\">Your email address</label> "
-	_html14 = "<input name=\"email\" type=\"email\""
-	_html15 = " required maxlength=\"254\" id=\"signup-email\" class=\""
-	_html16 = "<p id=\"signup-email-error\" class=\"error\">"
-	_html17 = " </div> <div class=\"field\"> <label for=\"signup-session\">Session</label> "
-	_html18 = "<select name=\"session\" required id=\"signup-session\" class=\""
-	_html19 = "</select>"
-	_html20 = "<p id=\"signup-session-error\" class=\"error\">"
-	_html21 = " </div> <button type=\"submit\">Sign up</button> </form>"
+	_html0  = "<script type=\"application/ld+json\" id=\"event\">"
+	_html1  = "</script> <h1>Sign up for the open day</h1> <p>Come and see how we work. We mail the organisers your name and address, and nothing else.</p> "
+	_html2  = "<p id=\"sent\" class=\"alert success\">Thank you, you are signed up.</p>"
+	_html3  = " "
+	_html4  = "<form method=\"post\" enctype=\"application/x-www-form-urlencoded\"><input type=\"hidden\" name=\"_aicoded_form\" value=\""
+	_html5  = "\"><input type=\"hidden\" name=\"_aicoded_csrf\" value=\""
+	_html6  = "\"> <div class=\"field\"> <label for=\"signup-name\">Your name</label> "
+	_html7  = "<input name=\"name\" type=\"text\""
+	_html8  = " value=\""
+	_html9  = "\""
+	_html10 = " required maxlength=\"100\" id=\"signup-name\" class=\""
+	_html11 = "\">"
+	_html12 = "<p id=\"signup-name-error\" class=\"error\">"
+	_html13 = "</p>"
+	_html14 = " </div> <div class=\"field\"> <label for=\"signup-email\">Your email address</label> "
+	_html15 = "<input name=\"email\" type=\"email\""
+	_html16 = " required maxlength=\"254\" id=\"signup-email\" class=\""
+	_html17 = "<p id=\"signup-email-error\" class=\"error\">"
+	_html18 = " </div> <div class=\"field\"> <label for=\"signup-session\">Session</label> "
+	_html19 = "<select name=\"session\" required id=\"signup-session\" class=\""
+	_html20 = "</select>"
+	_html21 = "<p id=\"signup-session-error\" class=\"error\">"
+	_html22 = " </div> <button type=\"submit\">Sign up</button> </form>"
 )

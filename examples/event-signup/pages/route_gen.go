@@ -7,12 +7,16 @@ import (
 	"io"
 
 	"aicoded.dev/framework/web"
+	"aicoded.dev/framework/web/render"
 )
 
 const routeKey = "8a5edab2"
 
 // RouteData holds the variables the template declares with <ssr:var>.
-type RouteData struct{}
+type RouteData struct {
+	Event Event
+	Page  string
+}
 
 // RouteDataProvider is what this page's DP implements.
 type RouteDataProvider interface {
@@ -58,27 +62,81 @@ func (s *state) Data(ctx context.Context, r *web.Request, w web.ResponseWriter) 
 func (s *state) DefaultRoute(context.Context, *web.Request) (string, error) { return "signup", nil }
 
 func (s *state) Write(w io.Writer) error {
+//line index.html:7
+	event := s.RouteData.Event
+	_ = event
+//line index.html:8
+	page := s.RouteData.Page
+	_ = page
 	if _, err := io.WriteString(w, _html0); err != nil {
 		return err
 	}
-	if err := s.WriteAssets(w); err != nil {
+//line index.html:9
+	if err := render.Text(w, event.Name); err != nil {
 		return err
 	}
 	if _, err := io.WriteString(w, _html1); err != nil {
 		return err
 	}
+//line index.html:10
+	if err := render.Attr(w, event.Summary); err != nil {
+		return err
+	}
+	if _, err := io.WriteString(w, _html2); err != nil {
+		return err
+	}
+//line index.html:12
+	if err := render.Attr(w, event.Name); err != nil {
+		return err
+	}
+	if _, err := io.WriteString(w, _html3); err != nil {
+		return err
+	}
+//line index.html:13
+	if err := render.Attr(w, event.Summary); err != nil {
+		return err
+	}
+	if _, err := io.WriteString(w, _html4); err != nil {
+		return err
+	}
+//line index.html:14
+	if err := render.URL(w, page); err != nil {
+		return err
+	}
+	if _, err := io.WriteString(w, _html5); err != nil {
+		return err
+	}
+//line index.html:16
+	if err := render.URL(w, page); err != nil {
+		return err
+	}
+	if _, err := io.WriteString(w, _html6); err != nil {
+		return err
+	}
+	if err := s.WriteAssets(w); err != nil {
+		return err
+	}
+	if _, err := io.WriteString(w, _html7); err != nil {
+		return err
+	}
 	if err := s.WriteChild(w); err != nil {
 		return err
 	}
-//line route_gen.go:74
-	if _, err := io.WriteString(w, _html2); err != nil {
+//line route_gen.go:126
+	if _, err := io.WriteString(w, _html8); err != nil {
 		return err
 	}
 	return nil
 }
 
 const (
-	_html0 = "<!doctype html> <html lang=\"en\"> <head> <meta charset=\"utf-8\"> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> <title>Spring open day</title> "
-	_html1 = " </head> <body> <header> <a class=\"brand\" href=\"/signup\">Spring open day</a> </header> <main> "
-	_html2 = " </main> </body> </html>"
+	_html0 = "<!doctype html> <html lang=\"en\"> <head> <meta charset=\"utf-8\"> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> <title>"
+	_html1 = "</title> <meta name=\"description\" content=\""
+	_html2 = "\"> <meta property=\"og:type\" content=\"website\"> <meta property=\"og:title\" content=\""
+	_html3 = "\"> <meta property=\"og:description\" content=\""
+	_html4 = "\"> <meta property=\"og:url\" content=\""
+	_html5 = "\"> <meta property=\"twitter:card\" content=\"summary\"> <link rel=\"canonical\" href=\""
+	_html6 = "\"> "
+	_html7 = " </head> <body> <header> <a class=\"brand\" href=\"/signup\">Spring open day</a> </header> <main> "
+	_html8 = " </main> </body> </html>"
 )

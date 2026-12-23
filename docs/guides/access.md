@@ -208,6 +208,13 @@ no roles or groups. A record a visitor writes has no owner. So:
   `/robots.txt` and `/favicon.ico`, the app's `pages/robots.txt` and `pages/favicon.ico`: they make
   no page public and need no approval card. `robots.txt` only asks crawlers to stay away; it
   protects nothing. See [assets](assets.md).
+- The sitemap, `/sitemap.xml`, which the `Sitemap` method of the root page's data provider writes,
+  is open to anyone on the internet as a public page is: `aicoded generate` writes it as public in
+  the permission list, and the release that adds it needs an approval card. It lists only public
+  pages: a path of any other is refused with E-WEB-013, and the whole sitemap with it. Its hook runs
+  with no viewer, also for an employee who is signed in. A sitemap protects nothing and hides
+  nothing: who may open a page is for its access rule to say. See
+  [A sitemap of public pages](../tasks/sitemap.md).
 - The app's error page, in `errorpage/`, shows to anyone who gets an error, so the same holds for it
   as for a public layout: show nothing on it that not everyone may see. No access rule or approval
   card covers it, so it cannot reach the app's database, files, settings or any other data
@@ -311,6 +318,8 @@ The access rule of `/users` is what keeps them out. Check roles in access rules,
 - [Let browsers keep public pages](caching.md): an `ETag` or `max-age` on a public page.
 - [Take a form from anyone](../tasks/public-form.md): a public form that stores a request and
   mails the team, and an admin page that lists the requests.
+- [Add search and sharing tags](../tasks/search-and-sharing-tags.md) and
+  [A sitemap of public pages](../tasks/sitemap.md): what search engines read of public pages.
 - [E-GEN-056](../errors/E-GEN-056.md), [E-GEN-057](../errors/E-GEN-057.md) and
   [E-LINT-014](../errors/E-LINT-014.md): `role="public"` with other rules, below a rule that is
   not public, and a use of `Subject` without `Authenticated()`.

@@ -14,7 +14,7 @@ people/
   deps/                     optional: type Deps, what every page shares
   pages/                    the pages, one folder each
     index.html              the page at /
-    dataprovider.go         its data provider
+    dataprovider.go         its data provider; its optional Sitemap is /sitemap.xml
     index.css               its styles
     route_gen.go            generated
     handler_gen.go          generated: NewHandler, which serves every page
@@ -79,6 +79,10 @@ what each one holds.
 - `index.ts` and `index.css` are the page's script and styles, and images sit next to the
   template.
 - Tests sit next to the code as usual `_test.go` files.
+
+The root page's data provider, the `DP` of `pages/`, may also have the method `Sitemap`, which lists
+the public pages for search engines at `/sitemap.xml`; no other folder's may (E-GEN-060). See
+[A sitemap of public pages](../tasks/sitemap.md).
 
 ## The error page's folder
 

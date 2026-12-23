@@ -17,5 +17,7 @@ first of 2 or 3 letters, such as `pt` or `en-GB`. A page may list at most 1,000 
 The framework answers `/sitemap.xml` with 500, so no page that is not public reaches search
 engines, and logs the entry's number and field, such as `entry 3 image 0`, never the path.
 
+See [A sitemap of public pages](../tasks/sitemap.md).
+
 **Fix:** list only paths of public pages, as the mux serves them, such as `/en/parishes/alvalade`;
 escape a query's values with `url.QueryEscape`; drop a page's images past the first 1,000.
