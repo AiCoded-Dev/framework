@@ -99,6 +99,13 @@ func checkLive(r *Route, routes map[string]*Route) Diagnostics {
 					diags = append(diags, diag(at(file, e.Line), "E-GEN-034", "a live value inside <%s>", v.TagName))
 				}
 			}
+			for _, a := range headValues(v) {
+				for _, e := range a.exprs {
+					if len(e.CollectVarRefs(names)) > 0 {
+						diags = append(diags, diag(at(file, e.Line), "E-GEN-034", "a live value in the %s attribute of <%s>", a.key, v.TagName))
+					}
+				}
+			}
 		case *node.SsrForm:
 			if line, refs := liveInForm(v, names); len(refs) > 0 {
 				diags = append(diags, diag(at(file, line), "E-GEN-048",
@@ -119,6 +126,10 @@ func checkLive(r *Route, routes map[string]*Route) Diagnostics {
 			if tag, inner := stateNode(n); tag != "" {
 				diags = append(diags, diag(at(file, inner), "E-GEN-046",
 					"%s is inside a part of the page that changes with a live value (line %d)", tag, line))
+			}
+			if e, ok := n.(*node.HtmlElement); ok && len(headValues(e)) > 0 {
+				diags = append(diags, diag(at(file, e.Line), "E-GEN-034",
+					"a <%s> with a value is inside a part of the page that changes with a live value (line %d)", e.TagName, line))
 			}
 		})
 	}
@@ -231,6 +242,33 @@ func blockLine(n node.Node) (bool, int) {
 		return true, v.Line
 	}
 	return false, 0
+}
+
+// headAttr is an attribute of a search or sharing tag that holds values.
+type headAttr struct {
+	key   string
+	exprs []*node.Expression
+}
+
+// headValues returns the attributes of a <meta> or <link> that hold values, which the page
+// renders once.
+func headValues(e *node.HtmlElement) []headAttr {
+	if e.TagName != "meta" && e.TagName != "link" {
+		return nil
+	}
+	var out []headAttr
+	for _, a := range e.Attributes {
+		var exprs []*node.Expression
+		for _, v := range a.Values {
+			if x, ok := v.(*node.Expression); ok {
+				exprs = append(exprs, x)
+			}
+		}
+		if len(exprs) > 0 {
+			out = append(out, headAttr{a.Key, exprs})
+		}
+	}
+	return out
 }
 
 // stateNode returns the tag and line of a node that writes from the page's state rather than

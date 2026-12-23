@@ -6,4 +6,27 @@ A `{{ }}` is in an attribute of `<script>`, `<base>`, `<meta>`, `<link>`, `<obje
 These attributes load code, change how the page is read or set other attributes, so their values
 are fixed in the template.
 
-**Fix:** use a fixed value for this attribute
+Search engines and sharing previews read a few tags that may take values:
+
+- `content` of a `<meta>` whose only other attribute is `name="description"` or `name="robots"`,
+  or `property=` one of `og:title`, `og:description`, `og:type`, `og:locale`,
+  `og:locale:alternate`, `og:site_name`, `og:image:alt`, `og:image:width`, `og:image:height`,
+  `twitter:card`, `twitter:title`, `twitter:description`, `twitter:image:alt`, and, as a URL,
+  `og:url`, `og:image` and `twitter:image`;
+- `href`, as a URL, and `hreflang` of a `<link rel="canonical">` or `<link rel="alternate">` with
+  no other attribute.
+
+The name, property and `rel` are fixed and in lower case; `ssr:if` and `ssr:for` do not count as
+attributes, so a list such as `og:locale:alternate` can be written with a loop. Twitter reads its
+`twitter:` tags under `property` as well as `name`; only `property` takes them here. A URL value
+that is not http, https, mailto or a path becomes `about:invalid#aicoded-unsafe-url`; search
+engines and sharing previews need a whole address, such as `https://events.example/spring`. A
+live value in these tags is E-GEN-034.
+
+```html
+<meta property="og:title" content="{{ event.Title }}">
+<link rel="canonical" href="{{ canonical }}">
+```
+
+**Fix:** put the value in `content` of `<meta property="og:title">` or `href` of
+`<link rel="canonical">`, or write the attribute without `{{ }}`

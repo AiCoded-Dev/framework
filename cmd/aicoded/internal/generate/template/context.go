@@ -116,8 +116,11 @@ func (p *parser) attr(tag string, a tagAttr) ([]node.Node, error) {
 		return values, nil
 	}
 	switch {
+	case p.cleared[a.name] == clearURL:
+		return values, p.urlContexts(tag, a.name, values)
+	case p.cleared[a.name] == clearText:
 	case fixedAttrElements[tag] || fixedAttrs[a.name]:
-		return nil, p.fail("E-GEN-027", "the %s attribute of <%s> takes a value", a.name, tag)
+		return nil, p.fail("E-GEN-027", "the %s attribute of <%s> takes a value%s", a.name, tag, searchTagForms[tag])
 	case url:
 		return values, p.urlContexts(tag, a.name, values)
 	}

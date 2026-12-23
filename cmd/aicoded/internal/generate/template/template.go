@@ -192,6 +192,9 @@ type parser struct {
 	formAttrs bool
 	// wrappers holds the loop or condition directive of every open element that has one.
 	wrappers map[*node.HtmlElement]string
+	// cleared holds, while the attributes of a search or sharing tag are read, those that may
+	// take a value and how each is escaped.
+	cleared map[string]clearance
 }
 
 // tagAttr is an attribute of the current tag.
@@ -799,6 +802,8 @@ func (p *parser) element(tag string, attrs []tagAttr, selfClosing bool) error {
 	}
 	wrapped, bound := false, false
 	wrapper := ""
+	p.cleared = searchTagAttrs(tag, attrs)
+	defer func() { p.cleared = nil }()
 	for _, a := range attrs {
 		if name, ok := strings.CutPrefix(a.name, "ssr:"); ok {
 			bound = bound || name == "bind"

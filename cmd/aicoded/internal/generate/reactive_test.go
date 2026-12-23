@@ -417,6 +417,29 @@ func TestLiveChecks(t *testing.T) {
 	}
 }
 
+func TestLiveSearchTags(t *testing.T) {
+	for tpl, want := range map[string]string{
+		`<ssr:var name="d" type="string" reactive="true"/><meta name="description" content="{{ d }}">`:                                      "a live value in the content attribute of <meta>",
+		`<ssr:var name="u" type="string" reactive="true"/><link rel="canonical" href="{{ u }}">`:                                            "a live value in the href attribute of <link>",
+		`<ssr:var name="d" type="string"/><ssr:var name="n" type="bool" reactive="true"/><meta ssr:if="n" name="robots" content="{{ d }}">`: "a <meta> with a value is inside a part of the page that changes with a live value (line 1)",
+		`<ssr:var name="ls" type="[]string" reactive="true"/><meta property="og:locale:alternate" content="{{ l }}" ssr:for="l in ls">`:     "a <meta> with a value is inside",
+	} {
+		var e *errs.Error
+		require.ErrorAs(t, discoverErr(t, map[string]string{"pages/index.html": `<ssr:access role="*"/>` + tpl}), &e, tpl)
+		assert.Equal(t, "E-GEN-034", e.Code, tpl)
+		assert.Contains(t, e.Msg, want, tpl)
+	}
+	for _, tpl := range []string{
+		`<ssr:var name="d" type="string"/><meta name="description" content="{{ d }}">`,
+		`<ssr:var name="d" type="string"/><ssr:var name="n" type="bool"/><meta ssr:if="n" name="robots" content="{{ d }}">`,
+		`<ssr:var name="ls" type="[]string"/><link rel="alternate" hreflang="{{ l }}" href="/a" ssr:for="l in ls">`,
+		`<ssr:var name="n" type="bool" reactive="true"/><meta ssr:if="n" name="robots" content="noindex">`,
+	} {
+		tpl = `<ssr:access role="*"/><ssr:var name="x" type="int" reactive="true"/>` + tpl
+		assert.NoError(t, discoverErr(t, map[string]string{"pages/index.html": tpl}), tpl)
+	}
+}
+
 func TestBindOnlyLocalVariables(t *testing.T) {
 	err := discoverErr(t, map[string]string{
 		"pages/index.html":        `<ssr:access role="*"/><ssr:var name="visits" type="int" reactive="true" client-writable="true"/><ssr:content/>`,
