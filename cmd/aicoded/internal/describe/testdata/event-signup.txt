@@ -7,6 +7,7 @@ app event-signup (/apps/event-signup)
   page /admin  require organisers
   page /admin/csv  require organisers
   page /signup  public
+  sitemap /sitemap.xml  public
   error page
   database
   email from events@acme.example to acme.example
@@ -15,7 +16,7 @@ app event-signup (/apps/event-signup)
   resources small
   ttl 180d
   writes INSERT signups
-  surface 4 (4 entry points, 2 effects)
+  surface 5 (5 entry points, 2 effects)
   local note: dev.yaml names no workspace at or above this folder, so aicoded dev runs the apps here with its defaults: no local MySQL server, no local values, and the personas all-roles and no-roles; howto E-DEV-002 shows the format of dev.yaml
   local mysql not set
   local setting team_address not set

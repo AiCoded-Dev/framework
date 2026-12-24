@@ -31,6 +31,10 @@
         {
           "path": "/signup",
           "public": true
+        },
+        {
+          "path": "/sitemap.xml",
+          "public": true
         }
       ],
       "error_page": true,
@@ -48,8 +52,8 @@
       "resources": "small",
       "ttl": "180d",
       "surface": {
-        "size": 4,
-        "entry_points": 4,
+        "size": 5,
+        "entry_points": 5,
         "effects": 2,
         "writes": [
           "INSERT signups"
@@ -142,6 +146,20 @@
               ]
             }
           ]
+        },
+        {
+          "path": "/sitemap.xml",
+          "template": "",
+          "layout": false,
+          "params": [],
+          "require": [],
+          "public": true,
+          "guard": false,
+          "guard_at": "",
+          "shared": false,
+          "live": false,
+          "calls": [],
+          "forms": []
         }
       ],
       "local": {
