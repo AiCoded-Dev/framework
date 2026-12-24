@@ -83,7 +83,13 @@ func TestEventSignupFiles(t *testing.T) {
 
 	resp, robots := s.get(t, "anonymous", "/robots.txt")
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
-	assert.Equal(t, "User-agent: *\nDisallow: /admin\n", robots)
+	assert.Equal(t, "User-agent: *\nDisallow: /admin\n\nSitemap: https://event-signup.acme.apps.aicoded.cloud/sitemap.xml\n", robots)
+
+	resp, sitemap := s.get(t, "anonymous", "/sitemap.xml")
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, "application/xml; charset=utf-8", resp.Header.Get("Content-Type"))
+	assert.Regexp(t, `<url><loc>http://[^<]+/signup</loc></url>`, sitemap)
+	assert.NotContains(t, sitemap, "/admin")
 
 	for _, c := range []struct {
 		persona, path string
