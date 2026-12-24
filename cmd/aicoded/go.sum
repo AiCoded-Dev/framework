@@ -1,3 +1,5 @@
+aicoded.dev/framework v0.24.0 h1:M/E3PBE+c1o8Nt+Ak2jm51k3cPPviZriTlNsMFJ3NYw=
+aicoded.dev/framework v0.24.0/go.mod h1:0xex2IysEfv/FI1+vhynhVftBJM2eoIgBwiDYzRnUCA=
 connectrpc.com/connect v1.21.0 h1:LhqSJt7jHf5NJBo9Jq/t/9FjcYAideif0mg+qe2jCUs=
 connectrpc.com/connect v1.21.0/go.mod h1:A2ygJrukXwWy32vkCAAHNVguZrqZ+jeZ9rGRnGR4dN4=
 filippo.io/edwards25519 v1.2.0 h1:crnVqOiS4jqYleHd9vaKZ+HKtHfllngJIiOpNpoJsjo=
