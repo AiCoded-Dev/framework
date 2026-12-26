@@ -2,7 +2,10 @@
 package good
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -46,4 +49,36 @@ func Post(ctx context.Context, c *http.Client, u string) (*http.Response, error)
 func read(resp *http.Response) (string, error) {
 	b, err := io.ReadAll(resp.Body)
 	return string(b), err
+}
+
+// Pack compresses data.
+func Pack(data []byte) ([]byte, error) {
+	var b bytes.Buffer
+	w, err := gzip.NewWriterLevel(&b, gzip.BestCompression)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := w.Write(data); err != nil {
+		return nil, err
+	}
+	err = w.Close()
+	return b.Bytes(), err
+}
+
+// Unpack reads compressed data, at most limit bytes of it.
+func Unpack(r io.Reader, limit int64) ([]byte, error) {
+	zr, err := gzip.NewReader(r)
+	if err != nil {
+		return nil, err
+	}
+	defer zr.Close()
+	zr.Multistream(false)
+	var h gzip.Header = zr.Header
+	_ = h.Name
+	unpacked := &io.LimitedReader{R: zr, N: limit + 1}
+	data, err := io.ReadAll(unpacked)
+	if unpacked.N == 0 {
+		return nil, errors.New("too large")
+	}
+	return data, err
 }

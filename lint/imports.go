@@ -19,7 +19,9 @@ var blocks = []string{
 
 // std are the standard packages app code may import.
 var std = []string{
-	"bufio", "bytes", "cmp", "container/heap", "container/list", "context",
+	"bufio", "bytes", "cmp",
+	"compress/bzip2", "compress/flate", "compress/gzip", "compress/lzw", "compress/zlib",
+	"container/heap", "container/list", "context",
 	"crypto/hmac", "crypto/rand", "crypto/sha256", "crypto/sha512", "crypto/subtle",
 	"database/sql", "database/sql/driver",
 	"encoding", "encoding/base32", "encoding/base64", "encoding/binary", "encoding/csv", "encoding/hex",

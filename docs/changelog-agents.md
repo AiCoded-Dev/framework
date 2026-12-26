@@ -4,6 +4,11 @@ Changes to the API that AI assistants build apps with. Newest first.
 
 ## Unreleased
 
+- App code may import `compress/bzip2`, `compress/flate`, `compress/gzip`, `compress/lzw` and
+  `compress/zlib`. `tasks/ship-data-files` reads a data file uploaded compressed with gzip,
+  pinned by the sha256 of the compressed file, and bounds what it unpacks to with an
+  `io.LimitedReader`. Pages and downloads need no compressing of your own: the framework
+  compresses them, and drops a `Content-Encoding` header that a hook sets.
 - Search and sharing tags may take values: `content` of `<meta name="description">`,
   `<meta name="robots">` and the `og:` and `twitter:` properties that `guides/template-syntax`
   lists, and `href` and `hreflang` of `<link rel="canonical">` and `<link rel="alternate">`. Such a

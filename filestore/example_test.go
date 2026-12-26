@@ -1,6 +1,7 @@
 package filestore_test
 
 import (
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/csv"
@@ -153,13 +154,28 @@ func readRents(snapshots *filestore.Store) (Rents, error) {
 	defer f.Close()
 	h := sha256.New()
 	in := io.TeeReader(f, h)
+	rents, err := parseRents(in)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := io.Copy(io.Discard, in); err != nil {
+		return nil, err
+	}
+	if hex.EncodeToString(h.Sum(nil)) != rentsSHA256 {
+		return nil, errNotPinned
+	}
+	return rents, nil
+}
+
+// parseRents reads the rents from CSV rows of a place and its rent.
+func parseRents(in io.Reader) (Rents, error) {
 	r := csv.NewReader(in)
 	r.FieldsPerRecord = 2
 	rents := Rents{}
 	for {
 		rec, err := r.Read()
 		if errors.Is(err, io.EOF) {
-			break
+			return rents, nil
 		}
 		if err != nil {
 			return nil, err
@@ -170,10 +186,47 @@ func readRents(snapshots *filestore.Store) (Rents, error) {
 		}
 		rents[rec[0]] = rent
 	}
+}
+
+// rentsGzName and rentsGzSHA256 are the name and sha256 of a data file uploaded compressed with
+// gzip, as aicoded files put printed them: the sha256 is the compressed file's.
+const rentsGzName, rentsGzSHA256 = "2026-12/rents.csv.gz", "9c56cc51b374c3ba189210d5b6d4bf57790d351c96c47c02190ecf1e430635ab"
+
+// maxRents is the most that the compressed data file may unpack to: above the size of the table,
+// and chosen so that the rents it holds fit in the app's memory limit.
+const maxRents = 256 << 20
+
+// errTooLarge is the error of a compressed data file that unpacks to more than maxRents.
+var errTooLarge = errors.New("the data file unpacks to more than the app reads")
+
+// readRentsGz reads a data file uploaded compressed: it hashes the compressed bytes as they
+// stream from the store, unpacks them on the way, reads at most maxRents bytes of what they unpack
+// to, and returns the rents once the file's sha256 is the pinned one.
+func readRentsGz(snapshots *filestore.Store) (Rents, error) {
+	f, err := snapshots.Open(rentsGzName)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	h := sha256.New()
+	in := io.TeeReader(f, h)
+	zr, err := gzip.NewReader(in)
+	if err != nil {
+		return nil, err
+	}
+	defer zr.Close()
+	unpacked := &io.LimitedReader{R: zr, N: maxRents + 1}
+	rents, err := parseRents(unpacked)
+	if unpacked.N == 0 {
+		return nil, errTooLarge
+	}
+	if err != nil {
+		return nil, err
+	}
 	if _, err := io.Copy(io.Discard, in); err != nil {
 		return nil, err
 	}
-	if hex.EncodeToString(h.Sum(nil)) != rentsSHA256 {
+	if hex.EncodeToString(h.Sum(nil)) != rentsGzSHA256 {
 		return nil, errNotPinned
 	}
 	return rents, nil
@@ -187,4 +240,5 @@ func ExampleStore_Open() {
 	var d Deps
 	_ = d.Start
 	_ = d.Rents
+	_ = readRentsGz
 }

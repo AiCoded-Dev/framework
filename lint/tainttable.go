@@ -63,6 +63,7 @@ var writers = indexAll(map[int][]string{
 		"bufio.Writer.WriteString",
 		"bytes.Buffer.ReadFrom", "bytes.Buffer.Write", "bytes.Buffer.WriteByte", "bytes.Buffer.WriteRune",
 		"bytes.Buffer.WriteString", "bytes.Reader.Reset",
+		"compress/flate.Writer.Write", "compress/gzip.Writer.Write", "compress/lzw.Writer.Write", "compress/zlib.Writer.Write",
 		"container/heap.Push", "container/list.List.InsertAfter", "container/list.List.InsertBefore",
 		"container/list.List.PushBack", "container/list.List.PushBackList", "container/list.List.PushFront",
 		"container/list.List.PushFrontList",
@@ -110,6 +111,7 @@ var writers = indexAll(map[int][]string{
 		"bufio.Reader.Read", "bufio.Reader.WriteTo",
 		"bytes.Buffer.Read", "bytes.Buffer.WriteTo", "bytes.Reader.Read", "bytes.Reader.ReadAt",
 		"bytes.Reader.WriteTo",
+		"compress/gzip.Reader.Read", "compress/lzw.Reader.Read",
 		"database/sql.Rows.Scan", "database/sql.Row.Scan",
 		"encoding.BinaryAppender.AppendBinary", "encoding.TextAppender.AppendText",
 		"encoding/base32.Encoding.AppendDecode", "encoding/base32.Encoding.AppendEncode", "encoding/base32.Encoding.Decode",
@@ -139,7 +141,10 @@ var writers = indexAll(map[int][]string{
 // into it, such as an encoder of a writer, to that argument.
 var keepers = index(map[int][]string{
 	0: {
-		"bufio.NewWriter", "bufio.NewWriterSize", "bytes.NewBuffer", "encoding/csv.NewWriter",
+		"bufio.NewWriter", "bufio.NewWriterSize", "bytes.NewBuffer",
+		"compress/flate.NewWriter", "compress/flate.NewWriterDict", "compress/gzip.NewWriter", "compress/gzip.NewWriterLevel",
+		"compress/lzw.NewWriter", "compress/zlib.NewWriter", "compress/zlib.NewWriterLevel", "compress/zlib.NewWriterLevelDict",
+		"encoding/csv.NewWriter",
 		"encoding/hex.Dumper", "encoding/hex.NewEncoder", "encoding/json.NewEncoder", "encoding/xml.NewEncoder",
 		"io.MultiWriter", "io.NewOffsetWriter", "log/slog.NewJSONHandler", "log/slog.NewTextHandler",
 	},
@@ -151,10 +156,18 @@ var keepers = index(map[int][]string{
 // such as the ends of a pipe. An operand is an argument, counted receiver first, or a result,
 // counted after the arguments.
 var links = map[string][2]int{
-	"bufio.Reader.Reset":   {0, 1},
-	"bufio.Scanner.Buffer": {0, 1},
-	"bufio.Writer.Reset":   {0, 1},
-	"io.Pipe":              {0, 1},
+	"bufio.Reader.Reset":            {0, 1},
+	"bufio.Scanner.Buffer":          {0, 1},
+	"bufio.Writer.Reset":            {0, 1},
+	"compress/flate.Resetter.Reset": {0, 1},
+	"compress/flate.Writer.Reset":   {0, 1},
+	"compress/gzip.Reader.Reset":    {0, 1},
+	"compress/gzip.Writer.Reset":    {0, 1},
+	"compress/lzw.Reader.Reset":     {0, 1},
+	"compress/lzw.Writer.Reset":     {0, 1},
+	"compress/zlib.Resetter.Reset":  {0, 1},
+	"compress/zlib.Writer.Reset":    {0, 1},
+	"io.Pipe":                       {0, 1},
 }
 
 // index returns the map from each name of groups to the key of its group.

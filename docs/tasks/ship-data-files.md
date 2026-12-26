@@ -142,13 +142,33 @@ by us for now: In your own cloud, the upload is refused (E-PUB-031).
    	defer f.Close()
    	h := sha256.New()
    	in := io.TeeReader(f, h)
+   	rents, err := parseRents(in)
+   	if err != nil {
+   		return nil, err
+   	}
+   	if _, err := io.Copy(io.Discard, in); err != nil {
+   		return nil, err
+   	}
+   	if hex.EncodeToString(h.Sum(nil)) != rentsSHA256 {
+   		return nil, errNotPinned
+   	}
+   	return rents, nil
+   }
+   ```
+
+   Both readers parse the rows the same way:
+
+   <!-- code: filestore/example_test.go parseRents -->
+   ```go
+   // parseRents reads the rents from CSV rows of a place and its rent.
+   func parseRents(in io.Reader) (Rents, error) {
    	r := csv.NewReader(in)
    	r.FieldsPerRecord = 2
    	rents := Rents{}
    	for {
    		rec, err := r.Read()
    		if errors.Is(err, io.EOF) {
-   			break
+   			return rents, nil
    		}
    		if err != nil {
    			return nil, err
@@ -159,10 +179,65 @@ by us for now: In your own cloud, the upload is refused (E-PUB-031).
    		}
    		rents[rec[0]] = rent
    	}
+   }
+   ```
+
+   A large file can be uploaded compressed with gzip, such as `2026-12/rents.csv.gz`, which
+   uploads and copies faster. Pin it as it is: its sha256 is the compressed file's. Read it with
+   `gzip.NewReader` as it streams, hashing the compressed bytes. A compressed file can unpack to
+   many times its size, so read at most a bound of what it unpacks to, with an
+   `io.LimitedReader`, and refuse a file that reaches it.
+
+   <!-- code: filestore/example_test.go rentsGzName -->
+   ```go
+   // rentsGzName and rentsGzSHA256 are the name and sha256 of a data file uploaded compressed with
+   // gzip, as aicoded files put printed them: the sha256 is the compressed file's.
+   const rentsGzName, rentsGzSHA256 = "2026-12/rents.csv.gz", "9c56cc51b374c3ba189210d5b6d4bf57790d351c96c47c02190ecf1e430635ab"
+   ```
+
+   <!-- code: filestore/example_test.go maxRents -->
+   ```go
+   // maxRents is the most that the compressed data file may unpack to: above the size of the table,
+   // and chosen so that the rents it holds fit in the app's memory limit.
+   const maxRents = 256 << 20
+   ```
+
+   <!-- code: filestore/example_test.go errTooLarge -->
+   ```go
+   // errTooLarge is the error of a compressed data file that unpacks to more than maxRents.
+   var errTooLarge = errors.New("the data file unpacks to more than the app reads")
+   ```
+
+   <!-- code: filestore/example_test.go readRentsGz -->
+   ```go
+   // readRentsGz reads a data file uploaded compressed: it hashes the compressed bytes as they
+   // stream from the store, unpacks them on the way, reads at most maxRents bytes of what they unpack
+   // to, and returns the rents once the file's sha256 is the pinned one.
+   func readRentsGz(snapshots *filestore.Store) (Rents, error) {
+   	f, err := snapshots.Open(rentsGzName)
+   	if err != nil {
+   		return nil, err
+   	}
+   	defer f.Close()
+   	h := sha256.New()
+   	in := io.TeeReader(f, h)
+   	zr, err := gzip.NewReader(in)
+   	if err != nil {
+   		return nil, err
+   	}
+   	defer zr.Close()
+   	unpacked := &io.LimitedReader{R: zr, N: maxRents + 1}
+   	rents, err := parseRents(unpacked)
+   	if unpacked.N == 0 {
+   		return nil, errTooLarge
+   	}
+   	if err != nil {
+   		return nil, err
+   	}
    	if _, err := io.Copy(io.Discard, in); err != nil {
    		return nil, err
    	}
-   	if hex.EncodeToString(h.Sum(nil)) != rentsSHA256 {
+   	if hex.EncodeToString(h.Sum(nil)) != rentsGzSHA256 {
    		return nil, errNotPinned
    	}
    	return rents, nil

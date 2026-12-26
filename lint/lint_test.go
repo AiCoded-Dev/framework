@@ -537,6 +537,13 @@ func TestBanned(t *testing.T) {
 		{"aicoded.dev/framework/rpc", "Call", "E-LINT-005"},
 		{"aicoded.dev/framework/web/form", "Input.Process", "E-LINT-005"},
 		{"aicoded.dev/framework/web", "Forbidden", ""},
+		{"compress/gzip", "NewReader", ""},
+		{"compress/gzip", "NewWriter", ""},
+		{"compress/gzip", "Writer.Write", ""},
+		{"compress/flate", "NewWriter", ""},
+		{"compress/zlib", "NewWriterLevel", ""},
+		{"compress/lzw", "NewReader", ""},
+		{"compress/bzip2", "NewReader", ""},
 	} {
 		assert.Equal(t, c.code, lint.Banned(c.path, c.name), "%s %s", c.path, c.name)
 	}
