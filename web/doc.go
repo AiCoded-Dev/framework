@@ -36,8 +36,8 @@
 // headers, and a form posted from another site or without its token is refused with 403.
 //
 // A browser or another cache may keep a public page as the ETag and Cache-Control that its hooks
-// set say, unless it has visitor="optional". Every other page, and every error, redirect, answer to a post and answer that sets a
-// cookie, is no-store.
+// set say, unless it has visitor="optional". Every other page, and every error, redirect, answer
+// to a post and answer that sets a cookie, is no-store.
 //
 // Read more in the guides docs/guides/web-api.md, docs/guides/request-pipeline.md,
 // docs/guides/routing.md, docs/guides/access.md and docs/guides/caching.md, which aicoded explain

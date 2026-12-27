@@ -172,6 +172,33 @@ func TestMixedPathRefused(t *testing.T) {
 	assert.Empty(t, s.log.all())
 }
 
+// A rule with employees' roles, or with visitor roles but without Visitor, is an employees' one,
+// also when it is public, on the page and above it.
+func TestMisplacedRolesAreClosed(t *testing.T) {
+	for _, c := range []struct {
+		rule Access
+		want int
+	}{
+		{Access{Public: true, Roles: []string{"premium"}}, http.StatusOK},
+		{Access{Public: true, Roles: []string{"other"}}, http.StatusForbidden},
+		{Access{Public: true, VisitorRoles: []string{"premium"}}, http.StatusForbidden},
+		{Access{Public: true, VisitorOptional: true, VisitorRoles: []string{"premium"}}, http.StatusForbidden},
+		{Access{VisitorRoles: []string{"premium"}}, http.StatusForbidden},
+	} {
+		h := New(map[string]Route{
+			"/a":   &fakeRoute{name: "/a", access: c.rule, log: &callLog{}},
+			"/a/b": &fakeRoute{name: "/a/b", access: Access{Public: true}, log: &callLog{}},
+		}, Options{})
+		for _, path := range []string{"/a", "/a/b"} {
+			visitor := get(path)
+			visitor = visitor.WithContext(withVisitor(visitor.Context(), "vis_a", "premium"))
+			assert.Equal(t, http.StatusUnauthorized, answer(h, get(path)).Code, "%s as no one: %+v", path, c.rule)
+			assert.Equal(t, http.StatusUnauthorized, answer(h, visitor).Code, "%s as a visitor: %+v", path, c.rule)
+			assert.Equal(t, c.want, answer(h, staff(http.MethodGet, path, "alice", nil)).Code, "%s as an employee: %+v", path, c.rule)
+		}
+	}
+}
+
 func TestOptionalPage(t *testing.T) {
 	for _, c := range []struct {
 		path, visitor string
@@ -225,6 +252,22 @@ func TestOptionalNeverCachedOrCompressedCrossSite(t *testing.T) {
 	assert.Equal(t, "public, max-age=60", h.Get("Cache-Control"))
 	assert.NotEmpty(t, h.Get("ETag"))
 	assert.Equal(t, "gzip", h.Get("Content-Encoding"))
+}
+
+func TestOptionalPageIgnoresIfNoneMatch(t *testing.T) {
+	s := newVisitorSite(Options{})
+	s.root.headers = http.Header{"Cache-Control": {"public, max-age=60"}, "Etag": {"v1"}}
+	for _, visitor := range []string{"", "vis_a"} {
+		r := get("/open")
+		r.Header.Set("If-None-Match", "*")
+		if visitor != "" {
+			r = r.WithContext(withVisitor(r.Context(), visitor))
+		}
+		w := answer(s.h, r)
+		assert.Equal(t, http.StatusOK, w.Code, "as %q", visitor)
+		assert.NotEmpty(t, w.Body.String(), "as %q", visitor)
+		assertUncached(t, w.Header(), "as "+visitor)
+	}
 }
 
 // visitorPost posts the form of path with the form token, marked same-origin when mark is set.
@@ -311,6 +354,13 @@ func TestVisitorLive(t *testing.T) {
 	refused("/mine/__ws", "", true, http.StatusUnauthorized)
 	refused("/open/__ws", "vis_a", false, http.StatusForbidden)
 	refused("/staff/__ws", "vis_a", true, http.StatusUnauthorized)
+	refused("/open/__ws", "", false, http.StatusForbidden)
+
+	c, _, err := dialLive(t, srv, "/open/__ws", "", header("", true))
+	require.NoError(t, err)
+	readFrame(t, c)
+	call(t, c, 1, "rk000002", "who", `null`)
+	assert.Equal(t, "|", readFrame(t, c)["value"], "as no one")
 
 	for i := range maxConnsPerViewer {
 		path := []string{"/mine/__ws", "/open/__ws"}[i%2]
@@ -321,7 +371,7 @@ func TestVisitorLive(t *testing.T) {
 		assert.Equal(t, "vis_a|", readFrame(t, c)["value"], path)
 	}
 	refused("/mine/__ws", "vis_a", true, http.StatusTooManyRequests)
-	_, _, err := dialLive(t, srv, "/mine/__ws", "", header("vis_b", true))
+	_, _, err = dialLive(t, srv, "/mine/__ws", "", header("vis_b", true))
 	require.NoError(t, err)
 	_, _, err = dialLive(t, srv, "/staff/__ws", "vis_a", nil)
 	require.NoError(t, err, "an employee with the visitor's id as subject")

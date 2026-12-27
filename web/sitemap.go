@@ -72,12 +72,13 @@ type SitemapAlternate struct {
 // 1,000 images on a page is E-WEB-013. More than 50,000 pages or 52,428,800 bytes of XML is
 // E-WEB-014. Either answers 500, with no sitemap.
 //
-// It runs with no viewer and no visitor, even when one is signed in, and with a request that has the
-// sitemap's path and host but no query, body or header of the client. It runs once at a time per
-// release, scheme and host, the host in lower case, for at most 2 minutes: a request that comes
-// while it runs waits for it and gets the same answer, or 503 once the 2 minutes are over. At most 8
-// such builds run at once, and a request that would start another gets 503. Only the ETag and Cache-Control it sets on
-// w reach the answer, as on a public page; nothing is kept after it ends.
+// It runs with no viewer and no visitor, even when one is signed in, and with a request that has
+// the sitemap's path and host but no query, body or header of the client. It runs once at a time
+// per release, scheme and host, the host in lower case, for at most 2 minutes: a request that
+// comes while it runs waits for it and gets the same answer, or 503 once the 2 minutes are over.
+// At most 8 such builds run at once, and a request that would start another gets 503. Only the
+// ETag and Cache-Control it sets on w reach the answer, as on a public page; nothing is kept after
+// it ends.
 type SitemapFunc func(ctx context.Context, r *Request, w ResponseWriter) ([]SitemapURL, error)
 
 // sitemapBuild is one run of the sitemap hook, whose result every request that comes while it runs

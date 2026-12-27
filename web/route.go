@@ -17,7 +17,8 @@ type Access struct {
 	// Public is role="public": the route is open to anyone on the internet.
 	Public bool
 	// Visitor is role="visitor": the route is only for visitors signed in through visitor login,
-	// and with VisitorRoles for those who have one of these visitor roles.
+	// and with VisitorRoles for those who have one of these visitor roles. VisitorRoles without
+	// Visitor makes the route an employees' one that admits no one.
 	Visitor      bool
 	VisitorRoles []string
 	// VisitorOptional is visitor="optional" on a public page: it learns who the visitor is when one
@@ -25,7 +26,9 @@ type Access struct {
 	VisitorOptional bool
 }
 
-func (a Access) ruled() bool { return len(a.Roles) > 0 || a.Public || a.Visitor }
+func (a Access) ruled() bool {
+	return len(a.Roles) > 0 || a.Public || a.Visitor || len(a.VisitorRoles) > 0
+}
 
 // allows reports whether the rule admits whoever r is served to. A Visitor rule admits no one on an
 // employees' path, whose requests have no visitor.
@@ -34,6 +37,8 @@ func (a Access) allows(r *Request) bool {
 	case a.Visitor:
 		return r.visitor.Authenticated() &&
 			(len(a.VisitorRoles) == 0 || slices.ContainsFunc(a.VisitorRoles, r.visitor.HasRole))
+	case len(a.VisitorRoles) > 0:
+		return false
 	case len(a.Roles) > 0:
 		return slices.ContainsFunc(a.Roles, func(role string) bool { return role == "*" || r.viewer.HasRole(role) })
 	}
@@ -67,7 +72,7 @@ func kindOf(routes []Route) pathKind {
 	}
 	for _, rt := range routes {
 		a := rt.Access()
-		if len(a.Roles) > 0 {
+		if len(a.Roles) > 0 || len(a.VisitorRoles) > 0 && !a.Visitor {
 			return kindEmployees
 		}
 		if a.Visitor {
