@@ -1088,6 +1088,6 @@ func TestVisitorEmailFix(t *testing.T) {
 	}
 	assert.Equal(t, map[string]string{
 		"the visitor's Email is compared before EmailVerified is checked": rule(t, "E-LINT-016").Fix,
-		"the visitor's Email is used before EmailVerified is checked":     "return before the call when !visitor.EmailVerified, or pass visitor.EmailVerified in the same call",
+		"the visitor's Email is used before EmailVerified is checked":     "return before it is used when !visitor.EmailVerified; to store it, pass visitor.EmailVerified in the same INSERT or UPDATE, or to a function of the app",
 	}, fixes)
 }

@@ -19,7 +19,7 @@ const identityPkg = Framework + "/internal/identity"
 const usedFix = "return before using viewer.Subject or viewer.Name when the viewer is not signed in: if !viewer.Authenticated() { return an error (web.Forbidden()) } earlier in the same function; the same for visitor.ID and visitor.Name"
 
 // emailFix is the fix of E-LINT-016 for any use but a comparison.
-const emailFix = "return before the call when !visitor.EmailVerified, or pass visitor.EmailVerified in the same call"
+const emailFix = "return before it is used when !visitor.EmailVerified; to store it, pass visitor.EmailVerified in the same INSERT or UPDATE, or to a function of the app"
 
 // personField is a field of the viewer or the visitor that app code uses only after a check.
 type personField struct {

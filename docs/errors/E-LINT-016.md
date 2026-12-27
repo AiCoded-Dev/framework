@@ -26,8 +26,8 @@ E-LINT-014 lists for `Authenticated()`:
 - a comparison in `visitor.EmailVerified && visitor.Email == invited`, or in the body of
   `if visitor.EmailVerified { … }`, to allow; and in
   `!visitor.EmailVerified || visitor.Email != invited`, to refuse;
-- a comparison, a call or a map index after `if !visitor.EmailVerified { … }` whose body ends in `return` or
-  `panic`, in its `else`, or after a `case !visitor.EmailVerified:`. In the body of
+- a comparison, a call or a map index after `if !visitor.EmailVerified { … }` whose body ends in
+  `return` or `panic`, in its `else`, or after a `case !visitor.EmailVerified:`. In the body of
   `if visitor.EmailVerified { … }` and after `visitor.EmailVerified &&`, a call and a map index are
   refused: return early instead.
 
@@ -40,8 +40,9 @@ hands both on:
   `WHERE`, `ORDER BY` or `LIMIT`. Any other SQL chooses records by the address, so it is refused, as
   are `REPLACE` and a prepared `*sql.Stmt`, whose SQL the call does not show.
 
-Showing the address needs no check: `visitor.Email == ""`, an assignment, a composite literal, a `return`, `len`, a call of
-`web.EscapeHTML` or of `fmt.Sprintf` and the other functions that E-LINT-014 lists for `Name`.
+Showing the address needs no check: `visitor.Email == ""`, an assignment, a composite literal, a
+`return`, `len`, a call of `web.EscapeHTML` or of `fmt.Sprintf` and the other functions that
+E-LINT-014 lists for `Name`.
 
 Lint does not see an address that is copied first, to a variable, a field or a slice, that a
 function of the app returns, or that is joined to other text, such as `"mail:" + visitor.Email`. It
@@ -74,4 +75,4 @@ _, err := db.ExecContext(ctx, "INSERT INTO requests (visitor, email, email_verif
 
 **Fix:** check visitor.EmailVerified first: anyone can sign in with an address that is not proved to be theirs; match records by visitor.ID
 
-For a call or a map index: return before the call when !visitor.EmailVerified, or pass visitor.EmailVerified in the same call
+For a call or a map index: return before it is used when !visitor.EmailVerified; to store it, pass visitor.EmailVerified in the same INSERT or UPDATE, or to a function of the app

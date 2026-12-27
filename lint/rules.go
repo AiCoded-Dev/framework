@@ -126,7 +126,7 @@ var rules = []Rule{
 		Code:  "E-LINT-016",
 		Title: "visitor's Email used without EmailVerified",
 		Dont:  "Compare the visitor's Email with anything but an empty string, look it up in a map, or pass it to SQL or a helper of the app, where the code has not checked EmailVerified first: the address may be someone else's.",
-		Do:    "Match records by visitor.ID, after visitor.Authenticated(). Where only the address can match, such as for an invitation, return early when !visitor.EmailVerified. To store the address, pass visitor.EmailVerified in the same INSERT or UPDATE. Showing visitor.Email needs no check.",
+		Do:    "Match records by visitor.ID, after visitor.Authenticated(). Where only the address can match, such as for an invitation, return early when !visitor.EmailVerified. To store the address, pass visitor.EmailVerified in the same INSERT or UPDATE, or to a function of the app. Showing visitor.Email needs no check.",
 		Fix:   "check visitor.EmailVerified first: anyone can sign in with an address that is not proved to be theirs; match records by visitor.ID",
 		Also:  []string{emailFix},
 	},
