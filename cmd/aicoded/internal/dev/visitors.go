@@ -183,7 +183,7 @@ func (s *visitorStore) visitor(w http.ResponseWriter, r *http.Request) {
 	}
 	s.signOut(visitorID(r))
 	http.SetCookie(w, c)
-	http.Redirect(w, r, to, http.StatusSeeOther)
+	http.Redirect(w, r, to, http.StatusSeeOther) //nolint:gosec // G710: to is "/" or returnPath, which only passes paths of the app itself
 }
 
 // visitorID returns the id in the visitor cookie of r, or "".
