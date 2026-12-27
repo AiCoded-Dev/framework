@@ -22,6 +22,19 @@ func TestClassNotes(t *testing.T) {
 	assert.Nil(t, manifest.ClassNotes("aicoded.yaml", []byte("app: [\n")))
 }
 
+func TestVisitorKeyNotes(t *testing.T) {
+	notes := manifest.VisitorKeyNotes("aicoded.yaml", []byte(minimal+"visitors:\n  roles: [premium]\n  login: [google]\n"))
+	require.Len(t, notes, 1)
+	assert.Equal(t, []string{"aicoded.yaml:5", "E-REL-052",
+		"visitors sign in with the app's own keys of google, which the app's owner or a security admin enters on the app's Sign-in page in the console",
+		"ask the app's owner or a security admin to enter the keys on the app's Sign-in page in the console, for preview and for production; never ask for the secret in the chat"},
+		[]string{notes[0].Pos, notes[0].Code, notes[0].Msg, notes[0].Fix})
+
+	assert.Nil(t, manifest.VisitorKeyNotes("aicoded.yaml", []byte(minimal+"visitors:\n  login: aicoded\n")))
+	assert.Nil(t, manifest.VisitorKeyNotes("aicoded.yaml", []byte(minimal)))
+	assert.Nil(t, manifest.VisitorKeyNotes("aicoded.yaml", []byte("app: [\n")))
+}
+
 func TestMissingClasses(t *testing.T) {
 	missing := manifest.MissingClasses("aicoded.yaml", []byte(minimal+"data:\n  - source: sqldb\n    classes: [internal]\n  - source: filestore:a\n  - {classes: [], source: filestore:b}\n"))
 	require.Len(t, missing, 2)

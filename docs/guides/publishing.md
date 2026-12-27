@@ -229,8 +229,9 @@ change record counts the notes, and security sees them, so fix them when you can
 - E-GATE-038: a page the simulated attacks did not reach, which the change record lists too;
 - E-GATE-053: a secret in a commit of an earlier publish that the rewritten history no longer
   holds. A real one must still be revoked, and the earlier bundle purged;
-- E-GATE-039 to E-GATE-049 and E-GATE-051: why the release *Needs approval*, as
-  [app types](app-types.md) explains;
+- E-GATE-039 to E-GATE-049, E-GATE-051, E-GATE-052 and E-GATE-054 to E-GATE-058: why the release
+  *Needs approval*, as [app types](app-types.md) explains;
+- E-REL-052: `login: [google]` under `visitors`, whose keys are entered in the console;
 - E-MIG-003: a destructive schema change, which makes the release *Needs approval* and stops the
   app briefly while it is applied;
 - E-DATA-001: data from the app's database, its files, its inbox or a secret that the app's mail
@@ -347,6 +348,33 @@ a refusal or a failure, whether it is `live`, and, while it is, its `url`, the a
 open, and the publish it `replaced` with that one's state then, `replaced_state`; a declined approval card is in `declined`, with
 the approver's email as `by`, the `reason` and the time `at`. [App types](app-types.md) tells how
 the platform decides.
+
+### An app with visitor login
+
+An app with `visitors` in its permission list has public pages or visitors' pages, so what the
+section above says holds for it too; see "Visitor login" in
+[the permission list](permission-list.md). Then:
+
+- its release *Needs approval* when visitor login is new or changed
+  ([E-GATE-054](../errors/E-GATE-054.md)), a visitor role is new
+  ([E-GATE-055](../errors/E-GATE-055.md)), a page becomes a visitors' page
+  ([E-GATE-056](../errors/E-GATE-056.md)), a visitors' page becomes an employees' page
+  ([E-GATE-057](../errors/E-GATE-057.md)), or a public page begins to recognise visitors
+  ([E-GATE-058](../errors/E-GATE-058.md));
+- its release and preview are refused, and no approval overrides it, In your own cloud
+  ([E-REL-051](../errors/E-REL-051.md)), when it was built with a framework older than v0.26.0
+  ([E-REL-053](../errors/E-REL-053.md)), when the platform has no login of its own set up for
+  `login: aicoded` ([E-REL-054](../errors/E-REL-054.md)), or on a server whose runner is too old
+  ([E-REL-041](../errors/E-REL-041.md));
+- with `login: [google]`, the app's owner or a security admin enters the client's keys on the app's
+  *Sign-in* page in the console, for the preview and for production. Without them the preview does
+  not start and the release is refused ([E-REL-052](../errors/E-REL-052.md)). A publish that passed
+  has a note for each of the two that still lacks them. An AI assistant tells the person where to
+  enter the keys, and never asks for the secret in the chat;
+- once live, a visitor who cannot sign in sees why: visitor login is closed
+  ([E-RUN-032](../errors/E-RUN-032.md)), the provider refused the keys
+  ([E-RUN-033](../errors/E-RUN-033.md)), or the visitor's account is blocked
+  ([E-RUN-034](../errors/E-RUN-034.md)).
 
 ### An app on your domain
 
@@ -567,19 +595,23 @@ says which sections are enforced today, and which the platform only records for 
   does one whose permission list asks for what the platform does not run yet: E-REL-007,
   E-REL-017 (a schedule) and E-REL-040 (a connector).
 - E-REL-040 and E-REL-041: a release or preview that the platform refuses: one whose permission
-  list names a connector, which no target provides yet, or one with public pages, addresses in
-  `domains` or a data source without `classes` on a server whose runner is too old for it.
+  list names a connector, which no target provides yet, or one with public pages, visitor login,
+  addresses in `domains` or a data source without `classes` on a server whose runner is too old for
+  it.
 - E-MAN-034: an address in `domains` that `aicoded check` refuses, as it is written.
 - E-REL-046 and E-REL-047: a publish that fails, and a release that the platform refuses, for an
   address in `domains` that is not under a domain the organisation verified, or that another app
   uses. E-REL-048 and E-REL-049: a release refused for an address that In your own cloud has no
   room for, or that another customer of Hosted by us holds.
+- E-REL-051 to E-REL-054: a release or preview with visitor login that the platform refuses.
+  E-REL-052, for keys that are missing, is also a note.
+- E-RUN-032 to E-RUN-034: a visitor who cannot sign in to the site.
 - E-ORG-007: a domain that an admin cannot remove while apps list addresses under it.
 - E-RUN-023: a cookie without `__Host-` that the app set, which the runner dropped.
 - E-REL-029 and E-REL-030: a preview that the platform does not start.
 - E-REL-037 and E-REL-038: a release that the platform refuses, of a publish that is not held or
   that a newer publish superseded.
-- E-GATE-021 to E-GATE-025, E-GATE-038 to E-GATE-049, E-GATE-051 to E-GATE-053, E-MIG-003,
+- E-GATE-021 to E-GATE-025, E-GATE-038 to E-GATE-049, E-GATE-051 to E-GATE-058, E-MIG-003,
   E-DATA-001 and E-REL-039: notes, which do not stop a publish.
 - E-CLI-004 and E-PUB-023 to E-PUB-027: a sign-in that `aicoded publish` lacks, and the app's
   organisation it cannot tell.

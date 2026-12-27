@@ -41,6 +41,15 @@ Changes to the API that AI assistants build apps with. Newest first.
   another role, on one path with a rule for employees, or `visitor="optional"` on a layout with
   pages below); E-RUN-030 (visitor login in an app built with a framework older than v0.26.0) and
   E-RUN-031 (a visitor without the visitor role a page asks for).
+- With `login: [google]`, `aicoded check` gives the note E-REL-052, which stops nothing: the app's
+  owner or a security admin enters the client's keys on the app's *Sign-in* page in the console, for
+  preview and for production. Tell the person so, and never ask for the secret in the chat. Without
+  the keys the platform refuses the preview and the release with the same code.
+- New codes of the platform for visitor login: E-GATE-054 to E-GATE-058 (why a release needs
+  approval: the login, a visitor role, a visitors' page, a page that went to employees, a public
+  page that recognises visitors), E-REL-051 (In your own cloud), E-REL-053 (a framework older than
+  v0.26.0) and E-REL-054 (no platform client for `aicoded`), and E-RUN-032 to E-RUN-034 (a visitor
+  who cannot sign in: login closed, keys refused by the provider, account blocked).
 - `aicoded describe --json` has the new fields `visitor` and `visitor_roles` on each page.
 - For runners: the runner protocol is version 5, with the service `VisitorsService` for role
   changes; versions 3 and 4 are still served. `manifest.Routes.Kind` tells employees', visitors',

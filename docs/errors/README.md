@@ -193,6 +193,10 @@ Publishing uses these codes:
   does not list in the same list.
 - E-GATE-053 is a note, which does not stop a publish: a secret in a commit of an earlier publish
   that a rewritten history no longer holds.
+- E-GATE-054 to E-GATE-058 are notes, which do not stop a publish, that say why the release of an
+  app with visitor login *Needs approval*: visitor login added or changed, a new visitor role, a
+  page that became a visitors' page, a visitors' page that became an employees' page, and a public
+  page that begins to recognise visitors.
 
 Schema changes use these codes:
 
@@ -254,10 +258,10 @@ Releasing uses these codes, each a release that the platform refuses before anyt
 - E-REL-023: a release or a rollback that *Needs approval*, asked for by the platform's operator.
 - E-REL-040: a permission list that names a connector, which no target provides yet; a publish
   with one fails when the platform decides on its release, and a preview is refused the same way.
-- E-REL-041: a release that needs a newer runner: one with data files, on a server whose runner
-  is older than v0.23.0, with addresses in `domains`, on one older than v0.19.0, with public pages,
-  on one older than v0.18.0, or with a data source without `classes`, on one older than v0.16.0;
-  or a runner that has not said its version. A preview is refused the same way.
+- E-REL-041: a release that needs a newer runner: one with visitor login, on a server whose runner
+  is older than v0.27.0, with data files, on one older than v0.23.0, with addresses in `domains`, on
+  one older than v0.19.0, with public pages, on one older than v0.18.0, or with a data source without
+  `classes`, on one older than v0.16.0; or a runner that has not said its version. A preview is refused the same way.
 - E-REL-042 and E-REL-043: public pages that the organisation does not allow, while its *Public
   pages allowed* is off, or that the app type does not allow. Each also fails a publish when the
   platform decides on its release, and refuses a preview the same way.
@@ -273,6 +277,11 @@ Releasing uses these codes, each a release that the platform refuses before anyt
 - E-REL-049: an address that another customer of Hosted by us holds.
 - E-REL-050: a data file of the publish whose upload is no longer in the app's uploads; a
   rollback and a preview are refused the same way.
+- E-REL-051 to E-REL-054: visitor login In your own cloud, which does not offer it yet;
+  `login: [google]` whose keys are not entered in the console; visitor login of an app built with a
+  framework older than v0.26.0; and `login: aicoded` where the platform's operator has not set it
+  up. A preview is refused the same way. E-REL-052 is also a note, of `aicoded check` and on a
+  publish that passed, which stops neither.
 
 Approving an approval card in the console uses these codes, each an approval that the platform
 refuses, so that nothing is released. The card still waits, unless E-REL-026 refuses it because
@@ -421,6 +430,10 @@ list declares `visitors`.
 
 E-RUN-031 is the page a runner and `aicoded dev` show, with status 403, to a signed-in visitor
 without the visitor role that a visitors' page asks for.
+
+E-RUN-032, E-RUN-033 and E-RUN-034 are the pages for a visitor who cannot sign in to a site: its
+visitor login is closed, the outside provider refused the site's keys, or the visitor's account is
+blocked.
 
 E-LOGIN-001 refuses to sign a person in to an app when the sign-in provider gives them an issuer or
 a subject of more than 255 characters, or an identity of more than 512 bytes joined.

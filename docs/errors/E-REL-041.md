@@ -6,6 +6,7 @@ version given:
 
 | The release has | Runner |
 |---|---|
+| visitor login, `visitors` | v0.27.0 |
 | data files, pinned in `.aicoded/files.json` | v0.23.0 |
 | addresses in `domains` | v0.19.0 |
 | public pages | v0.18.0 |
@@ -34,4 +35,4 @@ data:
     classes: [internal]            # keep until the server's runner is v0.16.0 or newer
 ```
 
-**Fix:** the platform's operator updates the runner of the server; until then the app cannot have what the message names (data files, public pages, addresses in domains), and keeps classes in data.
+**Fix:** the platform's operator updates the runner of the server; until then the app cannot have what the message names (visitor login, data files, public pages, addresses in domains), and keeps classes in data.

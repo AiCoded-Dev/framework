@@ -94,8 +94,10 @@ Whatever the app type allows, a release needs approval when:
   removed, is not;
 - visitor login is new or its `login` changed, a visitor role is new, a visitors' page is new or
   opens to more visitors, a public page begins to recognise visitors, or a page moves between
-  employees and visitors. The approval card says how visitors sign in and lists the pages. Removing
-  visitor login does not need approval;
+  employees and visitors ([E-GATE-054](../errors/E-GATE-054.md) to
+  [E-GATE-058](../errors/E-GATE-058.md), and E-GATE-046 for a page open to more visitors). The
+  approval card says how visitors sign in and lists the pages. Removing visitor login does not need
+  approval;
 - a key that `egress` binds to an outside service is new, or goes to its host in another way than
   in the live version (E-GATE-048): the approval card shows which key goes to which service;
 - a function of `rpc/` is open to more callers than in the live version (E-GATE-047): a new app
@@ -154,7 +156,7 @@ Visitors' pages and visitor login stand under the same control. Turning *Public 
 or an app type that no longer allows public pages, closes them with the public pages. The limits of
 the app type hold for visitors too, signed in or not, and count by client address as on a public
 page. Visitor login works Hosted by us, and not yet In your own cloud, where a release that has it
-is refused.
+is refused ([E-REL-051](../errors/E-REL-051.md)).
 
 The platform also refuses a release with public pages built with a framework older than v0.16.0
 ([E-REL-044](../errors/E-REL-044.md)), or on a server whose runner is too old for them
@@ -201,8 +203,8 @@ any source, the app's own included, `health`, `hr` or `card` in the registry is 
 - E-REL-019, E-REL-020 and E-REL-021: a publish that fails when it is decided, and a release
   that is refused for the same reason.
 - E-REL-040: a publish whose permission list names a connector, which no target provides yet.
-- E-GATE-039 to E-GATE-049 and E-GATE-051: the reasons a release needs approval, as notes, which
-  do not stop a publish.
+- E-GATE-039 to E-GATE-049, E-GATE-051, E-GATE-052 and E-GATE-054 to E-GATE-058: the reasons a
+  release needs approval, as notes, which do not stop a publish.
 - E-REL-041 to E-REL-045: a release of an app with public pages that the platform refuses, and
   no approval overrides.
 - E-RUN-019 to E-RUN-022 and E-MAIL-015: a public page that is closed, a request from another

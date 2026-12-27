@@ -284,11 +284,13 @@ visitors:
 
   The app's owner or a security admin enters the client's id and secret in the console, on the app's
   *Sign-in* page, which shows the addresses to register at Google. Production and preview have keys
-  of their own; without them the preview does not start and the release is refused.
+  of their own; without them the preview does not start and the release is refused
+  ([E-REL-052](../errors/E-REL-052.md)).
 
 The keys of `[google]` are entered in the console, never in the chat with an AI assistant, in
 `secrets`, in `dev.yaml` or in code. An AI assistant never asks for them: it tells the person where
-to enter them.
+to enter them. `aicoded check` reminds of it with a note, E-REL-052, which stops nothing and shows
+whether the keys are set or not, since it cannot see the console.
 
 `roles` names the visitor roles, at most 20: lower-case letters, digits and dashes, not `public` or
 `visitor`, and none that is also a group in `audience.internal` or a role in a `require`
@@ -299,9 +301,11 @@ is allowed, since code may check it with `HasRole`.
 On the platform, every one of these needs an approval card: `visitors` added, `login` changed to
 another way or list, a new visitor role, a new visitors' page, a public page that begins to
 recognise visitors, a page that moves between employees and visitors, and a visitors' page that
-opens to more visitors than before. Removing `visitors` does not. After a change of `login`
-everybody signs in again. Visitor login works Hosted by us, and not yet In your own cloud, where
-such an app is refused.
+opens to more visitors than before ([E-GATE-054](../errors/E-GATE-054.md) to
+[E-GATE-058](../errors/E-GATE-058.md) and [E-GATE-046](../errors/E-GATE-046.md)). Removing
+`visitors` does not. After a change of `login` everybody signs in again. Visitor login works Hosted
+by us, and not yet In your own cloud, where such an app is refused
+([E-REL-051](../errors/E-REL-051.md)).
 
 ## Your domain
 

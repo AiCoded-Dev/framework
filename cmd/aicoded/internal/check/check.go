@@ -236,6 +236,7 @@ func checkApp(ctx context.Context, a workspace.App, names map[string]string, opt
 	} else {
 		out.Notes = append(out.Notes, problem.FromErrs(a.Name, manifest.ClassNotes(path, data))...)
 	}
+	out.Notes = append(out.Notes, problem.FromErrs(a.Name, manifest.VisitorKeyNotes(path, data))...)
 	held, err := generate.CheckHeld(a.Name, names)
 	if err != nil {
 		out.Problems = problem.From(a.Name, err)

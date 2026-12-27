@@ -2,6 +2,7 @@ package manifest
 
 import (
 	"fmt"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 
@@ -35,6 +36,29 @@ func MissingClasses(path string, data []byte) []*errs.Error {
 				fmt.Sprintf("data source %s has no data classes, which aicoded.dev/framework older than v0.14.0 requires", source),
 				fmt.Sprintf("add classes: [internal] to %s, or update aicoded.dev/framework to v0.14.0 or newer", source))
 		})
+}
+
+// VisitorKeyNotes returns one E-REL-052 note, at visitors.login of the permission list data, read
+// from path, when visitors sign in through outside providers with the app's own keys. It cannot tell
+// whether the keys are set. It returns nil for data that is not one YAML document; Parse reports
+// that.
+func VisitorKeyNotes(path string, data []byte) []*errs.Error {
+	doc, err := yamldoc.Document(path, data)
+	if err != nil || len(doc.Content) == 0 {
+		return nil
+	}
+	login := value(value(doc.Content[0], "visitors"), "login")
+	var providers []string
+	for _, p := range seq(login) {
+		providers = append(providers, p.Value)
+	}
+	if len(providers) == 0 {
+		return nil
+	}
+	return []*errs.Error{errs.At(fmt.Sprintf("%s:%d", path, login.Line), "E-REL-052",
+		fmt.Sprintf("visitors sign in with the app's own keys of %s, which the app's owner or a security admin enters on the app's Sign-in page in the console",
+			strings.Join(providers, ", ")),
+		"ask the app's owner or a security admin to enter the keys on the app's Sign-in page in the console, for preview and for production; never ask for the secret in the chat")}
 }
 
 // eachSource returns the error of report for each data source of the permission list data, read

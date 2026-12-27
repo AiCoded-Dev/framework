@@ -705,6 +705,22 @@ func TestCheckClassNotes(t *testing.T) {
 	assert.Equal(t, []brief{{"calc", "E-MAN-026", yaml + ":6"}}, briefs(r.Apps[0].Notes))
 }
 
+func TestCheckNotesKeys(t *testing.T) {
+	requireGo(t)
+	root := tempRoot(t)
+	dir := pagesApp(t, root, "shop")
+	page, yaml := filepath.Join(dir, "pages", "index.html"), filepath.Join(dir, "aicoded.yaml")
+	write(t, page, strings.Replace(read(t, page), `role="*"`, `role="visitor"`, 1))
+	base := strings.Replace(read(t, yaml), `require: ["*"]`, "visitor: required", 1)
+	for login, want := range map[string][]brief{"[google]": {{"shop", "E-REL-052", yaml + ":5"}}, "aicoded": nil} {
+		write(t, yaml, strings.Replace(base, "internal: [everyone]", "public: true\nvisitors:\n  login: "+login, 1))
+		r, err := Run(t.Context(), root, Options{NoTests: true, FrameworkDir: checkout(t)})
+		require.NoError(t, err)
+		require.True(t, r.OK(), "%s: %v", login, r.Apps[0].Problems)
+		assert.Equal(t, want, briefs(r.Apps[0].Notes), login)
+	}
+}
+
 func TestCheckClassesOnAnOlderFramework(t *testing.T) {
 	requireGo(t)
 	root := tempRoot(t)

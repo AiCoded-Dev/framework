@@ -1,0 +1,22 @@
+# E-RUN-032: visitor login closed
+
+Visitors cannot sign in to this site now. A runner lets visitors in only while the platform says
+that the app's visitor login is open. It is closed when:
+
+- the platform's operator turned off `login: aicoded` for this app, for example because the site
+  misused it. The app's owner sees a notice on the app's page in the console;
+- the app has `login: [google]` and the keys of that client are missing, in production or in the
+  preview.
+
+Someone who starts to sign in sees this page. A visitors' page answers with it too, with status 403,
+and the request does not reach the app; the live pages of signed-in visitors close. A public page
+with `visitor="optional"` opens as for someone who is not signed in. Other public pages and
+employees' pages are not affected, and signing out still works. The visitors' accounts and roles
+stay. aicoded.cloud shows this page as well, when a site's visitor login or its public pages closed
+while someone was signing in through it.
+
+While all of the site's public pages are closed, visitors' pages answer
+[E-RUN-019](E-RUN-019.md) instead. See [access](../guides/access.md) and
+[the permission list](../guides/permission-list.md).
+
+**Fix:** as a visitor, try again later or write to the site's owner; as the app's owner, look at the app's page in the console: ask the platform's operator to turn the login on again, or enter the missing keys on the app's Sign-in page
