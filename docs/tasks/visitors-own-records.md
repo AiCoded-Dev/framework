@@ -378,10 +378,11 @@ them at `/admin`.
    <p id="no-requests" ssr:if="len(requests) == 0">No requests yet.</p>
    <table id="requests" ssr:else>
      <thead>
-       <tr><th>What</th><th>Details</th><th>From</th><th>Sent</th></tr>
+       <tr><th>Request</th><th>What</th><th>Details</th><th>From</th><th>Sent</th></tr>
      </thead>
      <tbody>
        <tr ssr:for="entry in requests" id="request-{{ entry.ID }}">
+         <td>{{ entry.ID }}</td>
          <td>{{ entry.Title }}</td>
          <td class="details">{{ entry.Details }}</td>
          <td>{{ entry.From() }}</td>
@@ -429,6 +430,28 @@ them at `/admin`.
    }
    ```
 
+   <!-- code: examples/repair-requests/pages/admin/dataprovider.go visitorOptions -->
+   ```go
+   // visitorOptions offers each visitor of requests, newest first, once, as they were in their latest
+   // request. The label ends with that request's number, which no visitor chooses: two visitors may
+   // have the same name and address.
+   func visitorOptions(requests []deps.Request) []form.SelectOptionElement[string] {
+   	var options []form.SelectOptionElement[string]
+   	seen := map[string]bool{}
+   	for _, r := range requests {
+   		if !seen[r.Visitor] {
+   			seen[r.Visitor] = true
+   			options = append(options, form.SelectOption[string]{Value: r.Visitor, Label: r.From() + ", request " + strconv.FormatInt(r.ID, 10)})
+   		}
+   	}
+   	return options
+   }
+   ```
+
+   The name and the address come from the visitor's own account, so two visitors can look exactly
+   alike. The label therefore ends with the number of the visitor's latest request, which the table
+   shows too and no visitor chooses, so that the role goes to the right one.
+
    <!-- code: examples/repair-requests/pages/admin/dataprovider.go DP.ProcessPriority -->
    ```go
    // ProcessPriority replaces the roles of the chosen visitor. An employee is signed in here, so the
@@ -438,7 +461,12 @@ them at `/admin`.
    	if f.Priority.GetValue() {
    		roles = []string{deps.Priority}
    	}
-   	if err := auth.SetVisitorRoles(ctx, f.Visitor.GetValue(), roles...); err != nil {
+   	err := auth.SetVisitorRoles(ctx, f.Visitor.GetValue(), roles...)
+   	if errors.Is(err, auth.ErrNoVisitor) {
+   		f.Visitor.SetError("This visitor's account no longer exists.")
+   		return nil
+   	}
+   	if err != nil {
    		return err
    	}
    	return web.Redirect("/admin")
@@ -446,7 +474,8 @@ them at `/admin`.
    ```
 
    `SetVisitorRoles` replaces all of the visitor's roles, so an app with several names each one the
-   visitor keeps. It fails for a visitor whose account was deleted (E-RUN-029).
+   visitor keeps. For a visitor whose account was deleted its error is `auth.ErrNoVisitor`
+   (E-RUN-029), and the form says so on its field.
 
 ## Check it
 

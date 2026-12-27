@@ -128,27 +128,34 @@ func (s *state) Write(w io.Writer) error {
 				return err
 			}
 //line index.html:22
-			if err := render.Text(w, entry.Title); err != nil {
+			if err := render.Text(w, entry.ID); err != nil {
 				return err
 			}
 			if _, err := io.WriteString(w, _html6); err != nil {
 				return err
 			}
 //line index.html:23
-			if err := render.Text(w, entry.Details); err != nil {
+			if err := render.Text(w, entry.Title); err != nil {
 				return err
 			}
 			if _, err := io.WriteString(w, _html7); err != nil {
 				return err
 			}
 //line index.html:24
-			if err := render.Text(w, entry.From()); err != nil {
+			if err := render.Text(w, entry.Details); err != nil {
 				return err
 			}
-			if _, err := io.WriteString(w, _html7); err != nil {
+			if _, err := io.WriteString(w, _html6); err != nil {
 				return err
 			}
 //line index.html:25
+			if err := render.Text(w, entry.From()); err != nil {
+				return err
+			}
+			if _, err := io.WriteString(w, _html6); err != nil {
+				return err
+			}
+//line index.html:26
 			if err := render.Text(w, entry.Created.Format("2006-01-02 15:04 UTC")); err != nil {
 				return err
 			}
@@ -182,7 +189,7 @@ func (s *state) Write(w io.Writer) error {
 			return err
 		}
 		{
-//line index.html:33
+//line index.html:34
 			input := form.Visitor
 			_ = input
 			if _, err := io.WriteString(w, _html14); err != nil {
@@ -201,12 +208,12 @@ func (s *state) Write(w io.Writer) error {
 		if _, err := io.WriteString(w, _html16); err != nil {
 			return err
 		}
-//line index.html:34
+//line index.html:35
 		if form.Visitor.HasError() {
 			if _, err := io.WriteString(w, _html17); err != nil {
 				return err
 			}
-//line index.html:34
+//line index.html:35
 			if err := render.Text(w, form.Visitor.GetError()); err != nil {
 				return err
 			}
@@ -218,7 +225,7 @@ func (s *state) Write(w io.Writer) error {
 			return err
 		}
 		{
-//line index.html:38
+//line index.html:39
 			input := form.Priority
 			_ = input
 			if _, err := io.WriteString(w, _html20); err != nil {
@@ -237,12 +244,12 @@ func (s *state) Write(w io.Writer) error {
 		if _, err := io.WriteString(w, _html16); err != nil {
 			return err
 		}
-//line index.html:39
+//line index.html:40
 		if form.Priority.HasError() {
 			if _, err := io.WriteString(w, _html21); err != nil {
 				return err
 			}
-//line index.html:39
+//line index.html:40
 			if err := render.Text(w, form.Priority.GetError()); err != nil {
 				return err
 			}
@@ -254,7 +261,7 @@ func (s *state) Write(w io.Writer) error {
 			return err
 		}
 	}
-//line route_gen.go:258
+//line route_gen.go:265
 	if _, err := io.WriteString(w, _html23); err != nil {
 		return err
 	}
@@ -265,11 +272,11 @@ const (
 	_html0  = "<!doctype html> <html lang=\"en\"> <head> <meta charset=\"utf-8\"> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> <title>Requests</title> "
 	_html1  = " </head> <body> <header><a href=\"/\">Repair workshop</a></header> <main> <h1>Requests</h1> "
 	_html2  = "<p id=\"no-requests\">No requests yet.</p>"
-	_html3  = "<table id=\"requests\"> <thead> <tr><th>What</th><th>Details</th><th>From</th><th>Sent</th></tr> </thead> <tbody> "
+	_html3  = "<table id=\"requests\"> <thead> <tr><th>Request</th><th>What</th><th>Details</th><th>From</th><th>Sent</th></tr> </thead> <tbody> "
 	_html4  = "<tr id=\"request-"
 	_html5  = "\"> <td>"
-	_html6  = "</td> <td class=\"details\">"
-	_html7  = "</td> <td>"
+	_html6  = "</td> <td>"
+	_html7  = "</td> <td class=\"details\">"
 	_html8  = "</td> </tr>"
 	_html9  = " </tbody> </table>"
 	_html10 = " <h2>Priority repairs</h2> "

@@ -209,7 +209,8 @@ the zero `SiteVisitor` when no one is signed in, on an employees' page, and on a
 `auth.SetVisitorRoles(ctx, visitorID, roles...)` replaces the visitor roles of one visitor. Call it
 with the `ctx` of a hook of an employees' page ([E-RUN-027](../errors/E-RUN-027.md)), with roles
 that `visitors` in `aicoded.yaml` declares ([E-RUN-028](../errors/E-RUN-028.md)) and the stored `ID`
-of a visitor of this app ([E-RUN-029](../errors/E-RUN-029.md)).
+of a visitor of this app. When no visitor has the ID, such as after the account was deleted, the
+error is `auth.ErrNoVisitor` for `errors.Is` ([E-RUN-029](../errors/E-RUN-029.md)).
 
 See [access](access.md).
 

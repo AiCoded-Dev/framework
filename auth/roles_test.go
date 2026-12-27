@@ -35,12 +35,22 @@ func TestSetVisitorRoles(t *testing.T) {
 	assert.Equal(t, []string{"beta", "premium"}, f.got.GetRoles())
 
 	f.err = connect.NewError(connect.CodePermissionDenied, errs.New("E-RUN-028", "no such role", "add it"))
-	assert.Equal(t, "E-RUN-028", errs.Code(auth.SetVisitorRoles(ctx, "vis_1", "gold")))
+	err := auth.SetVisitorRoles(ctx, "vis_1", "gold")
+	assert.Equal(t, "E-RUN-028", errs.Code(err))
+	require.NotErrorIs(t, err, auth.ErrNoVisitor)
+
+	gone := errs.New("E-RUN-029", "no such visitor", "pass the stored ID")
+	f.err = connect.NewError(connect.CodeNotFound, gone)
+	err = auth.SetVisitorRoles(ctx, "vis_1")
+	require.ErrorIs(t, err, auth.ErrNoVisitor)
+	assert.Equal(t, "E-RUN-029", errs.Code(err))
+	require.EqualError(t, err, gone.Error())
 
 	f.err = connect.NewError(connect.CodeUnavailable, nil)
-	err := auth.SetVisitorRoles(ctx, "vis_1")
+	err = auth.SetVisitorRoles(ctx, "vis_1")
 	assert.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
 	assert.Empty(t, errs.Code(err))
+	require.NotErrorIs(t, err, auth.ErrNoVisitor)
 
 	require.ErrorIs(t, auth.SetVisitorRoles(context.Background(), "vis_1"), runner.ErrNoRunner)
 }

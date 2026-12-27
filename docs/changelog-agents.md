@@ -25,8 +25,9 @@ Changes to the API that AI assistants build apps with. Newest first.
   pages. Store a visitor's records under `ID`; never look one up by the email address or put a
   unique key on it.
 - `auth.SetVisitorRoles(ctx, visitorID, roles...)` replaces a visitor's roles, only from an
-  employees' page (E-RUN-027), with declared roles (E-RUN-028), for a visitor of this app
-  (E-RUN-029).
+  employees' page (E-RUN-027), with declared roles (E-RUN-028), for a visitor of this app.
+  Its error is `auth.ErrNoVisitor` for `errors.Is` when the visitor has no account, such as after
+  it was deleted (E-RUN-029).
 - `aicoded dev` has test visitors at `/_aicoded/visitor/login`: `vis_test`, `vis_no-email` and one
   for each visitor role, `vis_role-<role>`. In a script, send the cookie
   `aicoded_dev_visitor=vis_test`. See `guides/dev`.

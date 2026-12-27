@@ -2,6 +2,8 @@ package admin
 
 import (
 	"context"
+	"errors"
+	"strconv"
 
 	"aicoded.dev/framework/auth"
 	"aicoded.dev/framework/web"
@@ -49,21 +51,27 @@ func (p *DP) ProcessPriority(ctx context.Context, _ *web.Request, _ web.Response
 	if f.Priority.GetValue() {
 		roles = []string{deps.Priority}
 	}
-	if err := auth.SetVisitorRoles(ctx, f.Visitor.GetValue(), roles...); err != nil {
+	err := auth.SetVisitorRoles(ctx, f.Visitor.GetValue(), roles...)
+	if errors.Is(err, auth.ErrNoVisitor) {
+		f.Visitor.SetError("This visitor's account no longer exists.")
+		return nil
+	}
+	if err != nil {
 		return err
 	}
 	return web.Redirect("/admin")
 }
 
-// visitorOptions offers each visitor of requests once, by ID, as they were in the first of their
-// requests.
+// visitorOptions offers each visitor of requests, newest first, once, as they were in their latest
+// request. The label ends with that request's number, which no visitor chooses: two visitors may
+// have the same name and address.
 func visitorOptions(requests []deps.Request) []form.SelectOptionElement[string] {
 	var options []form.SelectOptionElement[string]
 	seen := map[string]bool{}
 	for _, r := range requests {
 		if !seen[r.Visitor] {
 			seen[r.Visitor] = true
-			options = append(options, form.SelectOption[string]{Value: r.Visitor, Label: r.From()})
+			options = append(options, form.SelectOption[string]{Value: r.Visitor, Label: r.From() + ", request " + strconv.FormatInt(r.ID, 10)})
 		}
 	}
 	return options

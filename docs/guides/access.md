@@ -387,7 +387,9 @@ of the company login. Name it in `roles` under `visitors`, and ask for it with `
 ([E-RUN-031](../errors/E-RUN-031.md)), not the login.
 
 The app gives roles with `auth.SetVisitorRoles(ctx, visitorID, roles...)`, only while it serves an
-employees' page, so no visitor gives a role to themselves ([E-RUN-027](../errors/E-RUN-027.md)):
+employees' page. The runner checks that the call carries a token it issued to this app for an
+employee's request in the last 10 minutes, and refuses any other, such as a visitor's
+([E-RUN-027](../errors/E-RUN-027.md)):
 
 <!-- code: examples/repair-requests/pages/admin/dataprovider.go DP.ProcessPriority -->
 ```go
@@ -398,21 +400,31 @@ func (p *DP) ProcessPriority(ctx context.Context, _ *web.Request, _ web.Response
 	if f.Priority.GetValue() {
 		roles = []string{deps.Priority}
 	}
-	if err := auth.SetVisitorRoles(ctx, f.Visitor.GetValue(), roles...); err != nil {
+	err := auth.SetVisitorRoles(ctx, f.Visitor.GetValue(), roles...)
+	if errors.Is(err, auth.ErrNoVisitor) {
+		f.Visitor.SetError("This visitor's account no longer exists.")
+		return nil
+	}
+	if err != nil {
 		return err
 	}
 	return web.Redirect("/admin")
 }
 ```
 
+- That check stops mistakes, such as a call on a visitors' page. It is no guarantee against an app
+  that misuses it: any employees' page of the app can give any declared role to any visitor, so the
+  app itself decides who gets one. That is why a visitor role must never open data beyond the app's
+  own.
 - It replaces the visitor's roles: name every role they keep. With no roles they lose all of them.
-- `visitorID` is the `ID` the app stored when the visitor was signed in
-  ([E-RUN-029](../errors/E-RUN-029.md)), and each role is declared
-  ([E-RUN-028](../errors/E-RUN-028.md)). Nothing reads the roles of a visitor who is not the one
-  signed in: an app that must show them keeps a copy.
+- `visitorID` is the `ID` the app stored when the visitor was signed in. When that visitor has no
+  account any more, the error is `auth.ErrNoVisitor` for `errors.Is`
+  ([E-RUN-029](../errors/E-RUN-029.md)).
+- Each role is declared ([E-RUN-028](../errors/E-RUN-028.md)). Nothing reads the roles of a visitor
+  who is not the one signed in: an app that must show them keeps a copy.
 - The server that took the call applies the change at once, and closes the visitor's live pages.
-  Another server follows within 15 minutes, or 30 while the platform cannot be reached. So a visitor
-  role must never open data beyond the app's own.
+  Another server follows within 15 minutes, or 30 while the platform cannot be reached: a visitor
+  may keep a role they lost for that long.
 
 ### What holds as on public pages
 

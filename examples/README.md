@@ -203,11 +203,12 @@ under `visitors`, with one visitor role, `priority`.
 - An employee is not a visitor: frank opens `/admin`, and `/requests` asks him to sign in as a
   visitor.
 - The roles change only on `/admin`, where an employee is signed in: `auth.SetVisitorRoles` is
-  refused in a visitor's request.
+  refused in a visitor's request. Its form tells visitors with the same name and address apart by
+  the number of their latest request.
 
-Its tests check who may open a request, the form's checks and the text about a visitor without a
-runner, and the database code on the test database that `aicoded check` makes, as the other
-examples' tests do.
+Its tests check who may open a request, the form's checks, the text about a visitor and the choice
+of visitors without a runner, and the database code on the test database that `aicoded check` makes,
+as the other examples' tests do.
 
 ## Schema changes
 

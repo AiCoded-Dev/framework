@@ -8,6 +8,8 @@ import (
 	"github.com/chromedp/chromedp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"aicoded.dev/framework/internal/testmysql"
 )
 
 // asVisitor is the value of the persona cookie for a browser with no persona where the test visitor
@@ -83,6 +85,24 @@ func TestRepairRequests(t *testing.T) {
 	resp, _ = s.get(t, "frank", "/requests")
 	assert.Equal(t, http.StatusSeeOther, resp.StatusCode)
 	assert.Equal(t, "/_aicoded/visitor/login?return=%2Frequests", resp.Header.Get("Location"))
+}
+
+// The workshop's form says that a visitor whose account was deleted is gone.
+func TestRepairRequestsDeletedVisitor(t *testing.T) {
+	s := *startExamples(t)
+	s.app, s.onStop = "repair-requests", nil
+	_, err := testmysql.Admin(t).ExecContext(t.Context(), "INSERT INTO `ac-dev-repair-requests`.requests "+
+		"(visitor, name, email, email_verified, title, details, created) VALUES ('vis_gone', 'Ana', '', FALSE, 'Lamp', 'It flickers.', UTC_TIMESTAMP())")
+	require.NoError(t, err)
+	_, page := s.get(t, "frank", "/admin")
+	resp, page := s.post(t, "frank", "/admin", url.Values{
+		"_aicoded_form": {field(t, page, "_aicoded_form")},
+		"_aicoded_csrf": {field(t, page, "_aicoded_csrf")},
+		"visitor":       {"vis_gone"},
+		"priority":      {"true"},
+	})
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Contains(t, page, "This visitor&#39;s account no longer exists.")
 }
 
 // The link and the button of the home page sign a visitor in and out in Chrome.

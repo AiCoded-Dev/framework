@@ -15,10 +15,11 @@
 <p id="no-requests" ssr:if="len(requests) == 0">No requests yet.</p>
 <table id="requests" ssr:else>
   <thead>
-    <tr><th>What</th><th>Details</th><th>From</th><th>Sent</th></tr>
+    <tr><th>Request</th><th>What</th><th>Details</th><th>From</th><th>Sent</th></tr>
   </thead>
   <tbody>
     <tr ssr:for="entry in requests" id="request-{{ entry.ID }}">
+      <td>{{ entry.ID }}</td>
       <td>{{ entry.Title }}</td>
       <td class="details">{{ entry.Details }}</td>
       <td>{{ entry.From() }}</td>
