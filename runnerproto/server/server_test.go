@@ -65,6 +65,7 @@ func TestNewRefuses(t *testing.T) {
 		"secrets without Secrets":   func(o *Options) { o.Manifest.Settings = nil; o.Providers.Secrets = nil },
 		"settings without Secrets":  func(o *Options) { o.Manifest.Secrets, o.Manifest.Egress, o.Providers.Secrets = nil, nil, nil },
 		"egress without Outbound":   func(o *Options) { o.Providers.Outbound = nil },
+		"visitors without Visitors": func(o *Options) { o.Manifest.Visitors = &manifest.Visitors{}; o.Providers.Visitors = nil },
 		"Egress beyond the list":    func(o *Options) { o.Egress = []manifest.Egress{{Host: "evil.example"}} },
 		"Egress with another key":   func(o *Options) { o.Egress = []manifest.Egress{{Host: partner.Host, Secret: "token", Header: "X-Key"}} },
 		"a key not in secrets":      func(o *Options) { o.Manifest.Secrets = []string{"token"} },
@@ -132,9 +133,17 @@ func TestHelloVersions(t *testing.T) {
 		assert.Equal(t, "E-RUN-002", coded(t, err).Code, v)
 	}
 
+	require.NoError(t, sayHello(bare, 4), "protocol 4 without visitors")
+	visitors, _, _ := serveVisitors(t)
+	require.NoError(t, sayHello(visitors, 5))
+	err := sayHello(visitors, 4)
+	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	assert.Equal(t, "E-RUN-030", coded(t, err).Code, "protocol 4 has no visitors")
+	assert.Equal(t, "update aicoded.dev/framework to v0.26.0 or newer", coded(t, err).Fix)
+
 	c, _ := serve(t)
 	require.NoError(t, sayHello(c, 4))
-	err := sayHello(c, 3)
+	err = sayHello(c, 3)
 	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 	assert.Equal(t, "E-RUN-014", coded(t, err).Code, "protocol 3 has no outbound")
 	assert.Equal(t, "update aicoded.dev/framework to v0.10.0 or newer", coded(t, err).Fix)

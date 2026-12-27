@@ -111,10 +111,7 @@ func (r *Router) Call(ctx context.Context, caller manifest.Manifest, req *runner
 	now := time.Now()
 	var v *viewer.Claims
 	if req.GetViewer() != "" {
-		c, err := viewer.VerifyIssued([]ed25519.PublicKey{r.minter.Public()}, req.GetViewer(), caller.App, now, runnerproto.MaxForwardedTokenAge)
-		if err == nil && c.App {
-			err = errors.New("it is an app's token, not a viewer's")
-		}
+		c, err := verifyForwarded([]ed25519.PublicKey{r.minter.Public()}, req.GetViewer(), caller.App, now)
 		if err != nil {
 			return nil, refuse(connect.CodeUnauthenticated, errs.New("E-RPC-012",
 				fmt.Sprintf("%s forwarded a viewer token the runner does not accept: %v", caller.App, err),
@@ -149,6 +146,17 @@ func (r *Router) Call(ctx context.Context, caller manifest.Manifest, req *runner
 		return nil, passOn(err)
 	}
 	return &runnerv1.CallResponse{Payload: resp.Msg.GetPayload()}, nil
+}
+
+// verifyForwarded returns the claims of token, which app hands back to the runner. It refuses one
+// not issued to app with one of keys, one older than runnerproto.MaxForwardedTokenAge, and an
+// app's own.
+func verifyForwarded(keys []ed25519.PublicKey, token, app string, now time.Time) (viewer.Claims, error) {
+	c, err := viewer.VerifyIssued(keys, token, app, now, runnerproto.MaxForwardedTokenAge)
+	if err == nil && c.App {
+		err = errors.New("it is an app's token, not a viewer's")
+	}
+	return c, err
 }
 
 // callDeclared refuses, with E-RPC-008, a call of the app of caller to fn of app that

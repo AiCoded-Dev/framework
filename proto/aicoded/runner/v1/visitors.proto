@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package aicoded.runner.v1;
+
+option go_package = "aicoded.dev/framework/runnerproto/runnerv1;runnerv1";
+
+// VisitorsService changes the accounts of the visitors who signed in to the app through visitor
+// login. The runner refuses with PERMISSION_DENIED, or NOT_FOUND for a visitor who has no
+// account, and a coded message.
+service VisitorsService {
+  // SetRoles replaces the roles of a visitor's account, and returns once they are stored. No
+  // roles takes every role away.
+  rpc SetRoles(SetRolesRequest) returns (SetRolesResponse);
+}
+
+message SetRolesRequest {
+  // The viewer token of the request being served, which must be an employee's.
+  string viewer = 1;
+  // The id of the visitor's account.
+  string visitor_id = 2;
+  // The visitor roles, each one of visitors.roles in the app's permission list.
+  repeated string roles = 3;
+}
+
+message SetRolesResponse {}

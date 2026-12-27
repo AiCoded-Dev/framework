@@ -34,6 +34,8 @@
 //   - Name and Email are for showing, and either may be empty. Check EmailVerified before using
 //     Email for anything else: without it, the address may be someone else's.
 //   - HasRole asks for a visitor role, which is never a role of an employee.
+//   - [SetVisitorRoles] gives a visitor their roles, from an employees' page only. A visitor role
+//     must never open data beyond the app's own.
 //
 // Read more in the guide docs/guides/access.md and the task docs/tasks/ownership-check.md, which
 // aicoded explain and the aicoded.cloud MCP's howto print as guides/access and

@@ -21,6 +21,7 @@ type Session struct {
 	Mail     runnerv1connect.MailServiceClient
 	Rpc      runnerv1connect.RpcServiceClient
 	Outbound runnerv1connect.OutboundServiceClient
+	Visitors runnerv1connect.VisitorsServiceClient
 	Export   func(*runnerv1.Span) // never blocks
 }
 

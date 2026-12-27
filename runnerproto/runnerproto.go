@@ -5,10 +5,10 @@ package runnerproto
 import "time"
 
 // ProtocolVersion is the version of the app–runner protocol this framework speaks.
-const ProtocolVersion uint32 = 4
+const ProtocolVersion uint32 = 5
 
 // MinProtocolVersion is the oldest version of the protocol a runner of this framework serves:
-// protocol 3 lacks only outbound.
+// protocol 3 lacks outbound and the roles of visitors, and protocol 4 only the latter.
 const MinProtocolVersion uint32 = 3
 
 // MaxMessageBytes bounds one message on the runner socket: a runner refuses a larger request and
@@ -46,7 +46,8 @@ const (
 )
 
 // MaxForwardedTokenAge is how long after issuing a viewer token the runner still accepts it
-// back from the app, to call another app as that viewer: the lifetime of a live page connection.
+// back from the app, to call another app as that viewer or to change a visitor's roles: the
+// lifetime of a live page connection.
 const MaxForwardedTokenAge = 10 * time.Minute
 
 // The runner marks every refusal of a call between apps that it makes itself with the error

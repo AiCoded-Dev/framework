@@ -95,6 +95,7 @@ func TestConnectRunner(t *testing.T) {
 	assert.NotNil(t, c.session.Files)
 	assert.NotNil(t, c.session.Mail)
 	assert.NotNil(t, c.session.Rpc)
+	assert.NotNil(t, c.session.Visitors)
 
 	_, err = c.telemetry.Export(t.Context(), connect.NewRequest(&runnerv1.ExportRequest{Spans: []*runnerv1.Span{{Name: "boot"}}}))
 	require.NoError(t, err)

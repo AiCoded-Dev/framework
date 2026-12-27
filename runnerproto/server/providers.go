@@ -47,6 +47,9 @@ type Providers struct {
 	// OutboundLog is told of each of the app's requests to outside services. With nil, it is
 	// skipped.
 	OutboundLog OutboundRecorder
+	// Visitors keeps the accounts of the app's visitors. It must be set when the app declares
+	// visitors.
+	Visitors Visitors
 }
 
 // FileInfo describes a file or a folder in a store.
@@ -148,6 +151,15 @@ type Calls interface {
 // reaches the app as E-OUT-008, without its text.
 type Outbound interface {
 	Do(ctx context.Context, req *http.Request) (*http.Response, error)
+}
+
+// Visitors keeps the accounts of the visitors who signed in to an app through visitor login.
+type Visitors interface {
+	// SetRoles replaces the roles of the account id of this app and environment, and returns once
+	// they are stored. An id with no account there is ErrNoVisitor. The server calls it only for
+	// an employee's request, with a well-formed id and with roles that visitors.roles declares,
+	// sorted and each once; with none, the account loses its roles.
+	SetRoles(ctx context.Context, id string, roles []string) error
 }
 
 // OutboundRecorder is told of an app's requests to outside services, apart from the spans that

@@ -70,6 +70,7 @@ func connectRunner(ctx context.Context, dir string) (*conn, error) {
 		Mail:     runnerv1connect.NewMailServiceClient(hc, socket.BaseURL, opts...),
 		Rpc:      runnerv1connect.NewRpcServiceClient(hc, socket.BaseURL, opts...),
 		Outbound: runnerv1connect.NewOutboundServiceClient(hc, socket.BaseURL, opts...),
+		Visitors: runnerv1connect.NewVisitorsServiceClient(hc, socket.BaseURL, opts...),
 	}
 	c.shareSocket = h.GetAppSocketOpen()
 	return c, nil

@@ -410,6 +410,12 @@ whose data files it could not copy into the app's file store: a store that holds
 under a data file's name, uploads that returned other bytes than the file's sha256, and an upload
 that is gone.
 
+E-RUN-027, E-RUN-028 and E-RUN-029 refuse an app's change of a visitor's roles: one that no
+employee's request asks for, a visitor role the app does not declare, and a visitor with no account.
+
+E-RUN-030 refuses the start of an app built with a framework older than v0.26.0 whose permission
+list declares `visitors`.
+
 E-LOGIN-001 refuses to sign a person in to an app when the sign-in provider gives them an issuer or
 a subject of more than 255 characters, or an identity of more than 512 bytes joined.
 

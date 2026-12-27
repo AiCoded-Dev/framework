@@ -44,6 +44,7 @@ type fakes struct {
 	secrets   *fakeSecrets
 	telemetry *fakeTelemetry
 	outbound  *fakeOutbound
+	visitors  *fakeVisitors
 }
 
 func newFakes() *fakes {
@@ -54,11 +55,12 @@ func newFakes() *fakes {
 			settings: map[string]string{"greeting": "hi", "extra": "x"}},
 		telemetry: &fakeTelemetry{},
 		outbound:  &fakeOutbound{},
+		visitors:  &fakeVisitors{},
 	}
 }
 
 func (f *fakes) providers() Providers {
-	return Providers{Files: f.files, Mail: f.mail, Secrets: f.secrets, Telemetry: f.telemetry, Outbound: f.outbound}
+	return Providers{Files: f.files, Mail: f.mail, Secrets: f.secrets, Telemetry: f.telemetry, Outbound: f.outbound, Visitors: f.visitors}
 }
 
 // shortDir returns a new folder whose socket paths fit a Unix socket address.
@@ -87,26 +89,28 @@ func start(t *testing.T, opts Options) *Server {
 
 // clients talk to a server as its app does.
 type clients struct {
-	life    runnerv1connect.LifecycleServiceClient
-	secrets runnerv1connect.SecretsServiceClient
-	tel     runnerv1connect.TelemetryServiceClient
-	rpc     runnerv1connect.RpcServiceClient
-	files   runnerv1connect.FilesServiceClient
-	mail    runnerv1connect.MailServiceClient
-	out     runnerv1connect.OutboundServiceClient
+	life     runnerv1connect.LifecycleServiceClient
+	secrets  runnerv1connect.SecretsServiceClient
+	tel      runnerv1connect.TelemetryServiceClient
+	rpc      runnerv1connect.RpcServiceClient
+	files    runnerv1connect.FilesServiceClient
+	mail     runnerv1connect.MailServiceClient
+	out      runnerv1connect.OutboundServiceClient
+	visitors runnerv1connect.VisitorsServiceClient
 }
 
 func dial(dir string) clients {
 	hc := socket.Client(filepath.Join(dir, runnerproto.RunnerSocket))
 	o := connect.WithGRPC()
 	return clients{
-		life:    runnerv1connect.NewLifecycleServiceClient(hc, socket.BaseURL, o),
-		secrets: runnerv1connect.NewSecretsServiceClient(hc, socket.BaseURL, o),
-		tel:     runnerv1connect.NewTelemetryServiceClient(hc, socket.BaseURL, o),
-		rpc:     runnerv1connect.NewRpcServiceClient(hc, socket.BaseURL, o),
-		files:   runnerv1connect.NewFilesServiceClient(hc, socket.BaseURL, o),
-		mail:    runnerv1connect.NewMailServiceClient(hc, socket.BaseURL, o),
-		out:     runnerv1connect.NewOutboundServiceClient(hc, socket.BaseURL, o),
+		life:     runnerv1connect.NewLifecycleServiceClient(hc, socket.BaseURL, o),
+		secrets:  runnerv1connect.NewSecretsServiceClient(hc, socket.BaseURL, o),
+		tel:      runnerv1connect.NewTelemetryServiceClient(hc, socket.BaseURL, o),
+		rpc:      runnerv1connect.NewRpcServiceClient(hc, socket.BaseURL, o),
+		files:    runnerv1connect.NewFilesServiceClient(hc, socket.BaseURL, o),
+		mail:     runnerv1connect.NewMailServiceClient(hc, socket.BaseURL, o),
+		out:      runnerv1connect.NewOutboundServiceClient(hc, socket.BaseURL, o),
+		visitors: runnerv1connect.NewVisitorsServiceClient(hc, socket.BaseURL, o),
 	}
 }
 
@@ -349,6 +353,12 @@ func (f *fakeSecrets) set(name, value string) {
 }
 
 func (f *fakeSecrets) Settings() map[string]string { return f.settings }
+
+type fakeVisitors struct{ recorder }
+
+func (f *fakeVisitors) SetRoles(_ context.Context, id string, roles []string) error {
+	return f.record(append([]string{"set", id}, roles...)...)
+}
 
 type fakeTelemetry struct {
 	mu      sync.Mutex

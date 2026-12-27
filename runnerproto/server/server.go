@@ -157,6 +157,8 @@ func check(opts Options) error {
 		return errors.New("server: the app declares secrets or settings, and Providers.Secrets is nil")
 	case len(m.Egress) > 0 && p.Outbound == nil:
 		return errors.New("server: the app declares egress, and Providers.Outbound is nil")
+	case m.Visitors != nil && p.Visitors == nil:
+		return errors.New("server: the app declares visitors, and Providers.Visitors is nil")
 	case slices.ContainsFunc(opts.Egress, func(e manifest.Egress) bool { return !slices.Contains(m.Egress, e) }):
 		return errors.New("server: Options.Egress holds an entry that is not in the manifest's egress")
 	case slices.ContainsFunc(m.Egress, func(e manifest.Egress) bool { return e.Bound() && !slices.Contains(m.Secrets, e.Secret) }):
@@ -253,6 +255,7 @@ func (s *Server) handler() http.Handler {
 	mux.Handle(runnerv1connect.NewFilesServiceHandler(&fileService{stores: s.m.Stores(), files: s.providers.Files}, limit))
 	mux.Handle(runnerv1connect.NewMailServiceHandler(&mailService{email: s.m.Email, mail: s.providers.Mail}, limit))
 	mux.Handle(runnerv1connect.NewOutboundServiceHandler(s.outbound, limit))
+	mux.Handle(runnerv1connect.NewVisitorsServiceHandler(visitorsService{s}, limit))
 	return mux
 }
 
@@ -270,6 +273,11 @@ func (l lifecycleService) Hello(_ context.Context, req *connect.Request[runnerv1
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errs.New("E-RUN-014",
 			fmt.Sprintf("the app speaks runner protocol %d, which has no outbound, and its permission list declares egress", v),
 			"update aicoded.dev/framework to v0.10.0 or newer"))
+	}
+	if v < visitorsProtocol && s.m.Visitors != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errs.New("E-RUN-030",
+			fmt.Sprintf("the app speaks runner protocol %d, which has no visitor login, and its permission list declares visitors", v),
+			"update aicoded.dev/framework to v0.26.0 or newer"))
 	}
 	return connect.NewResponse(&runnerv1.HelloResponse{
 		App:           s.m.App,
