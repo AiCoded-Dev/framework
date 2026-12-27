@@ -100,6 +100,57 @@ func TestAccessMapPublicBelowRulelessLayout(t *testing.T) {
 	}, accessMap(rs), "a layout with no rule between public rules leaves the page below public; the routecases event app pins the mux to the same keys")
 }
 
+func TestAccessMapVisitors(t *testing.T) {
+	rs, err := discover(newApp(t, map[string]string{
+		"pages/index.html":                     doc(`<ssr:access role="public"/><ssr:content default="prices"/>`),
+		"pages/prices/index.html":              `<ssr:access role="public" visitor="optional"/>`,
+		"pages/account/index.html":             `<ssr:access role="visitor"/><ssr:content default="orders"/>`,
+		"pages/account/orders/index.html":      `<ssr:call name="count" in="int" out="int"/>`,
+		"pages/account/orders/n_id/index.html": `<ssr:access role="visitor" guard="true"/>`,
+		"pages/account/help/index.html":        `<ssr:content default="faq"/>`,
+		"pages/account/help/faq/index.html":    `<p>faq</p>`,
+		"pages/club/index.html":                `<ssr:access role="visitor" visitor-role="premium,basic,basic"/><ssr:content/>`,
+		"pages/club/bar/index.html":            `<ssr:access role="visitor" visitor-role="adult"/>`,
+		"pages/club/bar/top/index.html":        `<ssr:access role="visitor" visitor-role="basic,premium"/>`,
+		"pages/staff/index.html":               `<ssr:access role="staff"/>`,
+	}), noImages)
+	require.NoError(t, err)
+	mine := accessEntry{Visitor: "required"}
+	club := accessEntry{Visitor: "required", VisitorRoles: []string{"basic|premium"}}
+	bar := accessEntry{Visitor: "required", VisitorRoles: []string{"basic|premium", "adult"}}
+	assert.Equal(t, map[string]accessEntry{
+		"/":                    {Public: true},
+		"/prices":              {Public: true, Visitor: "optional"},
+		"/account":             mine,
+		"/account/orders":      {Visitor: "required", Calls: []string{"count"}},
+		"/account/orders/{id}": {Visitor: "required", Guard: true},
+		"/account/help":        mine,
+		"/account/help/faq":    mine,
+		"/club":                club,
+		"/club/bar":            bar,
+		"/club/bar/top":        bar,
+		"/staff":               {Require: []string{"staff"}},
+	}, accessMap(rs), "a visitors' layout has an entry for its own URL; a page without a rule inherits the visitors' one")
+}
+
+func TestAccessSectionVisitors(t *testing.T) {
+	section, err := accessSection(map[string]accessEntry{
+		"/club":   {Visitor: "required", VisitorRoles: []string{"basic|premium", "adult"}, Guard: true},
+		"/prices": {Public: true, Visitor: "optional"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, accessMarker+`
+access:
+  "/club":
+    visitor: required
+    visitor_roles: ["basic|premium", "adult"]
+    guard: true
+  "/prices":
+    public: true
+    visitor: optional
+`, string(section))
+}
+
 func TestAccessSectionIsSpliced(t *testing.T) {
 	section, err := accessSection(map[string]accessEntry{
 		"/":           {Require: []string{"*"}},

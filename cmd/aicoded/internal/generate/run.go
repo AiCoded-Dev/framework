@@ -3,6 +3,7 @@ package generate
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
@@ -37,8 +38,8 @@ type Result struct {
 	// files, the built assets and the snapshot of the functions the app serves, relative to the
 	// app folder, slash-separated and sorted. Every other file of the app is hand-written.
 	Files []string
-	// Warnings are the esbuild warnings and what is left in errorpage/ of an app without an error
-	// page, each "<file>:<line>: <text>".
+	// Warnings are the esbuild warnings, the pages that visitor="optional" keeps out of every
+	// cache, and what is left in errorpage/ of an app without an error page, each "<file>:<line>: <text>".
 	Warnings []string
 	// Routes lists every page and layout of the app, sorted by URL pattern.
 	Routes []RouteInfo
@@ -99,6 +100,11 @@ func (g *gen) run(opts Options) (Result, error) {
 	}
 	if g.errorPage == nil {
 		g.dropErrorPage()
+	}
+	for _, r := range routes {
+		if a := r.Template.Access(); a != nil && a.VisitorOptional {
+			g.warnings = append(g.warnings, fmt.Sprintf(`%s:%d: visitor="optional" keeps this page out of every cache`, templateFile(r.Path), a.Line))
+		}
 	}
 	if err := g.plan(routes); err != nil {
 		return Result{}, err

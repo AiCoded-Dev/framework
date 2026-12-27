@@ -70,6 +70,8 @@
             "staff"
           ],
           "public": false,
+          "visitor": "",
+          "visitor_roles": [],
           "guard": false,
           "guard_at": "",
           "shared": false,
@@ -86,6 +88,8 @@
             "staff"
           ],
           "public": false,
+          "visitor": "",
+          "visitor_roles": [],
           "guard": false,
           "guard_at": "",
           "shared": false,
@@ -102,6 +106,8 @@
             "staff"
           ],
           "public": false,
+          "visitor": "",
+          "visitor_roles": [],
           "guard": false,
           "guard_at": "",
           "shared": false,
@@ -150,6 +156,8 @@
             "staff"
           ],
           "public": false,
+          "visitor": "",
+          "visitor_roles": [],
           "guard": true,
           "guard_at": "/tickets/{id}",
           "shared": false,
@@ -171,6 +179,8 @@
             "staff"
           ],
           "public": false,
+          "visitor": "",
+          "visitor_roles": [],
           "guard": true,
           "guard_at": "/tickets/{id}/edit",
           "shared": false,
@@ -213,6 +223,8 @@
             "hotel-ops"
           ],
           "public": false,
+          "visitor": "",
+          "visitor_roles": [],
           "guard": true,
           "guard_at": "/tickets/{id}",
           "shared": false,

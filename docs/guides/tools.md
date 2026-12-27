@@ -214,16 +214,19 @@ internet may open, prints `public audience: anyone on the internet` after `audie
 `--json` has `"error_page": true`.
 
 `--json` prints the same summary as JSON, and the delivery pipeline builds its simulated attacks
-from it. Each app's `pages` hold what the lines above show, with no `require` on a public page,
-and its `routes` list every page and layout, sorted by path:
+from it. Each app's `pages` hold what the lines above show, with no `require` on a public page or
+a visitors' page, and its `routes` list every page and layout, sorted by path:
 
 - `path` and `require`, as the `access` section of the permission list writes them, with an
-  empty `require` on a public page;
+  empty `require` on a public page and on a visitors' page;
 - `public`: `true` for a public page or layout, whose own rule and every rule above it are
   `role="public"`;
+- `visitor`: `"required"` for a visitors' page or layout, `"optional"` for a public page with
+  `visitor="optional"`, and `""` for any other; `visitor_roles`, the visitor roles the page asks
+  for, as the `access` section writes them;
 - `template`, the route's `index.html` in the app folder;
 - `layout`: `true` for a layout with pages below it, which only redirects to one of them and has
-  no entry in the `access` section unless it is public;
+  no entry in the `access` section unless it is public or for visitors;
 - `params`, the parameters of the URL in path order, each with its `name` and a `kind` of
   `number` (an `n_` folder) or `string` (an `s_` folder);
 - `guard`: `true` when a `Guard` runs on the path; `guard_at` is the path of the route whose

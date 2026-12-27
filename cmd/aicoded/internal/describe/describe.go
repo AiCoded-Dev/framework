@@ -124,16 +124,19 @@ type Binding struct {
 }
 
 // Page is one page of the access section: its path, the role rules a viewer must meet or, for a
-// public page, that anyone on the internet may open it, whether a Guard on its path decides who
-// sees each record, whether everyone the rules admit may see every record, and the page calls it
-// makes.
+// public page, that anyone on the internet may open it, whether it is only for signed-in visitors
+// ("required") or is public and learns who the visitor is ("optional"), the visitor role rules a
+// visitor must meet, whether a Guard on its path decides who sees each record, whether everyone the
+// rules admit may see every record, and the page calls it makes.
 type Page struct {
-	Path    string   `json:"path"`
-	Require []string `json:"require,omitempty"`
-	Public  bool     `json:"public,omitempty"`
-	Guard   bool     `json:"guard,omitempty"`
-	Shared  bool     `json:"shared,omitempty"`
-	Calls   []string `json:"calls,omitempty"`
+	Path         string   `json:"path"`
+	Require      []string `json:"require,omitempty"`
+	Public       bool     `json:"public,omitempty"`
+	Visitor      string   `json:"visitor,omitempty"`
+	VisitorRoles []string `json:"visitor_roles,omitempty"`
+	Guard        bool     `json:"guard,omitempty"`
+	Shared       bool     `json:"shared,omitempty"`
+	Calls        []string `json:"calls,omitempty"`
 }
 
 // Serve is one function the app serves other apps.
@@ -286,7 +289,8 @@ func describeApp(ctx context.Context, a workspace.App, names map[string]string) 
 	}
 	for _, path := range slices.Sorted(maps.Keys(m.Access)) {
 		access := m.Access[path]
-		d.Pages = append(d.Pages, Page{Path: path, Require: access.Require, Public: access.Public, Guard: access.Guard, Shared: access.Shared, Calls: access.Calls})
+		d.Pages = append(d.Pages, Page{Path: path, Require: access.Require, Public: access.Public,
+			Visitor: access.Visitor, VisitorRoles: access.VisitorRoles, Guard: access.Guard, Shared: access.Shared, Calls: access.Calls})
 	}
 	for _, name := range slices.Sorted(maps.Keys(m.Services.Serves)) {
 		serve := m.Services.Serves[name]

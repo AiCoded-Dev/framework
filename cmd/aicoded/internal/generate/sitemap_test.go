@@ -41,7 +41,7 @@ func TestSitemap(t *testing.T) {
 	require.NoError(t, err)
 	golden(t, []byte(readFile(t, dir, "pages/handler_gen.go")), "handler_sitemap_gen.go.golden")
 	assert.Contains(t, readFile(t, dir, "aicoded.yaml"), "  \"/sitemap.xml\":\n    public: true\n")
-	assert.Contains(t, res.Routes, RouteInfo{Path: manifest.SitemapPath, Params: noParams, Require: []string{}, Public: true, Calls: noCalls, Forms: noForms})
+	assert.Contains(t, res.Routes, RouteInfo{Path: manifest.SitemapPath, Params: noParams, Require: []string{}, Public: true, VisitorRoles: noRoles, Calls: noCalls, Forms: noForms})
 	goVet(t, dir)
 }
 

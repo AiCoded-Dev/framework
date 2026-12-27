@@ -49,13 +49,30 @@ var (
 // Access is a template's <ssr:access> rule: the viewer needs one of Roles, "*" admits every
 // viewer, Guard declares the route's Guard method, and Shared says that every viewer the rules
 // admit may see every record of the route and of the routes below it. Public is role="public",
-// which opens the route to anyone on the internet and has no Roles. Line is the line of the tag.
+// which opens the route to anyone on the internet and has no Roles, and VisitorOptional is
+// visitor="optional" next to it: the page learns who a signed-in visitor is. Visitor is
+// role="visitor", which admits only signed-in visitors and has no Roles; with VisitorRoles, the
+// roles of visitor-role, the visitor needs one of them. Line is the line of the tag.
 type Access struct {
-	Roles  []string
-	Guard  bool
-	Shared bool
-	Public bool
-	Line   int
+	Roles           []string
+	Guard           bool
+	Shared          bool
+	Public          bool
+	VisitorOptional bool
+	Visitor         bool
+	VisitorRoles    []string
+	Line            int
+}
+
+// Role returns the role attribute of the rule: its roles joined by ",", "public" or "visitor".
+func (a *Access) Role() string {
+	switch {
+	case a.Public:
+		return "public"
+	case a.Visitor:
+		return "visitor"
+	}
+	return strings.Join(a.Roles, ",")
 }
 
 // Call is an <ssr:call>: a function of the page that its script may call. In and Out are the
@@ -478,7 +495,8 @@ func (p *parser) nesting() string {
 }
 
 // accessTag reads the template's one <ssr:access role="a,b" guard="true"/>,
-// <ssr:access role="a,b" shared="true"/> or <ssr:access role="public"/>. It renders nothing.
+// <ssr:access role="a,b" shared="true"/>, <ssr:access role="public" visitor="optional"/> or
+// <ssr:access role="visitor" visitor-role="a,b" guard="true"/>. It renders nothing.
 func (p *parser) accessTag(attrs []tagAttr) error {
 	if in := p.nesting(); in != "" {
 		return p.fail("E-GEN-031", "<ssr:access> is inside %s; the rule always applies, so it must not be nested", in)
@@ -488,10 +506,15 @@ func (p *parser) accessTag(attrs []tagAttr) error {
 	}
 	a := &Access{Line: p.line}
 	role := ""
+	var visitor, visitorRole *string
 	for _, at := range attrs {
 		switch at.name {
 		case "role":
 			role = at.value
+		case "visitor":
+			visitor = &at.value
+		case "visitor-role":
+			visitorRole = &at.value
 		case "guard":
 			if at.value != "true" {
 				return p.fail("E-GEN-031", `<ssr:access> has guard=%q; write guard="true" or leave it out`, at.value)
@@ -506,7 +529,14 @@ func (p *parser) accessTag(attrs []tagAttr) error {
 			return p.fail("E-GEN-031", "<ssr:access> has the attribute %s", at.name)
 		}
 	}
-	if strings.TrimSpace(role) == "" {
+	switch only := strings.TrimSpace(role); {
+	case visitorRole != nil && only != "visitor":
+		return p.fail("E-GEN-061", `<ssr:access> has visitor-role=%q without role="visitor"`, *visitorRole)
+	case visitor != nil && *visitor != "optional":
+		return p.fail("E-GEN-061", `<ssr:access> has visitor=%q; the only value is "optional"`, *visitor)
+	case visitor != nil && only != "public":
+		return p.fail("E-GEN-061", `<ssr:access> has visitor="optional" without role="public"`)
+	case only == "":
 		return p.fail("E-GEN-031", "<ssr:access> has no role")
 	}
 	for r := range strings.SplitSeq(role, ",") {
@@ -516,11 +546,26 @@ func (p *parser) accessTag(attrs []tagAttr) error {
 		}
 		a.Roles = append(a.Roles, r)
 	}
+	if slices.Contains(a.Roles, "visitor") {
+		if len(a.Roles) > 1 {
+			return p.fail("E-GEN-061", `role=%q: "visitor" means signed-in visitors, who have no employees' role, so it stands alone`, role)
+		}
+		a.Roles, a.Visitor = nil, true
+	}
+	if visitorRole != nil {
+		for r := range strings.SplitSeq(*visitorRole, ",") {
+			r = strings.TrimSpace(r)
+			if !roleName.MatchString(r) || r == "public" || r == "visitor" {
+				return p.fail("E-GEN-061", "visitor role %q is reserved or is not a lower-case name", r)
+			}
+			a.VisitorRoles = append(a.VisitorRoles, r)
+		}
+	}
 	if slices.Contains(a.Roles, "public") {
 		if len(a.Roles) > 1 || a.Guard || a.Shared {
 			return p.fail("E-GEN-056", `role=%q: "public" opens the page to anyone on the internet, so it stands alone, without other roles, guard="true" or shared="true"`, role)
 		}
-		a.Roles, a.Public = nil, true
+		a.Roles, a.Public, a.VisitorOptional = nil, true, visitor != nil
 	}
 	if len(a.Roles) > 1 && slices.Contains(a.Roles, "*") {
 		return p.fail("E-GEN-031", `role %q: "*" admits every viewer, so it stands alone`, role)

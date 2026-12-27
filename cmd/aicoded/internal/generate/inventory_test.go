@@ -10,6 +10,7 @@ import (
 var (
 	noParams = []ParamInfo{}
 	noCalls  = []string{}
+	noRoles  = []string{}
 	noForms  = []FormInfo{}
 )
 
@@ -28,18 +29,18 @@ func TestInventoryAccess(t *testing.T) {
 	id := []ParamInfo{{Name: "id", Kind: "number"}}
 	login := []ParamInfo{{Name: "login", Kind: "string"}}
 	assert.Equal(t, []RouteInfo{
-		{Path: "/", Template: "pages/index.html", Layout: true, Params: noParams, Require: staff, Calls: noCalls, Forms: noForms},
-		{Path: "/trips/report", Template: "pages/trips/report/index.html", Params: noParams, Require: staff, Calls: noCalls, Forms: noForms},
+		{Path: "/", Template: "pages/index.html", Layout: true, Params: noParams, Require: staff, VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
+		{Path: "/trips/report", Template: "pages/trips/report/index.html", Params: noParams, Require: staff, VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
 		{Path: "/trips/{id}", Template: "pages/trips/n_id/index.html", Params: id, Require: staff,
-			Guard: true, GuardAt: "/trips/{id}", Calls: noCalls, Forms: noForms},
+			Guard: true, GuardAt: "/trips/{id}", VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
 		{Path: "/trips/{id}/close", Template: "pages/trips/n_id/close/index.html", Params: id, Require: []string{"staff", "ops"},
-			Guard: true, GuardAt: "/trips/{id}", Calls: noCalls, Forms: noForms},
+			Guard: true, GuardAt: "/trips/{id}", VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
 		{Path: "/users/{login}", Template: "pages/users/s_login/index.html", Layout: true, Params: login, Require: staff,
-			Shared: true, Calls: noCalls, Forms: noForms},
+			Shared: true, VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
 		{Path: "/users/{login}/contacts", Template: "pages/users/s_login/contacts/index.html", Params: login, Require: staff,
-			Guard: true, GuardAt: "/users/{login}/contacts", Calls: noCalls, Forms: noForms},
+			Guard: true, GuardAt: "/users/{login}/contacts", VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
 		{Path: "/users/{login}/info", Template: "pages/users/s_login/info/index.html", Params: login, Require: staff,
-			Shared: true, Calls: noCalls, Forms: noForms},
+			Shared: true, VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
 	}, inventory(rs, false), "sorted by pattern; a Guard above counts; a page with its own Guard under a shared layout is not shared")
 }
 
@@ -58,8 +59,8 @@ func TestInventoryLiveAndForms(t *testing.T) {
 	require.NoError(t, err)
 	all := []string{"*"}
 	assert.Equal(t, []RouteInfo{
-		{Path: "/", Template: "pages/index.html", Layout: true, Params: noParams, Require: all, Calls: noCalls, Forms: noForms},
-		{Path: "/add", Template: "pages/add/index.html", Params: noParams, Require: all, Calls: noCalls, Forms: []FormInfo{
+		{Path: "/", Template: "pages/index.html", Layout: true, Params: noParams, Require: all, VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
+		{Path: "/add", Template: "pages/add/index.html", Params: noParams, Require: all, VisitorRoles: noRoles, Calls: noCalls, Forms: []FormInfo{
 			{Name: "add", Fields: []FieldInfo{
 				{Name: "title", Kind: "input", GoType: "string", Required: true},
 				{Name: "age", Kind: "input", GoType: "uint8"},
@@ -69,10 +70,10 @@ func TestInventoryLiveAndForms(t *testing.T) {
 			}},
 			{Name: "remove", Fields: []FieldInfo{}},
 		}},
-		{Path: "/board", Template: "pages/board/index.html", Layout: true, Params: noParams, Require: all, Live: true, Calls: noCalls, Forms: noForms},
-		{Path: "/board/notes", Template: "pages/board/notes/index.html", Params: noParams, Require: all, Live: true, Calls: noCalls, Forms: noForms},
-		{Path: "/chat", Template: "pages/chat/index.html", Params: noParams, Require: all, Live: true, Calls: []string{"send"}, Forms: noForms},
-		{Path: "/frame", Template: "pages/frame/index.html", Params: noParams, Require: all, Calls: noCalls, Forms: noForms},
+		{Path: "/board", Template: "pages/board/index.html", Layout: true, Params: noParams, Require: all, Live: true, VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
+		{Path: "/board/notes", Template: "pages/board/notes/index.html", Params: noParams, Require: all, Live: true, VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
+		{Path: "/chat", Template: "pages/chat/index.html", Params: noParams, Require: all, Live: true, VisitorRoles: noRoles, Calls: []string{"send"}, Forms: noForms},
+		{Path: "/frame", Template: "pages/frame/index.html", Params: noParams, Require: all, VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
 	}, inventory(rs, false), "a page under a live layout opens a live connection too; a layout with no pages below is a page")
 }
 
@@ -85,18 +86,33 @@ func TestInventoryPublic(t *testing.T) {
 	}), noImages)
 	require.NoError(t, err)
 	assert.Equal(t, []RouteInfo{
-		{Path: "/", Template: "pages/index.html", Layout: true, Params: noParams, Require: []string{}, Public: true, Calls: noCalls, Forms: noForms},
-		{Path: "/admin", Template: "pages/admin/index.html", Params: noParams, Require: []string{"organisers"}, Calls: noCalls, Forms: noForms},
-		{Path: "/events", Template: "pages/events/index.html", Params: noParams, Require: []string{}, Public: true, Calls: noCalls, Forms: noForms},
-		{Path: "/staff", Template: "pages/staff/index.html", Params: noParams, Require: []string{"*"}, Calls: noCalls, Forms: noForms},
+		{Path: "/", Template: "pages/index.html", Layout: true, Params: noParams, Require: []string{}, Public: true, VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
+		{Path: "/admin", Template: "pages/admin/index.html", Params: noParams, Require: []string{"organisers"}, VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
+		{Path: "/events", Template: "pages/events/index.html", Params: noParams, Require: []string{}, Public: true, VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
+		{Path: "/staff", Template: "pages/staff/index.html", Params: noParams, Require: []string{"*"}, VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
 	}, inventory(rs, false), "a public page and layout say so and require nothing; a page below a public layout without a rule of its own is for any signed-in viewer")
+}
+
+func TestInventoryVisitors(t *testing.T) {
+	rs, err := discover(newApp(t, map[string]string{
+		"pages/index.html":           `<ssr:access role="public" visitor="optional"/>`,
+		"pages/account/index.html":   `<ssr:access role="visitor"/><ssr:content/>`,
+		"pages/account/a/index.html": `<ssr:access role="visitor" visitor-role="premium"/>`,
+	}), noImages)
+	require.NoError(t, err)
+	none := []string{}
+	assert.Equal(t, []RouteInfo{
+		{Path: "/", Template: "pages/index.html", Params: noParams, Require: none, Public: true, Visitor: "optional", VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
+		{Path: "/account", Template: "pages/account/index.html", Layout: true, Params: noParams, Require: none, Visitor: "required", VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
+		{Path: "/account/a", Template: "pages/account/a/index.html", Params: noParams, Require: none, Visitor: "required", VisitorRoles: []string{"premium"}, Calls: noCalls, Forms: noForms},
+	}, inventory(rs, false))
 }
 
 func TestInventorySitemap(t *testing.T) {
 	rs, err := discover(newApp(t, map[string]string{"pages/index.html": `<ssr:access role="public"/>`}), noImages)
 	require.NoError(t, err)
 	assert.Equal(t, []RouteInfo{
-		{Path: "/", Template: "pages/index.html", Params: noParams, Require: []string{}, Public: true, Calls: noCalls, Forms: noForms},
-		{Path: "/sitemap.xml", Params: noParams, Require: []string{}, Public: true, Calls: noCalls, Forms: noForms},
+		{Path: "/", Template: "pages/index.html", Params: noParams, Require: []string{}, Public: true, VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
+		{Path: "/sitemap.xml", Params: noParams, Require: []string{}, Public: true, VisitorRoles: noRoles, Calls: noCalls, Forms: noForms},
 	}, inventory(rs, true), "the sitemap is public and has no template")
 }

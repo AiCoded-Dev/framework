@@ -121,6 +121,14 @@ func (g *gen) route(r *Route) ([]byte, error) {
 	switch {
 	case access != nil && access.Public:
 		b.WriteString("Public: true")
+		if access.VisitorOptional {
+			b.WriteString(", VisitorOptional: true")
+		}
+	case access != nil && access.Visitor:
+		b.WriteString("Visitor: true")
+		if len(access.VisitorRoles) > 0 {
+			b.WriteString(", VisitorRoles: []string{" + quoteAll(access.VisitorRoles) + "}")
+		}
 	case access != nil:
 		b.WriteString("Roles: []string{" + quoteAll(access.Roles) + "}")
 	}
@@ -263,8 +271,12 @@ type hook struct {
 func hooks(t *template.Template) []hook {
 	var hs []hook
 	if a := t.Access(); a != nil && a.Guard {
+		who := "viewer"
+		if a.Visitor {
+			who = "visitor"
+		}
 		hs = append(hs, hook{sig: "Guard(ctx context.Context, r *web.Request) error",
-			doc: "Guard refuses every viewer until it checks the viewer's access to what this page shows.", stub: "return web.Forbidden()"})
+			doc: "Guard refuses every " + who + " until it checks the " + who + "'s access to what this page shows.", stub: "return web.Forbidden()"})
 	}
 	hs = append(hs, hook{sig: "Data(ctx context.Context, r *web.Request, w web.ResponseWriter, data *RouteData) error",
 		doc: "Data fills the variables the template declares.", stub: "return nil"})

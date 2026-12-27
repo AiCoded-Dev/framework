@@ -89,6 +89,9 @@ func roleRule(value string) (string, error) {
 		if r == "public" {
 			return "", errors.New(`role "public" is reserved for public pages, and nobody may call an app's functions without a viewer's role; name a role of the company login, or write apps=true`)
 		}
+		if r == "visitor" {
+			return "", errors.New(`role "visitor" is reserved for visitors' pages, and a visitor never reaches another app; name a role of the company login, or write apps=true`)
+		}
 	}
 	if len(roles) > 1 && slices.Contains(roles, "*") {
 		return "", fmt.Errorf(`role=%s: "*" admits every viewer, so it stands alone`, value)

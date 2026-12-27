@@ -191,6 +191,16 @@ func Pong(ctx context.Context, in GetOut) (GetOut, error) { return in, nil }
 	assert.Equal(t, before.Types, after.Types, "no field is renumbered")
 }
 
+func TestOptionalWarns(t *testing.T) {
+	app := newApp(t, map[string]string{
+		"pages/index.html":        doc(`<ssr:access role="public"/><ssr:content default="prices"/>`),
+		"pages/prices/index.html": `<ssr:access role="public" visitor="optional"/>`,
+	})
+	res, err := Run(app.Dir, Options{})
+	require.NoError(t, err)
+	assert.Equal(t, []string{`pages/prices/index.html:1: visitor="optional" keeps this page out of every cache`}, res.Warnings)
+}
+
 func TestRunWarnings(t *testing.T) {
 	app := newApp(t, map[string]string{
 		"pages/index.html": doc(`<head><ssr:access role="*"/><ssr:assets/></head><body></body>`),

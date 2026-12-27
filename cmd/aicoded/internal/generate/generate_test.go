@@ -250,6 +250,16 @@ func TestRouteAccessPublic(t *testing.T) {
 	assert.Contains(t, routeCode(t, `<ssr:access role="public"/>`), "return web.Access{Public: true} }")
 }
 
+func TestRouteAccessVisitors(t *testing.T) {
+	for tag, want := range map[string]string{
+		`role="visitor"`: "Visitor: true",
+		`role="visitor" visitor-role="premium,basic"`: `Visitor: true, VisitorRoles: []string{"premium", "basic"}`,
+		`role="public" visitor="optional"`:            "Public: true, VisitorOptional: true",
+	} {
+		assert.Contains(t, routeCode(t, "<ssr:access "+tag+"/>"), "return web.Access{"+want+"}", tag)
+	}
+}
+
 func TestRouteGuard(t *testing.T) {
 	code := routeCode(t, `<ssr:access role="*" guard="true"/>`)
 	assert.Contains(t, code, "\tGuard(ctx context.Context, r *web.Request) error\n")
@@ -380,6 +390,12 @@ func TestStubHooks(t *testing.T) {
 	} {
 		assert.Contains(t, stub, want)
 	}
+}
+
+func TestStubGuardOfVisitorsPage(t *testing.T) {
+	g := built(t, map[string]string{"pages/index.html": doc(`<ssr:access role="visitor" guard="true"/>`)})
+	assert.Contains(t, string(g.stubs["pages/dataprovider.go"]),
+		"// Guard refuses every visitor until it checks the visitor's access to what this page shows.\n")
 }
 
 func TestStubWithoutDeps(t *testing.T) {

@@ -71,6 +71,13 @@ Public pages use these generator codes:
 - E-GEN-056: `role="public"` with another role, `guard="true"` or `shared="true"`.
 - E-GEN-057: `role="public"` below a template whose rule is not public.
 
+Visitors' pages use these generator codes:
+
+- E-GEN-061: `visitor` with another role, or `visitor-role` or `visitor="optional"` where it means
+  nothing.
+- E-GEN-062: a rule for visitors and a rule for employees on one path.
+- E-GEN-063: `visitor="optional"` on a layout with pages below it.
+
 Downloads, root files and the app's error page use these codes:
 
 - E-WEB-008 to E-WEB-010: `web.Download` with a name that is not a file name, with more than

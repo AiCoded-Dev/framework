@@ -16,16 +16,22 @@ type RouteInfo struct {
 	// Template is the route's template, relative to the app folder.
 	Template string `json:"template"`
 	// Layout tells a layout with pages below it, which only redirects to one of them and has no
-	// entry in the access section unless it is public.
+	// entry in the access section unless it is public or for visitors.
 	Layout bool `json:"layout"`
 	// Params are the parameters of the URL, in path order.
 	Params []ParamInfo `json:"params"`
 	// Require holds the role rules a viewer must meet, as the access section writes them; it is
-	// empty on a public path.
+	// empty on a public path and on a visitors' one.
 	Require []string `json:"require"`
 	// Public tells whether anyone on the internet may open the route without signing in: its own
 	// rule is role="public", and so is every rule above it.
 	Public bool `json:"public"`
+	// Visitor is "required" when only a signed-in visitor may open the route, "optional" when a
+	// public page learns who the visitor is, and "" otherwise.
+	Visitor string `json:"visitor"`
+	// VisitorRoles holds the visitor role rules a visitor must meet, as the access section writes
+	// them.
+	VisitorRoles []string `json:"visitor_roles"`
 	// Guard tells whether a Guard runs on the path, and GuardAt is the path of the route whose
 	// template declares the nearest one, or "".
 	Guard   bool   `json:"guard"`
@@ -81,17 +87,19 @@ func inventory(routes []*Route, sitemap bool) []RouteInfo {
 	for _, r := range routes {
 		e := accessOf(r, byPath)
 		info := RouteInfo{
-			Path:     pattern(r.Path),
-			Template: templateFile(r.Path),
-			Layout:   redirects(r, byPath),
-			Params:   []ParamInfo{},
-			Require:  append([]string{}, e.Require...),
-			Public:   e.Public,
-			Guard:    e.Guard,
-			GuardAt:  guardAt(r.Path, byPath),
-			Shared:   e.Shared,
-			Calls:    []string{},
-			Forms:    []FormInfo{},
+			Path:         pattern(r.Path),
+			Template:     templateFile(r.Path),
+			Layout:       redirects(r, byPath),
+			Params:       []ParamInfo{},
+			Require:      append([]string{}, e.Require...),
+			Public:       e.Public,
+			Visitor:      e.Visitor,
+			VisitorRoles: append([]string{}, e.VisitorRoles...),
+			Guard:        e.Guard,
+			GuardAt:      guardAt(r.Path, byPath),
+			Shared:       e.Shared,
+			Calls:        []string{},
+			Forms:        []FormInfo{},
 		}
 		for _, seg := range segments(r.Path) {
 			if isParam(seg) {
@@ -118,7 +126,7 @@ func inventory(routes []*Route, sitemap bool) []RouteInfo {
 		out = append(out, info)
 	}
 	if sitemap {
-		out = append(out, RouteInfo{Path: manifest.SitemapPath, Params: []ParamInfo{}, Require: []string{}, Public: true,
+		out = append(out, RouteInfo{Path: manifest.SitemapPath, Params: []ParamInfo{}, Require: []string{}, Public: true, VisitorRoles: []string{},
 			Calls: []string{}, Forms: []FormInfo{}})
 	}
 	slices.SortFunc(out, func(a, b RouteInfo) int { return strings.Compare(a.Path, b.Path) })

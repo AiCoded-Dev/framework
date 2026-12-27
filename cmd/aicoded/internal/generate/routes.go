@@ -32,7 +32,8 @@ var reservedFolders = map[string]bool{"__ws": true, "_aicoded": true}
 
 // discover finds the routes under the app's pages/ folder, sorted by path. It refuses reserved
 // folder names, folders Go tools skip, a page with no access rule on its path, an access rule
-// that adds nothing to a rule above it, role="public" below a rule that is not, a route with a
+// that adds nothing to a rule above it, role="public" below a rule that is not, rules for
+// visitors and for employees on one path, visitor="optional" on a layout, a route with a
 // parameter in its URL that does not say whose records it shows, shared="true" where it means
 // nothing, a Guard method the route does not declare, a default page that is not a page below
 // its layout, two parameter folders in one folder, folder names Go code cannot use, two pages
@@ -107,6 +108,12 @@ func discover(app App, image func(routeDir, src string) (string, error)) ([]*Rou
 			diags = append(diags, e)
 		}
 		if e := publicUnderRule(r, routes); e != nil {
+			diags = append(diags, e)
+		}
+		if e := mixedPath(r, routes); e != nil {
+			diags = append(diags, e)
+		}
+		if e := optionalLayout(r, routes); e != nil {
 			diags = append(diags, e)
 		}
 		if e := undeclared(r, routes, broken); e != nil {
@@ -206,10 +213,11 @@ func open(p string, routes map[string]*Route, broken map[string]bool) bool {
 // includes every role of that rule, as a list admits anyone with one of its roles, or "*"
 // without guard="true" or shared="true" below a rule that is not "*" or role="public". It
 // reports the nearest such rule above. role="public" admits more than any other rule, so no rule
-// adds nothing to it, and role="public" itself is publicUnderRule's.
+// adds nothing to it, and role="public" itself is publicUnderRule's. It does not judge
+// role="visitor", which a page may repeat.
 func addsNothing(r *Route, routes map[string]*Route) *errs.Error {
 	c := r.Template.Access()
-	if c == nil || c.Public {
+	if c == nil || c.Public || c.Visitor {
 		return nil
 	}
 	star := c.Roles[0] == "*"
@@ -223,7 +231,7 @@ func addsNothing(r *Route, routes map[string]*Route) *errs.Error {
 			continue
 		}
 		p := routes[q].Template.Access()
-		if p.Public || star && p.Roles[0] == "*" || !star && !includes(c.Roles, p.Roles) {
+		if p.Public || p.Visitor || star && p.Roles[0] == "*" || !star && !includes(c.Roles, p.Roles) {
 			continue
 		}
 		above := templateFile(q)
@@ -273,12 +281,47 @@ func publicUnderRule(r *Route, routes map[string]*Route) *errs.Error {
 		if p == nil || p.Template.Access() == nil || p.Template.Access().Public {
 			continue
 		}
-		rule, above := strings.Join(p.Template.Access().Roles, ","), templateFile(q)
+		rule, above := p.Template.Access().Role(), templateFile(q)
 		return errs.At(fmt.Sprintf("%s:%d", templateFile(r.Path), r.Template.Access().Line), "E-GEN-057",
 			fmt.Sprintf("%s is below role=%q in %s, so it is never a public page: every rule on the path applies", r.Path, rule, above),
 			fmt.Sprintf(`move role=%q from %s down to the pages that need it, or move this page out from below it: every <ssr:access> above a public page must be role="public"`, rule, above))
 	}
 	return nil
+}
+
+// mixedPath refuses role="visitor" below an employees' rule, and an employees' rule below
+// role="visitor": every rule on the path applies, and nobody meets both. It reports the nearest
+// such rule above.
+func mixedPath(r *Route, routes map[string]*Route) *errs.Error {
+	a := r.Template.Access()
+	if a == nil || a.Public {
+		return nil
+	}
+	segs := segments(r.Path)
+	for i := len(segs) - 1; i >= 0; i-- {
+		q := "/" + strings.Join(segs[:i], "/")
+		p := routes[q]
+		if p == nil || p.Template.Access() == nil {
+			continue
+		}
+		if above := p.Template.Access(); !above.Public && above.Visitor != a.Visitor {
+			return diag(fmt.Sprintf("%s:%d", templateFile(r.Path), a.Line), "E-GEN-062",
+				"role=%q in %s is below role=%q in %s, so nobody could open %s: every rule on the path applies, and a visitor is never signed in as an employee",
+				a.Role(), templateFile(r.Path), above.Role(), templateFile(q), r.Path)
+		}
+	}
+	return nil
+}
+
+// optionalLayout refuses visitor="optional" on a layout with pages below it, which only redirects:
+// the pages below would not learn who the visitor is.
+func optionalLayout(r *Route, routes map[string]*Route) *errs.Error {
+	a := r.Template.Access()
+	if a == nil || !a.VisitorOptional || !redirects(r, routes) {
+		return nil
+	}
+	return diag(fmt.Sprintf("%s:%d", templateFile(r.Path), a.Line), "E-GEN-063",
+		`visitor="optional" on the layout %s says nothing about the pages below it: it holds for a page's own template only`, templateFile(r.Path))
 }
 
 // undeclared refuses a route with a parameter folder on its path when no template from the

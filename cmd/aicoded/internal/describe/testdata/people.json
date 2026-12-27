@@ -79,6 +79,8 @@
             "*"
           ],
           "public": false,
+          "visitor": "",
+          "visitor_roles": [],
           "guard": false,
           "guard_at": "",
           "shared": false,
@@ -95,6 +97,8 @@
             "*"
           ],
           "public": false,
+          "visitor": "",
+          "visitor_roles": [],
           "guard": false,
           "guard_at": "",
           "shared": false,
@@ -145,6 +149,8 @@
             "*"
           ],
           "public": false,
+          "visitor": "",
+          "visitor_roles": [],
           "guard": false,
           "guard_at": "",
           "shared": false,
@@ -161,6 +167,8 @@
             "staff"
           ],
           "public": false,
+          "visitor": "",
+          "visitor_roles": [],
           "guard": false,
           "guard_at": "",
           "shared": false,
@@ -178,6 +186,8 @@
             "hr"
           ],
           "public": false,
+          "visitor": "",
+          "visitor_roles": [],
           "guard": false,
           "guard_at": "",
           "shared": false,
@@ -275,6 +285,8 @@
             "staff"
           ],
           "public": false,
+          "visitor": "",
+          "visitor_roles": [],
           "guard": false,
           "guard_at": "",
           "shared": true,
@@ -296,6 +308,8 @@
             "staff"
           ],
           "public": false,
+          "visitor": "",
+          "visitor_roles": [],
           "guard": true,
           "guard_at": "/users/{login}/contacts",
           "shared": false,
@@ -317,6 +331,8 @@
             "staff"
           ],
           "public": false,
+          "visitor": "",
+          "visitor_roles": [],
           "guard": false,
           "guard_at": "",
           "shared": true,

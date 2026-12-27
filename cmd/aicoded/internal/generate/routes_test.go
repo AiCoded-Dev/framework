@@ -284,6 +284,9 @@ func TestAccessThatAddsSomething(t *testing.T) {
 		{`role="public"`, `role="*"`},
 		{`role="public"`, `role="staff,people"`},
 		{`role="public"`, `role="public"`},
+		{`role="public"`, `role="visitor"`},
+		{`role="visitor"`, `role="visitor"`},
+		{`role="visitor" visitor-role="a"`, `role="visitor" visitor-role="b"`, `role="visitor" guard="true"`},
 	} {
 		_, err := discover(newApp(t, ruleChain(rules...)), noImages)
 		assert.NoError(t, err, rules)
@@ -304,6 +307,9 @@ func TestPublicUnderRule(t *testing.T) {
 		{[]string{`role="public"`, `role="staff,hr"`, `role="public"`}, "pages/a/b/index.html:2",
 			`/a/b is below role="staff,hr" in pages/a/index.html, so it is never a public page: every rule on the path applies`,
 			`move role="staff,hr" from pages/a/index.html down to the pages that need it, or move this page out from below it: every <ssr:access> above a public page must be role="public"`},
+		{[]string{`role="visitor" visitor-role="premium"`, `role="public"`}, "pages/a/index.html:2",
+			`/a is below role="visitor" in pages/index.html, so it is never a public page: every rule on the path applies`,
+			`move role="visitor" from pages/index.html down to the pages that need it, or move this page out from below it: every <ssr:access> above a public page must be role="public"`},
 	} {
 		_, err := discover(newApp(t, ruleChain(c.rules...)), noImages)
 		var d Diagnostics
@@ -317,6 +323,64 @@ func TestPublicUnderRule(t *testing.T) {
 		"pages/a/index.html":   `<ssr:content/>`,
 		"pages/a/b/index.html": `<ssr:access role="public"/>`,
 	}), "a folder with no rule between does not hide the rule above")
+}
+
+func TestMixedPath(t *testing.T) {
+	for _, c := range []struct {
+		rules    []string
+		pos, msg string
+	}{
+		{[]string{`role="staff,hr"`, `role="visitor"`}, "pages/a/index.html:2",
+			`role="visitor" in pages/a/index.html is below role="staff,hr" in pages/index.html, so nobody could open /a: `},
+		{[]string{`role="*"`, `role="visitor" visitor-role="premium"`}, "pages/a/index.html:2",
+			`role="visitor" in pages/a/index.html is below role="*" in pages/index.html, so nobody could open /a: `},
+		{[]string{`role="visitor"`, `role="staff"`}, "pages/a/index.html:2",
+			`role="staff" in pages/a/index.html is below role="visitor" in pages/index.html, so nobody could open /a: `},
+		{[]string{`role="public"`, `role="visitor"`, `role="*"`}, "pages/a/b/index.html:2",
+			`role="*" in pages/a/b/index.html is below role="visitor" in pages/a/index.html, so nobody could open /a/b: `},
+	} {
+		_, err := discover(newApp(t, ruleChain(c.rules...)), noImages)
+		var d Diagnostics
+		if assert.ErrorAs(t, err, &d, c.rules) && assert.Len(t, d, 1, c.rules) {
+			assert.Equal(t, []string{c.pos, "E-GEN-062", template.Fix("E-GEN-062")}, []string{d[0].Pos, d[0].Code, d[0].Fix})
+			assert.Contains(t, d[0].Msg, c.msg)
+		}
+	}
+	assert.Equal(t, []string{"pages/a/b/index.html:1 E-GEN-062"}, diags(t, map[string]string{
+		"pages/index.html":     `<ssr:access role="staff"/>`,
+		"pages/a/index.html":   `<p>no rule</p>`,
+		"pages/a/b/index.html": `<ssr:access role="visitor"/>`,
+	}), "a page with no rule between does not hide the rule above")
+}
+
+func TestOptionalLayout(t *testing.T) {
+	files := map[string]string{
+		"pages/index.html":        "<p>x</p>\n<ssr:access role=\"public\" visitor=\"optional\"/><ssr:content default=\"prices\"/>",
+		"pages/prices/index.html": `<ssr:access role="public"/>`,
+	}
+	assert.Equal(t, []string{"pages/index.html:2 E-GEN-063"}, diags(t, files))
+
+	files["pages/index.html"] = `<ssr:access role="public" visitor="optional"/>`
+	_, err := discover(newApp(t, files), noImages)
+	require.NoError(t, err, "a page with pages below it and no <ssr:content/>")
+	delete(files, "pages/prices/index.html")
+	files["pages/index.html"] = `<ssr:access role="public" visitor="optional"/><ssr:content/>`
+	_, err = discover(newApp(t, files), noImages)
+	assert.NoError(t, err, "a layout with no pages below it is a page")
+}
+
+func TestVisitorRecords(t *testing.T) {
+	page := func(attrs string) map[string]string {
+		return map[string]string{
+			"pages/index.html":               `<ssr:access role="public"/><ssr:content/>`,
+			"pages/requests/n_id/index.html": `<ssr:access role="visitor"` + attrs + `/>`,
+		}
+	}
+	assert.Equal(t, []string{"pages/requests/n_id/index.html:1 E-GEN-054"}, diags(t, page("")))
+	for _, attrs := range []string{` guard="true"`, ` shared="true"`} {
+		_, err := discover(newApp(t, page(attrs)), noImages)
+		assert.NoError(t, err, attrs)
+	}
 }
 
 func TestPublicRecords(t *testing.T) {

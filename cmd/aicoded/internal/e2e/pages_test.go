@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -91,17 +92,29 @@ access:
 `, string(data))
 }
 
+// writeApp writes the app name with files, next to its go.mod, go.sum and main.go, in a new folder,
+// and returns the app's folder. The app uses the framework in checkout.
+func writeApp(t *testing.T, name, checkout string, files map[string]string) string {
+	t.Helper()
+	gomod := regexp.MustCompile(`(?m)^replace aicoded.dev/framework => .*$`).ReplaceAllLiteralString(
+		strings.Replace(readFile(t, filepath.Join("testdata", "site", "go.mod")), "module site", "module "+name, 1),
+		"replace aicoded.dev/framework => "+checkout)
+	dir := filepath.Join(t.TempDir(), name)
+	files = maps.Clone(files)
+	files["go.mod"] = gomod
+	files["go.sum"] = readFile(t, filepath.Join("testdata", "site", "go.sum"))
+	files["main.go"] = "package main\n\nimport (\n\t\"aicoded.dev/framework/app\"\n\n\t\"" + name + "/pages\"\n)\n\nfunc main() {\n\tapp.Main(app.Options{Handler: pages.NewHandler()})\n}\n"
+	for rel, text := range files {
+		require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(dir, rel)), 0o750))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, rel), []byte(text), 0o600))
+	}
+	return dir
+}
+
 // writeEvents writes, in a new folder, the app events: a public page with a form under a public
 // layout, and a page for organisers. It returns the app's folder.
 func writeEvents(t *testing.T, checkout string) string {
-	gomod := regexp.MustCompile(`(?m)^replace aicoded.dev/framework => .*$`).ReplaceAllLiteralString(
-		strings.Replace(readFile(t, filepath.Join("testdata", "site", "go.mod")), "module site", "module events", 1),
-		"replace aicoded.dev/framework => "+checkout)
-	dir := filepath.Join(t.TempDir(), "events")
-	for name, text := range map[string]string{
-		"go.mod":       gomod,
-		"go.sum":       readFile(t, filepath.Join("testdata", "site", "go.sum")),
-		"main.go":      "package main\n\nimport (\n\t\"aicoded.dev/framework/app\"\n\n\t\"events/pages\"\n)\n\nfunc main() {\n\tapp.Main(app.Options{Handler: pages.NewHandler()})\n}\n",
+	return writeApp(t, "events", checkout, map[string]string{
 		"aicoded.yaml": "app: events\naudience: {public: true, internal: [everyone]}\n",
 		"pages/index.html": `<!doctype html><html lang="en"><head><meta charset="utf-8"><ssr:access role="public"/><title>Events</title></head>` +
 			`<body><ssr:content default="events"/></body></html>`,
@@ -139,11 +152,7 @@ func (p *DP) ProcessJoin(context.Context, *web.Request, web.ResponseWriter, *For
 }
 `,
 		"pages/admin/index.html": `<ssr:access role="organisers"/><h1>Admin</h1>`,
-	} {
-		require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o750))
-		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600))
-	}
-	return dir
+	})
 }
 
 // An app with a public page and a page for organisers generates, builds and passes aicoded check.
@@ -171,6 +180,54 @@ access:
 	var out strings.Builder
 	require.NoError(t, r.WriteText(&out))
 	assert.True(t, r.OK(), out.String())
+}
+
+// An app with public, optional, visitors' and employees' pages generates, builds and passes aicoded
+// check, and is refused without its visitors section.
+func TestVisitorPagesGenerate(t *testing.T) {
+	requireGo(t)
+	checkout, err := filepath.Abs(filepath.Join("..", "..", "..", ".."))
+	require.NoError(t, err)
+	const list = "app: shop\naudience: {public: true, internal: [everyone]}\n"
+	files := map[string]string{
+		"aicoded.yaml": list + "visitors: {login: aicoded, roles: [premium]}\n",
+		"pages/index.html": `<!doctype html><html lang="en"><head><meta charset="utf-8"><ssr:access role="public"/><title>Shop</title></head>` +
+			`<body><ssr:content default="prices"/></body></html>`,
+		"pages/prices/index.html":         `<ssr:access role="public" visitor="optional"/><h1>Prices</h1>`,
+		"pages/account/index.html":        `<ssr:access role="visitor"/><ssr:content default="orders"/>`,
+		"pages/account/orders/index.html": `<h1>Orders</h1>`,
+		"pages/account/club/index.html":   `<ssr:access role="visitor" visitor-role="premium"/><h1>Club</h1>`,
+		"pages/staff/index.html":          `<ssr:access role="staff"/><h1>Staff</h1>`,
+	}
+	dir := writeApp(t, "shop", checkout, files)
+	_, err = generate.Run(dir, generate.Options{})
+	require.NoError(t, err)
+	assert.Equal(t, files["aicoded.yaml"]+`# access is written by aicoded generate from <ssr:access>; do not edit it
+access:
+  "/":
+    public: true
+  "/account":
+    visitor: required
+  "/account/club":
+    visitor: required
+    visitor_roles: ["premium"]
+  "/account/orders":
+    visitor: required
+  "/prices":
+    public: true
+    visitor: optional
+  "/staff":
+    require: ["staff"]
+`, readFile(t, filepath.Join(dir, "aicoded.yaml")))
+	r, err := check.Run(t.Context(), filepath.Dir(dir), check.Options{Frozen: true, FrameworkDir: checkout})
+	require.NoError(t, err)
+	var out strings.Builder
+	require.NoError(t, r.WriteText(&out))
+	assert.True(t, r.OK(), out.String())
+
+	files["aicoded.yaml"] = list
+	_, err = generate.Run(writeApp(t, "shop", checkout, files), generate.Options{})
+	assert.ErrorContains(t, err, "E-MAN-039")
 }
 
 // aicoded dev starts an app whose public pages generate has not written into its permission list

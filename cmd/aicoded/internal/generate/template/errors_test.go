@@ -97,11 +97,11 @@ func TestOneWrapperPerElement(t *testing.T) {
 }
 
 func TestFixes(t *testing.T) {
-	retired := map[int]bool{44: true}
-	assert.Len(t, fixes, 59-len(retired))
-	for n := 1; n <= 59; n++ {
+	without := map[int]bool{44: true, 60: true} // 44 is retired; the generator writes the fixes of 60
+	assert.Len(t, fixes, 63-len(without))
+	for n := 1; n <= 63; n++ {
 		code := fmt.Sprintf("E-GEN-%03d", n)
-		if retired[n] {
+		if without[n] {
 			assert.Empty(t, Fix(code), code)
 			continue
 		}
@@ -289,6 +289,52 @@ func TestAccess(t *testing.T) {
 	_, err = parse(t, `<ssr:access role=" "/>`)
 	require.ErrorAs(t, err, &e)
 	assert.Equal(t, "<ssr:access> has no role", e.Msg)
+}
+
+func TestVisitorAccessTag(t *testing.T) {
+	for src, want := range map[string]*Access{
+		`<ssr:access role="visitor"/>`:                               {Visitor: true, Line: 1},
+		`<ssr:access role=" visitor " guard="true"/>`:                {Visitor: true, Guard: true, Line: 1},
+		`<ssr:access role="visitor" visitor-role="premium"/>`:        {Visitor: true, VisitorRoles: []string{"premium"}, Line: 1},
+		`<ssr:access visitor-role="premium, basic" role="visitor"/>`: {Visitor: true, VisitorRoles: []string{"premium", "basic"}, Line: 1},
+		`<ssr:access role="public" visitor="optional"/>`:             {Public: true, VisitorOptional: true, Line: 1},
+	} {
+		tpl, err := parse(t, src)
+		require.NoError(t, err, src)
+		assert.Equal(t, want, tpl.Access(), src)
+	}
+
+	for src, msg := range map[string]string{
+		`<ssr:access role="visitor,staff"/>`:                         `role="visitor,staff": "visitor" means`,
+		`<ssr:access role="*,visitor"/>`:                             `role="*,visitor": "visitor" means`,
+		`<ssr:access role="public,visitor"/>`:                        `role="public,visitor": "visitor" means`,
+		`<ssr:access role="visitor,visitor"/>`:                       `role="visitor,visitor": "visitor" means`,
+		`<ssr:access role="staff" visitor-role="premium"/>`:          `visitor-role="premium" without role="visitor"`,
+		`<ssr:access role="public" visitor-role="premium"/>`:         `visitor-role="premium" without role="visitor"`,
+		`<ssr:access visitor-role="premium"/>`:                       `visitor-role="premium" without role="visitor"`,
+		`<ssr:access role="visitor" visitor-role=""/>`:               `visitor role ""`,
+		`<ssr:access role="visitor" visitor-role="premium,"/>`:       `visitor role ""`,
+		`<ssr:access role="visitor" visitor-role="*"/>`:              `visitor role "*"`,
+		`<ssr:access role="visitor" visitor-role="premium,public"/>`: `visitor role "public"`,
+		`<ssr:access role="visitor" visitor-role="visitor"/>`:        `visitor role "visitor"`,
+		`<ssr:access role="visitor" visitor-role="Premium"/>`:        `visitor role "Premium"`,
+		`<ssr:access role="public" visitor="required"/>`:             `visitor="required"; the only value is "optional"`,
+		`<ssr:access role="public" visitor=""/>`:                     `visitor=""; the only value is "optional"`,
+		`<ssr:access role="staff" visitor="optional"/>`:              `visitor="optional" without role="public"`,
+		`<ssr:access role="visitor" visitor="optional"/>`:            `visitor="optional" without role="public"`,
+	} {
+		_, err := parse(t, src)
+		var e *errs.Error
+		if assert.ErrorAs(t, err, &e, src) {
+			assert.Equal(t, "E-GEN-061", e.Code, src)
+			assert.Contains(t, e.Msg, msg, src)
+			assert.Contains(t, e.Fix, "rename an employee role called visitor", src)
+		}
+	}
+	for _, attrs := range []string{`guard="true"`, `shared="true"`} {
+		_, err := parse(t, `<ssr:access role="public" visitor="optional" `+attrs+`/>`)
+		assert.Equal(t, "E-GEN-056", errs.Code(err), attrs)
+	}
 }
 
 func TestAccessNotNested(t *testing.T) {

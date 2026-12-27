@@ -8,7 +8,8 @@ allows calls made on behalf of a viewer: the viewer needs one of the roles joine
 lower-case names, and `*` stands alone. `role=public` is refused: `public` is reserved for
 pages open to anyone on the internet, and a call always comes from an app on behalf of a viewer
 of the company login, or from the app itself; an app with public pages takes no calls at all
-([E-RPC-015](E-RPC-015.md)). `apps=true` allows calls the calling app makes as
+([E-RPC-015](E-RPC-015.md)). `role=visitor` is refused too: `visitor` is reserved for visitors'
+pages, and a visitor never reaches another app. `apps=true` allows calls the calling app makes as
 itself, with no viewer. At least one of `role=` and `apps=true` is required: without `role=`
 no call on behalf of a viewer is allowed, and without `apps=true` no call without a viewer.
 Attributes are separated by spaces; an unknown or repeated attribute, a value that breaks these

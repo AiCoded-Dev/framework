@@ -79,6 +79,9 @@ var fixes = map[string]string{
 	gen(57): `move every <ssr:access> that is not role="public" from above the public page down to the pages that need it, or move the public page out from below it`,
 	gen(58): "keep pages/robots.txt a UTF-8 text file of at most 500 KiB and pages/favicon.ico an ICO file of at most 1 MiB, each a file inside pages/",
 	gen(59): "keep <ssr:var>, ssr:if, ssr:for and <ssr:assets/> in errorpage/index.html, and move the rest to a page under pages/",
+	gen(61): `write role="visitor" alone, with visitor-role="a,b" when only some visitor roles may open the page, or role="public" visitor="optional"; rename an employee role called visitor`,
+	gen(62): `keep visitors' pages and employees' pages in separate folders, with only role="public" above both; rename an employee role called visitor`,
+	gen(63): `write visitor="optional" on each public page that needs it, and role="public" alone on the layout`,
 }
 
 func gen(n int) string { return fmt.Sprintf("E-GEN-%03d", n) }

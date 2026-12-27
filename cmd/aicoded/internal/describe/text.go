@@ -33,6 +33,14 @@ func (s Summary) WriteText(w io.Writer) error {
 				fmt.Fprintf(&b, "  sitemap %s  public", p.Path)
 			case p.Public:
 				fmt.Fprintf(&b, "  page %s  public", p.Path)
+				if p.Visitor != "" {
+					fmt.Fprintf(&b, "  visitor %s", p.Visitor)
+				}
+			case p.Visitor == manifest.VisitorRequired:
+				fmt.Fprintf(&b, "  page %s  visitor", p.Path)
+				if len(p.VisitorRoles) > 0 {
+					fmt.Fprintf(&b, "  roles %s", join(p.VisitorRoles))
+				}
 			default:
 				fmt.Fprintf(&b, "  page %s  require %s", p.Path, join(p.Require))
 			}

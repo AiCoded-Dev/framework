@@ -79,11 +79,11 @@ func TestDescribe(t *testing.T) {
 		}, Calls: map[string][]string{"billing": {"Fail", "GetInvoice", "Missing", "Ping", "Secret"}},
 			Surface: surface.Surface{Size: 3, EntryPoints: 3}, Local: Local{Note: noWorkspace},
 			Routes: []generate.RouteInfo{
-				{Path: "/", Template: "pages/index.html", Layout: true, Params: noParams, Require: all, Calls: noCalls, Forms: noForms},
-				{Path: "/checks", Template: "pages/checks/index.html", Params: noParams, Require: all, Calls: noCalls, Forms: noForms},
+				{Path: "/", Template: "pages/index.html", Layout: true, Params: noParams, Require: all, VisitorRoles: []string{}, Calls: noCalls, Forms: noForms},
+				{Path: "/checks", Template: "pages/checks/index.html", Params: noParams, Require: all, VisitorRoles: []string{}, Calls: noCalls, Forms: noForms},
 				{Path: "/invoices/{id}", Template: "pages/invoices/n_id/index.html", Params: []generate.ParamInfo{{Name: "id", Kind: "number"}},
-					Require: all, Shared: true, Calls: noCalls, Forms: noForms},
-				{Path: "/status", Template: "pages/status/index.html", Params: noParams, Require: all, Calls: noCalls, Forms: noForms},
+					Require: all, Shared: true, VisitorRoles: []string{}, Calls: noCalls, Forms: noForms},
+				{Path: "/status", Template: "pages/status/index.html", Params: noParams, Require: all, VisitorRoles: []string{}, Calls: noCalls, Forms: noForms},
 			}},
 	}}, s)
 
@@ -206,7 +206,7 @@ func (p *DP) Sitemap(ctx context.Context, r *web.Request, w web.ResponseWriter) 
 	s, text := describeText(t, root, "site")
 	assert.Contains(t, text, "\n  page /  public\n  sitemap /sitemap.xml  public\n")
 	assert.Contains(t, s.Apps[0].Routes, generate.RouteInfo{Path: "/sitemap.xml", Params: []generate.ParamInfo{}, Require: []string{},
-		Public: true, Calls: []string{}, Forms: []generate.FormInfo{}})
+		Public: true, VisitorRoles: []string{}, Calls: []string{}, Forms: []generate.FormInfo{}})
 }
 
 func TestDescribePrecheck(t *testing.T) {
@@ -424,8 +424,10 @@ func TestDescribeText(t *testing.T) {
 		{
 			Name: "site", Dir: "/w/site",
 			Audience: &Audience{Internal: []string{"group:organisers"}, Public: true},
-			Pages:    []Page{{Path: "/", Public: true}, {Path: "/admin", Require: []string{"organisers"}}},
-			Domains:  &Domains{Production: []string{"ptdados.casa", "www.ptdados.casa"}, Preview: []string{"beta.ptdados.casa"}},
+			Pages: []Page{{Path: "/", Public: true}, {Path: "/admin", Require: []string{"organisers"}},
+				{Path: "/mine", Visitor: "required", Guard: true}, {Path: "/premium", Visitor: "required", VisitorRoles: []string{"premium"}},
+				{Path: "/prices", Public: true, Visitor: "optional"}},
+			Domains: &Domains{Production: []string{"ptdados.casa", "www.ptdados.casa"}, Preview: []string{"beta.ptdados.casa"}},
 		},
 		{
 			Name: "ops", Dir: "/w/ops", Class: "internal-tool", Owner: "group:ops-leads",
@@ -478,6 +480,9 @@ app site (/w/site)
   public audience: anyone on the internet
   page /  public
   page /admin  require organisers
+  page /mine  visitor  guard
+  page /premium  visitor  roles premium
+  page /prices  public  visitor optional
   domains ptdados.casa, www.ptdados.casa
   preview domains beta.ptdados.casa
   surface 0 (0 entry points, 0 effects)
