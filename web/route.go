@@ -5,31 +5,76 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"slices"
 
 	"aicoded.dev/framework/internal/errs"
-	"aicoded.dev/framework/internal/identity"
 )
 
-// Access is a route's <ssr:access> rule: the viewer needs one of Roles. The role "*" admits
-// every viewer the company login lets into the app.
+// Access is a route's <ssr:access> rule. With Roles the viewer needs one of them; the role "*"
+// admits every viewer the company login lets into the app.
 type Access struct {
 	Roles []string
 	// Public is role="public": the route is open to anyone on the internet.
 	Public bool
+	// Visitor is role="visitor": the route is only for visitors signed in through visitor login,
+	// and with VisitorRoles for those who have one of these visitor roles.
+	Visitor      bool
+	VisitorRoles []string
+	// VisitorOptional is visitor="optional" on a public page: it learns who the visitor is when one
+	// is signed in.
+	VisitorOptional bool
 }
 
-func (a Access) ruled() bool { return len(a.Roles) > 0 || a.Public }
+func (a Access) ruled() bool { return len(a.Roles) > 0 || a.Public || a.Visitor }
 
-func (a Access) allows(v identity.Identity) bool {
-	if a.Public {
-		return true
+// allows reports whether the rule admits whoever r is served to. A Visitor rule admits no one on an
+// employees' path, whose requests have no visitor.
+func (a Access) allows(r *Request) bool {
+	switch {
+	case a.Visitor:
+		return r.visitor.Authenticated() &&
+			(len(a.VisitorRoles) == 0 || slices.ContainsFunc(a.VisitorRoles, r.visitor.HasRole))
+	case len(a.Roles) > 0:
+		return slices.ContainsFunc(a.Roles, func(role string) bool { return role == "*" || r.viewer.HasRole(role) })
 	}
-	for _, role := range a.Roles {
-		if role == "*" || v.HasRole(role) {
-			return true
+	return a.Public
+}
+
+// pathKind says whom the pages of a path are for, and so whose identity a request to it carries.
+type pathKind int
+
+const (
+	// kindEmployees is a path for viewers signed in through the company login.
+	kindEmployees pathKind = iota
+	// kindVisitors is a path for visitors signed in through visitor login.
+	kindVisitors
+	// kindOptional is a path open to anyone, whose page learns who a signed-in visitor is.
+	kindOptional
+	// kindPublic is a path served as no one: a public page, the sitemap or no page at all.
+	kindPublic
+)
+
+// kindOf returns the kind of a path with the routes on it.
+func kindOf(routes []Route) pathKind {
+	kind := kindEmployees
+	if len(routes) > 0 {
+		switch a := routes[len(routes)-1].Access(); {
+		case a.Public && a.VisitorOptional:
+			kind = kindOptional
+		case a.Public:
+			kind = kindPublic
 		}
 	}
-	return false
+	for _, rt := range routes {
+		a := rt.Access()
+		if len(a.Roles) > 0 {
+			return kindEmployees
+		}
+		if a.Visitor {
+			kind = kindVisitors
+		}
+	}
+	return kind
 }
 
 // Route is the code aicoded generate writes for one folder under pages/. Apps do not implement it.

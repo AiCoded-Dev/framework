@@ -182,22 +182,37 @@ func (m *mux) ServeHTTP(w http.ResponseWriter, hr *http.Request) {
 		fail(w, hr, errNoRunner)
 		return
 	}
+	ctx := hr.Context()
+	viewer, visitor, token := identity.From(ctx), identity.VisitorFrom(ctx), identity.Token(ctx)
+	if viewer.Authenticated() && visitor.Authenticated() {
+		viewer, visitor = identity.Identity{}, identity.Visitor{}
+	}
+	ctx = identity.Anonymous(ctx)
+	hr = hr.WithContext(ctx)
 	if m.sitemap != nil && hr.URL.Path == sitemapPath {
 		m.serveSitemap(w, hr, s)
 		return
 	}
-	v := identity.From(hr.Context())
 	p, live := strings.CutSuffix(hr.URL.Path, liveSuffix)
 	routes, params, parent, ok := m.match(p)
 	if m.sitemap != nil && underSitemap(p) {
 		ok = false // the runner knows no page below the sitemap
 	}
-	public := ok && publicPath(routes)
-	if public || !ok {
-		v = identity.Identity{}
-		hr = hr.WithContext(identity.WithToken(identity.With(hr.Context(), v), ""))
+	kind := kindPublic
+	if ok {
+		kind = kindOf(routes)
 	}
-	r := &Request{Request: hr, params: params, session: s, viewer: v, public: !v.Authenticated()}
+	r := &Request{params: params, session: s, kind: kind}
+	switch {
+	case kind == kindEmployees && viewer.Authenticated():
+		r.viewer = viewer
+		ctx = identity.WithToken(identity.With(ctx, viewer), token)
+	case (kind == kindVisitors || kind == kindOptional) && visitor.Authenticated():
+		r.visitor = visitor
+		ctx = identity.WithToken(identity.WithVisitor(ctx, visitor), token)
+	}
+	hr = hr.WithContext(ctx)
+	r.Request = hr
 	refuse := m.fail
 	if live {
 		refuse = func(w http.ResponseWriter, r *Request, err error) { fail(w, r.Request, err) }
@@ -205,8 +220,10 @@ func (m *mux) ServeHTTP(w http.ResponseWriter, hr *http.Request) {
 	switch {
 	case !ok:
 		refuse(w, r, NotFound())
-	case !public && !v.Authenticated():
+	case kind == kindEmployees && !r.viewer.Authenticated():
 		refuse(w, r, Error(http.StatusUnauthorized, "Sign in through the company login."))
+	case kind == kindVisitors && !r.visitor.Authenticated():
+		refuse(w, r, Error(http.StatusUnauthorized, "Sign in to this site."))
 	case live:
 		r.Request = pageRequest(hr, cmp.Or(p, "/"))
 		m.serveLive(w, r, routes, parent)
@@ -219,20 +236,6 @@ func (m *mux) ServeHTTP(w http.ResponseWriter, hr *http.Request) {
 		h.Set("Allow", "GET, HEAD, POST")
 		m.fail(w, r, Error(http.StatusMethodNotAllowed, "This page does not take this kind of request."))
 	}
-}
-
-// publicPath reports whether routes, the routes on a path, make it a public path: the last
-// route is public and so is every route on the path with an access rule.
-func publicPath(routes []Route) bool {
-	if len(routes) == 0 || !routes[len(routes)-1].Access().Public {
-		return false
-	}
-	for _, rt := range routes {
-		if a := rt.Access(); a.ruled() && !a.Public {
-			return false
-		}
-	}
-	return true
 }
 
 // pageRequest returns a copy of the live connection's request hr whose URL names the page at
@@ -254,13 +257,13 @@ func pageRequest(hr *http.Request, p string) *http.Request {
 func (m *mux) servePage(w http.ResponseWriter, r *Request, routes []Route, parent bool) {
 	ctx := r.Context()
 	post := r.Method == http.MethodPost
-	if post && crossSite(r.Request, r.public) {
+	if post && crossSite(r.Request, r.needsMark()) {
 		slog.WarnContext(ctx, "cross-site form refused", "origin", r.Header.Get("Origin"), "host", r.Host)
 		m.fail(w, r, Forbidden())
 		return
 	}
 	if post && r.unmarked() {
-		slog.WarnContext(ctx, "public form refused: not marked same-origin by the runner")
+		slog.WarnContext(ctx, "form refused: not marked same-origin by the runner")
 		m.fail(w, r, Forbidden())
 		return
 	}
@@ -352,7 +355,7 @@ func admit(ctx context.Context, r *Request, routes []Route) ([]RouteState, error
 			continue
 		}
 		ruled = true
-		if !a.allows(r.viewer) {
+		if !a.allows(r) {
 			return nil, Forbidden()
 		}
 	}
@@ -386,8 +389,8 @@ func page(routes []Route, states []RouteState) []RouteState {
 	return out
 }
 
-// readForm limits and parses the body, checks the form token unless the path is public, whose
-// forms carry none, and returns the posted form's id.
+// readForm limits and parses the body, checks the form token of a request that needs one,
+// and returns the posted form's id.
 func readForm(w http.ResponseWriter, r *Request) (string, error) {
 	if r.ContentLength > maxBodyBytes {
 		return "", Error(http.StatusRequestEntityTooLarge, "The form is too large.")
@@ -405,7 +408,8 @@ func readForm(w http.ResponseWriter, r *Request) (string, error) {
 		}
 		return "", Error(http.StatusBadRequest, "The form could not be read.")
 	}
-	if !r.public && !verifyCSRF(r.session.CSRFKey, r.session.App, r.viewer.Subject, r.PostForm.Get(CSRFField), time.Now()) {
+	label, id := r.signedIn()
+	if r.needsFormToken() && !verifyCSRF(r.session.CSRFKey, label, r.session.App, id, r.PostForm.Get(CSRFField), time.Now()) {
 		slog.WarnContext(r.Context(), "form refused: missing or invalid form token")
 		return "", Forbidden()
 	}

@@ -26,3 +26,12 @@ func TestTokenAndCaller(t *testing.T) {
 	assert.Equal(t, "v1.token", identity.Token(ctx))
 	assert.Equal(t, "shop", identity.Caller(ctx))
 }
+
+func TestAnonymous(t *testing.T) {
+	ctx := identity.With(context.Background(), identity.Identity{Subject: "alice"})
+	ctx = identity.WithToken(identity.WithVisitor(ctx, identity.Visitor{ID: "vis_a"}), "v1.token")
+	ctx = identity.Anonymous(ctx)
+	assert.Equal(t, identity.Identity{}, identity.From(ctx))
+	assert.Equal(t, identity.Visitor{}, identity.VisitorFrom(ctx))
+	assert.Empty(t, identity.Token(ctx))
+}

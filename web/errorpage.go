@@ -42,9 +42,10 @@ type ErrorPage interface{ NewState() ErrorState }
 
 // ErrorState is the error page's part of one answer. Generated states embed Frame.
 type ErrorState interface {
-	// Data gets the request without its body and its form. There is no viewer on a public page and
-	// on a path that matches no page, even for an employee who is signed in; on any other page it
-	// is the signed-in one, also after a 403. With Write it has 2 seconds, and an error, a panic or
+	// Data gets the request without its body and its form. There is no viewer on a public or
+	// visitors' page and on a path that matches no page, even for an employee who is signed in; on an
+	// employees' page it is the signed-in one, also after a 403. A signed-in visitor is there only
+	// where the page itself would see one. With Write it has 2 seconds, and an error, a panic or
 	// more time is E-WEB-011, with the built-in error page.
 	Data(ctx context.Context, r *Request, f Failure) error
 	Write(w io.Writer) error
@@ -86,7 +87,7 @@ func (m *mux) renderError(r *Request, f Failure) (body []byte, ok bool) {
 	hr := r.Clone(ctx)
 	hr.Body, hr.ContentLength = http.NoBody, 0
 	hr.Form, hr.PostForm, hr.MultipartForm = nil, nil, nil
-	er := &Request{Request: hr, params: r.params, session: r.session, viewer: r.viewer, public: r.public}
+	er := r.with(hr)
 
 	var once sync.Once
 	failed := func(reason ...any) {

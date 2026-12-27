@@ -18,7 +18,6 @@ import (
 	"unicode"
 
 	"aicoded.dev/framework/internal/errs"
-	"aicoded.dev/framework/internal/identity"
 	"aicoded.dev/framework/internal/redact"
 	"aicoded.dev/framework/internal/runner"
 )
@@ -73,11 +72,11 @@ type SitemapAlternate struct {
 // 1,000 images on a page is E-WEB-013. More than 50,000 pages or 52,428,800 bytes of XML is
 // E-WEB-014. Either answers 500, with no sitemap.
 //
-// It runs with no viewer, even when one is signed in, and with a request that has the sitemap's path
-// and host but no query, body or header of the visitor. It runs once at a time per release, scheme
-// and host, the host in lower case, for at most 2 minutes: a request that comes while it runs waits
-// for it and gets the same answer, or 503 once the 2 minutes are over. At most 8 such builds run at
-// once, and a request that would start another gets 503. Only the ETag and Cache-Control it sets on
+// It runs with no viewer and no visitor, even when one is signed in, and with a request that has the
+// sitemap's path and host but no query, body or header of the client. It runs once at a time per
+// release, scheme and host, the host in lower case, for at most 2 minutes: a request that comes
+// while it runs waits for it and gets the same answer, or 503 once the 2 minutes are over. At most 8
+// such builds run at once, and a request that would start another gets 503. Only the ETag and Cache-Control it sets on
 // w reach the answer, as on a public page; nothing is kept after it ends.
 type SitemapFunc func(ctx context.Context, r *Request, w ResponseWriter) ([]SitemapURL, error)
 
@@ -103,11 +102,10 @@ func underSitemap(p string) bool {
 	return len(segs) > 0 && segs[0] == sitemapSegment
 }
 
-// serveSitemap answers a request for /sitemap.xml as no one, with the build that runs for the
-// release, scheme and host, or a new one.
+// serveSitemap answers hr, a request for /sitemap.xml whose context carries no one, with the build
+// that runs for the release, scheme and host, or a new one.
 func (m *mux) serveSitemap(w http.ResponseWriter, hr *http.Request, s *runner.Session) {
-	hr = hr.WithContext(identity.WithToken(identity.With(hr.Context(), identity.Identity{}), ""))
-	r := &Request{Request: hr, session: s, public: true}
+	r := &Request{Request: hr, session: s, kind: kindPublic}
 	h := w.Header()
 	switch {
 	case hr.Method != http.MethodGet && hr.Method != http.MethodHead:
@@ -198,7 +196,7 @@ func hookRequest(ctx context.Context, r *Request) *Request {
 		Method: http.MethodGet, URL: u, Proto: r.Proto, ProtoMajor: r.ProtoMajor, ProtoMinor: r.ProtoMinor,
 		Header: h, Body: http.NoBody, Host: strings.ToLower(r.Host), RequestURI: u.RequestURI(),
 	}).WithContext(ctx)
-	return &Request{Request: hr, session: r.session, public: true}
+	return &Request{Request: hr, session: r.session, kind: kindPublic}
 }
 
 // runSitemap runs the hook with r into b, and logs once what fails, so that every waiting request
@@ -378,7 +376,8 @@ func (m *mux) publicPage(p string) bool {
 		return false
 	}
 	routes, _, _, ok := m.match(p)
-	return ok && publicPath(routes)
+	kind := kindOf(routes)
+	return ok && (kind == kindPublic || kind == kindOptional)
 }
 
 // isAsset reports whether the decoded path p names a file of the app's assets.

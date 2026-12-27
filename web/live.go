@@ -34,28 +34,35 @@ var maxConnAge = 10 * time.Minute
 
 var errNotLive = Error(http.StatusBadRequest, "This address only takes live page connections.")
 
-// maxConnsPerViewer bounds a signed-in viewer's live connections; the runner bounds anonymous ones.
+// maxConnsPerViewer bounds the live connections of a signed-in viewer or visitor; the runner bounds
+// anonymous ones.
 const maxConnsPerViewer = 8
+
+// connOwner is a viewer or a visitor, whose ids may be equal.
+type connOwner struct {
+	label csrfLabel
+	id    string
+}
 
 type liveConns struct {
 	mu sync.Mutex
-	n  map[string]int
+	n  map[connOwner]int
 }
 
-func newLiveConns() *liveConns { return &liveConns{n: map[string]int{}} }
+func newLiveConns() *liveConns { return &liveConns{n: map[connOwner]int{}} }
 
-func (l *liveConns) acquire(subject string) (release func(), ok bool) {
+func (l *liveConns) acquire(owner connOwner) (release func(), ok bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.n[subject] >= maxConnsPerViewer {
+	if l.n[owner] >= maxConnsPerViewer {
 		return nil, false
 	}
-	l.n[subject]++
+	l.n[owner]++
 	return func() {
 		l.mu.Lock()
 		defer l.mu.Unlock()
-		if l.n[subject]--; l.n[subject] == 0 {
-			delete(l.n, subject)
+		if l.n[owner]--; l.n[owner] == 0 {
+			delete(l.n, owner)
 		}
 	}, true
 }
@@ -75,7 +82,7 @@ func (m *mux) serveLive(w http.ResponseWriter, r *Request, routes []Route, paren
 		return
 	}
 	if r.unmarked() {
-		slog.WarnContext(ctx, "public live connection refused: not marked same-origin by the runner")
+		slog.WarnContext(ctx, "live connection refused: not marked same-origin by the runner")
 		fail(w, r.Request, Forbidden())
 		return
 	}
@@ -115,8 +122,8 @@ func (m *mux) serveLive(w http.ResponseWriter, r *Request, routes []Route, paren
 		fail(w, r.Request, NotFound())
 		return
 	}
-	if r.viewer.Subject != "" {
-		release, ok := m.live.acquire(r.viewer.Subject)
+	if label, id := r.signedIn(); id != "" {
+		release, ok := m.live.acquire(connOwner{label, id})
 		if !ok {
 			fail(w, r.Request, Error(http.StatusTooManyRequests, "Too many pages are open."))
 			return

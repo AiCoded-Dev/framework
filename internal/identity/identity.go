@@ -86,6 +86,11 @@ func VisitorFrom(ctx context.Context) Visitor {
 	return v.clone()
 }
 
+// Anonymous returns a copy of ctx that carries no viewer, no visitor and no token.
+func Anonymous(ctx context.Context) context.Context {
+	return WithToken(WithVisitor(With(ctx, Identity{}), Visitor{}), "")
+}
+
 // WithToken returns a copy of ctx carrying the viewer token of the request being served.
 func WithToken(ctx context.Context, token string) context.Context {
 	return context.WithValue(ctx, tokenKey{}, token)

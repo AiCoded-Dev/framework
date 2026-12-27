@@ -79,12 +79,15 @@ func serveRoutes(t *testing.T, routes map[string]Route) *httptest.Server {
 	return servePages(t, New(routes, Options{}))
 }
 
-// servePages serves h over TCP. The X-Test-Viewer header names the viewer as subject:roles, and
-// X-Test-Env the runner's environment, if any.
+// servePages serves h over TCP. The X-Test-Viewer header names the viewer as subject:roles,
+// X-Test-Visitor the signed-in visitor, and X-Test-Env the runner's environment, if any.
 func servePages(t *testing.T, h http.Handler) *httptest.Server {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		subject, roles, _ := strings.Cut(r.Header.Get("X-Test-Viewer"), ":")
 		ctx := withViewer(r.Context(), subject, strings.Split(roles, ",")...)
+		if id := r.Header.Get("X-Test-Visitor"); id != "" {
+			ctx = withVisitor(ctx, id)
+		}
 		if env := r.Header.Get("X-Test-Env"); env != "" {
 			ctx = runner.With(ctx, inEnv(env))
 		}

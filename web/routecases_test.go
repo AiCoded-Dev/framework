@@ -58,6 +58,45 @@ func TestMuxPublicCases(t *testing.T) {
 	}
 }
 
+// A visitor reaches exactly the visitors' pages and the public paths, and neither an employee nor
+// an anonymous request reaches a visitors' page.
+func TestMuxVisitorCases(t *testing.T) {
+	for _, c := range routecases.VisitorCases {
+		h := New(publicRoutes(c), Options{})
+		serve := func(viewer, visitor string) (*httptest.ResponseRecorder, bool) {
+			r, live := caseRequest(c, viewer)
+			if visitor != "" {
+				r = r.WithContext(withVisitor(r.Context(), visitor))
+			}
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			return w, live
+		}
+		w, live := serve("", "vis_a")
+		switch {
+		case !c.Visitor && !c.Public:
+			want := http.StatusNotFound
+			if c.Want != "" || live {
+				want = http.StatusUnauthorized
+			}
+			assert.Equal(t, want, w.Code, "%s as a visitor", c.Path)
+		case live:
+			assert.Equal(t, http.StatusNotFound, w.Code, "%s as a visitor", c.Path)
+		case c.Want == "":
+			assert.Equal(t, http.StatusFound, w.Code, "%s as a visitor", c.Path)
+		default:
+			assert.Equal(t, http.StatusOK, w.Code, "%s as a visitor", c.Path)
+			assert.Equal(t, c.Want, accessKey(w.Header().Get("X-Route")), "%s as a visitor", c.Path)
+		}
+		if c.Visitor {
+			for _, viewer := range []string{"", "alice"} {
+				w, _ := serve(viewer, "")
+				assert.Equal(t, http.StatusUnauthorized, w.Code, "%s as %q", c.Path, viewer)
+			}
+		}
+	}
+}
+
 // No page is served at a path the matcher calls unknown: a signed-in viewer gets 404 too, but at a
 // layout without a rule, which opens its default page.
 func TestUnknownNeverServes(t *testing.T) {
@@ -143,13 +182,17 @@ func caseRequest(c routecases.Case, subject string) (r *http.Request, live bool)
 	return r, live
 }
 
-// publicRoutes returns fake routes for the folders of c, public for those of its public keys.
+// publicRoutes returns fake routes for the folders of c: public for those of its public keys, for
+// visitors for those of its visitor keys, and for employees for the others.
 func publicRoutes(c routecases.Case) map[string]Route {
 	routes := map[string]Route{}
 	for _, f := range c.Folders {
 		r := &fakeRoute{name: f, access: Access{Roles: []string{"*"}}, log: &callLog{}}
 		if slices.Contains(c.PublicKeys, accessKey(f)) {
-			r.access = Access{Public: true}
+			r.access = Access{Public: true, VisitorOptional: slices.Contains(c.OptionalKeys, accessKey(f))}
+		}
+		if slices.Contains(c.VisitorKeys, accessKey(f)) {
+			r.access = Access{Visitor: true}
 		}
 		if slices.Contains(c.NoRule, f) {
 			r.access = Access{}

@@ -38,7 +38,7 @@ func request(method, target, subject string, form url.Values, roles ...string) *
 }
 
 func token(subject string) string {
-	return mintCSRF(testSession.CSRFKey, testSession.App, subject, time.Now())
+	return mintCSRF(testSession.CSRFKey, viewerForms, testSession.App, subject, time.Now())
 }
 
 // fakeRoute records the hooks the pipeline calls, in order, in a shared log.
@@ -54,13 +54,14 @@ type fakeRoute struct {
 	panics   any // Data panics with it, if set
 	invalid  bool
 	children string
-	childErr error       // returned by DefaultRoute
-	param    string      // URL parameter the guard logs, if set
-	paths    bool        // Guard and Data log the request's path and URI
-	layout   bool        // the template has <ssr:content/>
-	assets   []string    // tags <ssr:assets/> writes for this route
-	headers  http.Header // headers Data sets
-	late     http.Header // headers the template sets, in the map Data got
+	childErr error                           // returned by DefaultRoute
+	param    string                          // URL parameter the guard logs, if set
+	paths    bool                            // Guard and Data log the request's path and URI
+	layout   bool                            // the template has <ssr:content/>
+	assets   []string                        // tags <ssr:assets/> writes for this route
+	headers  http.Header                     // headers Data sets
+	late     http.Header                     // headers the template sets, in the map Data got
+	look     func(context.Context, *Request) // called by Data, if set
 }
 
 type callLog struct {
@@ -129,8 +130,11 @@ func (s *fakeState) logPath(hook string, r *Request) {
 	}
 }
 
-func (s *fakeState) Data(_ context.Context, r *Request, w ResponseWriter) error {
+func (s *fakeState) Data(ctx context.Context, r *Request, w ResponseWriter) error {
 	s.route.log.add(s.route.name + ".data")
+	if s.route.look != nil {
+		s.route.look(ctx, r)
+	}
 	s.logPath("data", r)
 	w.Header().Set("Content-Security-Policy", "default-src *")
 	w.Header().Set("X-Route", s.route.name)

@@ -34,10 +34,10 @@ func writeBody(w http.ResponseWriter, r *Request, status int, body []byte, compr
 
 // gzipSafe reports whether the answer to r may be compressed: another site that could make the
 // visitor's browser fetch it, and measure its length, would learn what the page says to this
-// visitor. A public page asked for without a cookie says nothing of the visitor; any other request
-// must come from the app's own site or straight from the visitor.
+// visitor. A public page that never learns who the visitor is, asked for without a cookie, says
+// nothing of them; any other request must come from the app's own site or straight from the visitor.
 func gzipSafe(r *Request) bool {
-	if r.public && len(r.Header.Values("Cookie")) == 0 {
+	if r.anonymous() && len(r.Header.Values("Cookie")) == 0 {
 		return true
 	}
 	site := r.Header.Values("Sec-Fetch-Site")

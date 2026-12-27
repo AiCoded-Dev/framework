@@ -28,9 +28,10 @@ func uncached(h http.Header) {
 }
 
 // cacheable reports whether the answer with the headers h may keep the caching headers the app
-// set: it answers a GET or HEAD of a public page and sets no cookie.
+// set: it answers a GET or HEAD of a public page that never learns who the visitor is, and sets no
+// cookie.
 func cacheable(h http.Header, r *Request) bool {
-	return r.public && (r.Method == http.MethodGet || r.Method == http.MethodHead) && len(h.Values("Set-Cookie")) == 0
+	return r.anonymous() && (r.Method == http.MethodGet || r.Method == http.MethodHead) && len(h.Values("Set-Cookie")) == 0
 }
 
 // cache settles the caching headers of a page once its hooks have run, and reports whether the

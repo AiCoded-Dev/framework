@@ -15,17 +15,42 @@ type Request struct {
 	*http.Request
 	params  map[string]string
 	session *runner.Session
+	kind    pathKind
+	// viewer is signed in only on an employees' path, visitor only on a visitors' or optional one.
 	viewer  identity.Identity
+	visitor identity.Visitor
 	token   string
-	// public is whether the request is served without a viewer: on a public path, on one that
-	// matches no page, or where none is signed in and the request is refused.
-	public bool
 }
 
-// unmarked reports whether the request is on a public path and the runner did not mark it
-// same-origin.
+// with returns a request like r, with the same identity, for the hooks that get hr.
+func (r *Request) with(hr *http.Request) *Request {
+	return &Request{Request: hr, params: r.params, session: r.session, kind: r.kind, viewer: r.viewer, visitor: r.visitor}
+}
+
+// signedIn returns the id of the visitor or the viewer the request is served to, "" for no one, and
+// the label of the form tokens bound to it.
+func (r *Request) signedIn() (label csrfLabel, id string) {
+	if r.visitor.Authenticated() {
+		return visitorForms, r.visitor.ID
+	}
+	return viewerForms, r.viewer.Subject
+}
+
+// needsMark reports whether a form post or a live connection needs the runner's same-origin mark.
+func (r *Request) needsMark() bool { return r.kind != kindEmployees }
+
+// needsFormToken reports whether a posted form must carry the token of whoever is signed in.
+func (r *Request) needsFormToken() bool {
+	return r.kind == kindEmployees || r.kind == kindVisitors || r.visitor.Authenticated()
+}
+
+// anonymous reports whether the answer is the same for everyone, so that it may keep its caching
+// headers and be compressed when no cookie came with the request.
+func (r *Request) anonymous() bool { return r.kind == kindPublic }
+
+// unmarked reports whether the request needs the runner's same-origin mark and has none.
 func (r *Request) unmarked() bool {
-	return r.public && r.Header.Get(runnerproto.SameOriginHeader) != runnerproto.SameOriginValue
+	return r.needsMark() && r.Header.Get(runnerproto.SameOriginHeader) != runnerproto.SameOriginValue
 }
 
 // URLParam returns the part of the URL that the folder s_name or n_name matched, or "".
@@ -41,16 +66,17 @@ func (r *Request) URLParamInt(name string) int64 {
 	return n
 }
 
-// CSRFToken returns the token the forms on this page carry, or "" on a public page, whose forms
-// carry none. Generated code writes it.
+// CSRFToken returns the token the forms on this page carry, bound to the signed-in viewer or
+// visitor, or "" when no one is signed in. Generated code writes it.
 //
 // Generated code only.
 func (r *Request) CSRFToken() string {
-	if r.public {
+	label, id := r.signedIn()
+	if id == "" {
 		return ""
 	}
 	if r.token == "" {
-		r.token = mintCSRF(r.session.CSRFKey, r.session.App, r.viewer.Subject, time.Now())
+		r.token = mintCSRF(r.session.CSRFKey, label, r.session.App, id, time.Now())
 	}
 	return r.token
 }
