@@ -4,6 +4,49 @@ Changes to the API that AI assistants build apps with. Newest first.
 
 ## Unreleased
 
+- Visitors of a public site can sign in and come back to their own data. Turn it on with `visitors`
+  in `aicoded.yaml`: `login: aicoded`, which needs no setup and no keys, or `login: [google]` with
+  the company's own Google client, whose keys go into the console, never into the chat or `secrets`;
+  `roles` names visitor roles. The app also needs `public: true` under `audience` and an app type
+  that allows public pages. On the platform it works Hosted by us from platform v0.27.0, and not yet
+  In your own cloud. The new task is `tasks/visitors-own-records`, and the new example
+  repair-requests; see `guides/access` and `guides/permission-list`.
+- `<ssr:access role="visitor"/>` opens a page to signed-in visitors and to no employee, with
+  `visitor-role="priority"` to those with a visitor role, and with `guard="true"` or `shared="true"`
+  as on any page. `<ssr:access role="public" visitor="optional"/>` lets a public page greet the
+  visitor who is signed in, which keeps the page out of every cache; `aicoded generate` and `aicoded
+  check` warn about it. `visitor` is now a reserved role: an app that named a role of its employees
+  `visitor` renames it, in `<ssr:access>` and in the company login, or it fails with E-MAN-039.
+- Sign in with `<a href="/_aicoded/visitor/login?return=/requests">` and out with a form that posts
+  to `/_aicoded/visitor/logout`; the app has no login code.
+- `auth.Visitor(ctx)` returns the signed-in visitor, an `auth.SiteVisitor` with `ID`, `Name`,
+  `Email`, `EmailVerified`, `Roles`, `HasRole` and `Authenticated`. `auth.Viewer(ctx)` stays the
+  zero viewer on visitors' and public pages, and `auth.Visitor(ctx)` the zero visitor on employees'
+  pages. Store a visitor's records under `ID`; never look one up by the email address or put a
+  unique key on it.
+- `auth.SetVisitorRoles(ctx, visitorID, roles...)` replaces a visitor's roles, only from an
+  employees' page (E-RUN-027), with declared roles (E-RUN-028), for a visitor of this app
+  (E-RUN-029).
+- `aicoded dev` has test visitors at `/_aicoded/visitor/login`: `vis_test`, `vis_no-email` and one
+  for each visitor role, `vis_role-<role>`. In a script, send the cookie
+  `aicoded_dev_visitor=vis_test`. See `guides/dev`.
+- E-LINT-014 now also wants `visitor.Authenticated()` before a use of a visitor's `ID` or `Name`.
+  The new E-LINT-016 refuses a visitor's `Email` compared, looked up or passed on where
+  `EmailVerified` is not checked; an `INSERT` or `UPDATE` that stores both passes.
+- Other new codes: E-MAN-035 (`login`), E-MAN-036 (`roles`), E-MAN-037 (`visitors` without public
+  pages), E-MAN-038 (`visitors` that no page uses), E-MAN-039 (a visitors' page without `visitors`,
+  or with a role it does not declare) and E-MAN-040 (an `access` entry for visitors that
+  `aicoded generate` would not write); E-GEN-061 to E-GEN-063 (`<ssr:access>` for visitors with
+  another role, on one path with a rule for employees, or `visitor="optional"` on a layout with
+  pages below); E-RUN-030 (visitor login in an app built with a framework older than v0.26.0) and
+  E-RUN-031 (a visitor without the visitor role a page asks for).
+- `aicoded describe --json` has the new fields `visitor` and `visitor_roles` on each page.
+- For runners: the runner protocol is version 5, with the service `VisitorsService` for role
+  changes; versions 3 and 4 are still served. `manifest.Routes.Kind` tells employees', visitors',
+  optional and public pages apart. `server.Providers.Visitors` stores the roles, and an app that
+  declares `visitors` does not start without it. The viewer token of a visitor has `VisitorID`,
+  `Name`, `Email`, `EmailVerified` and `Roles`, and no `Subject`.
+
 - App code may import `compress/bzip2`, `compress/flate`, `compress/gzip`, `compress/lzw` and
   `compress/zlib`. `tasks/ship-data-files` reads a data file uploaded compressed with gzip,
   pinned by the sha256 of the compressed file, and bounds what it unpacks to with an

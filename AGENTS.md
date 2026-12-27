@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Rules for AI assistants that build apps with the aicoded framework, `aicoded.dev/framework`,
-not for changing the framework itself. Follow them in every change.
+Rules for AI assistants that build apps with the aicoded framework, `aicoded.dev/framework`, not for
+changing the framework itself. Follow them in every change.
 
 ## What an app is
 
@@ -17,16 +17,15 @@ not for changing the framework itself. Follow them in every change.
   opens the building blocks, and `main` passes it to `app.Main` as `OnStart`.
 - Functions that other apps call are in `rpc/`. The client of another app is in
   `services/<app>/`, made by `aicoded rpc add <app>`.
-- Viewers sign in through the company login before a request reaches the app, so an app has no
-  login code. `auth.Viewer(ctx)` tells who is viewing.
+- An app has no login code: viewers sign in through the company login first, visitors of a public
+  site on its `role="visitor"` pages. `auth.Viewer(ctx)` and `auth.Visitor(ctx)` tell who they are.
 
 ## Always
 
 - Put `<ssr:access role="..."/>` on the path of every page. Roles are lower-case names joined by
   commas, and a list admits anyone with one of its roles; `role="*"` admits every viewer, and
-  `role="public"` anyone on the internet (`tasks/public-form`). Every rule on the path applies,
-  so require two roles by putting them on templates at different levels of the path, such as
-  `staff` on a layout and `hr` on the page below it.
+  `role="public"` anyone on the internet (`tasks/public-form`). Every rule on the path applies:
+  to require two roles, put one on a layout, such as `staff`, and `hr` on the page below it.
 - A page with an id in its URL declares `guard="true"` in its `<ssr:access>` and checks the viewer
   in its `Guard`, or `shared="true"` when everyone its rule admits may see every record. A `Guard`
   checks ownership: it compares the record's owner with `auth.Viewer(ctx).Subject` and returns
@@ -39,10 +38,12 @@ not for changing the framework itself. Follow them in every change.
   of `Subject`, in SQL, a call or an assignment, return when `!viewer.Authenticated()`; only a
   comparison may say `viewer.Authenticated() && viewer.Subject == owner` to allow instead, or
   `!viewer.Authenticated() || viewer.Subject != owner` to refuse (E-LINT-014).
+- Store a visitor's own records under `auth.Visitor(ctx).ID`, checked likewise, and let a record's
+  page answer anyone else with `web.NotFound()` in its `Guard` (`tasks/visitors-own-records`).
 - Give every mail an `IdempotencyKey` that names what it is about, such as `invoice-42-reminder`:
   a retry within 24 hours sends nothing again. Send it after the data it reports is committed.
-- Declare in `aicoded.yaml` who uses the app (`audience`), its addresses (`domains`) and every data
-  source, mail address, setting, secret, outside service (`egress`) and third-party module it uses.
+- Declare in `aicoded.yaml` who uses the app (`audience`, `visitors`), its addresses (`domains`) and
+  every data source, mail address, setting, secret, outside service (`egress`) and module it uses.
 - Open the database and file stores once, in `OnStart`; elsewhere use the request or call context.
   Ship data files with `aicoded files put`; start and serve without them (`tasks/ship-data-files`).
 - Schema changes go in `.aicoded/migration.sql`; never commit it; `aicoded publish` sends it.
@@ -75,15 +76,14 @@ not for changing the framework itself. Follow them in every change.
   template, `rpc/` or the rest of the permission list, and run `aicoded generate`.
 - Never put a form value, a name, an email address, a phone number or any other personal data in
   a log line, a print or a span: `aicoded check` refuses every value from outside the app that
-  reaches one, such as a form value, the viewer's identity, a row of the database or a secret
+  reaches one, such as a form value, the viewer's or visitor's identity, a database row or a secret
   (E-LINT-008). Return errors instead of logging them: outside `aicoded dev`, the framework
   records an error without its text. Log ids, counts and codes.
 - Never build SQL from values: write it as a constant, pass values with `?`, and pass a list
   for `IN` as one JSON value that `JSON_TABLE` reads. When the viewer's role decides which rows
   to read, write one constant statement for each case and choose one in Go (`tasks/list-by-role`).
-- Never change data in a form's `Init<Form>` hook: it runs every time the page shows or
-  receives the form, on a GET too, so opening the page would change the data. Change data in
-  `Process<Form>`, which runs only when the form is posted with every field valid.
+- Never change data in a form's `Init<Form>` hook: it runs on a GET too, so opening the page would
+  change the data. Do it in `Process<Form>`, which runs only for a post with every field valid.
 - Never write inline `<script>` code, `<style>` elements, `on*` or `style` attributes, or `{{$ }}`
   of anything but a `web.SafeHTML` from `web.HTMLConst`, `web.EscapeHTML` or `web.JoinHTML`.
 - Never add a `replace` line to `go.mod`, a `go.work` file or a `vendor` folder: `aicoded check`
@@ -91,8 +91,9 @@ not for changing the framework itself. Follow them in every change.
   checkout, and the delivery pipeline refuses every one (E-GATE-001). Require released versions.
 - Never set or read a cookie whose name does not start with `__Host-`. Set each with `Path: "/"`,
   `Secure: true` and no `Domain`, as `w.Header().Add("Set-Cookie", c.String())` (E-LINT-012).
-- Never put staff data on a `role="public"` page or its layouts: anyone may open them, and a
-  public layout also runs above the staff pages. A public page has no viewer and no `Guard`.
+- Never put staff data on a `role="public"` page or its layouts, which anyone may open; a public
+  layout also runs above the staff pages. A public page has no viewer and no `Guard`.
+- Never use a visitor's email as a key: no lookup by it, no unique key on it (E-LINT-016).
 - Never add `//nolint` or `#nosec`, skip a test or weaken a check: stop and tell the developer why.
 
 ## The loop
@@ -101,12 +102,11 @@ not for changing the framework itself. Follow them in every change.
    `.aicoded/platform.json`, which names its organisation: commit it with the app.
 2. `aicoded dev --detach`, in the app's folder or a folder above several apps, runs every app in
    the background, rebuilds an app when its files change, and prints each app's state and address,
-   `http://<app>.localhost:8080/`; switch test personas at `/_aicoded/persona`. `aicoded dev status`
+   `http://<app>.localhost:8080/`; switch personas at `/_aicoded/persona`. `aicoded dev status`
    prints them again, `aicoded dev restart <app>` restarts one, and `aicoded dev stop` stops all.
 3. When something fails, `aicoded what-broke` lists the failed apps' problems, error log lines and
-   failed spans; `aicoded logs --env dev` and `aicoded traces --env dev` read an app's. Mail is
-   caught, never sent: `aicoded mail list <app>`, `mail get <app> <id>`,
-   `mail receive <app> --from <address>`.
+   failed spans; `aicoded logs --env dev` and `traces --env dev` read an app's. Mail is never sent:
+   `aicoded mail list <app>`, `mail get <app> <id>`, `mail receive <app> --from <address>`.
 4. `aicoded check` generates, builds, vets, lints and tests every app, and lists each problem with
    its code, `file:line` and fix. `aicoded check --frozen` writes nothing and reports every
    generated file that is out of date: run it before you commit.
@@ -141,8 +141,8 @@ production logs (MCP `logs`). Invite no one. A new publish replaces one waiting 
 
 - `guides/overview` is the place to start: how an app works, with a link to every guide.
 - `guides/rules` lists each rule lint applies to app code, what to do instead, and its code.
-- The recipes `tasks/<name>`: `new-app`, `add-page`, `add-form`, `add-live-value`, `public-form`,
-  `list-from-database`, `list-by-role`, `ownership-check`, `email-after-a-write`, `upload-a-file`,
+- The recipes `tasks/<name>`, besides those named above: `new-app`, `add-page`, `add-form`,
+  `add-live-value`, `list-from-database`, `ownership-check`, `email-after-a-write`, `upload-a-file`,
   `offer-a-csv-download`, `own-error-page`, `call-another-app` and `call-an-outside-service`.
 - `changelog` lists what changed in the framework; an error code, such as `E-DEV-003`, its error.
 - `aicoded describe` summarises what each app serves, calls and reaches, and its generated files.

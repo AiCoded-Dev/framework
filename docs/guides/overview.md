@@ -50,8 +50,8 @@ pages/
 - Every page needs an access rule on its path: `<ssr:access role="…"/>` in its own template or a
   parent's (E-GEN-030). The viewer needs one of the roles of every rule on the path, and
   `role="*"` admits every viewer the company login lets in. `role="public"`, on the page and
-  every rule above it, opens it to anyone on the internet without signing in; see
-  [access](access.md).
+  every rule above it, opens it to anyone on the internet without signing in, and
+  `role="visitor"` to visitors who signed in to the site; see [access](access.md).
 - A template declares every value it shows with a Go type, such as
   `<ssr:var name="notes" type="[]Note"/>`. The page's data provider, `DP` in its
   `dataprovider.go`, fills it in `Data`, and the Go compiler checks the names and the types.
@@ -215,6 +215,8 @@ Recipes for common changes, with the code of the example apps:
   idempotency key.
 - [Take a form from anyone](../tasks/public-form.md): a public page that stores what anyone
   sends and mails the team, and a page for staff that lists it.
+- [A page with the visitor's own requests](../tasks/visitors-own-records.md): visitors of a public
+  site sign in and see only what they sent.
 - [Take a file upload](../tasks/upload-a-file.md): file fields, their checks and a file store.
 - [Offer a CSV download](../tasks/offer-a-csv-download.md): a page that answers with a file, and
   cells that a spreadsheet must not run.

@@ -130,6 +130,35 @@ must come from the app's own address, `http://<app>.localhost:8080`, or `aicoded
 with E-RUN-020, as the runner does.
 No persona in `dev.yaml` may be named `anonymous` (E-DEV-021).
 
+## Test visitors
+
+In an app with `visitors` in its permission list, test visitors stand in for visitor login, whatever
+`login` names: `aicoded dev` asks no outside provider and needs no keys. A visitors' page sends you
+to `http://<app>.localhost:8080/_aicoded/visitor/login`, where you choose one, and then back to the
+page; the persona page links there too.
+
+| Test visitor | ID | What it is for |
+|---|---|---|
+| Test visitor | `vis_test` | a visitor with a name and a verified address, `test@example.com` |
+| Visitor without an email | `vis_no-email` | a visitor with no address; also a second visitor, who must not see the first one's records |
+| one for each visitor role | `vis_role-<role>` | a visitor who starts with that role, such as `vis_role-priority` |
+
+- The persona and the test visitor are apart, as an employee and a visitor are on the platform: you
+  may have both at once, and each opens only its own pages. A visitors' page never gets the persona,
+  and an employees' page never the visitor.
+- The site's own sign-out form signs the test visitor out.
+- A script signs a test visitor in with a cookie. With the cookie of a persona,
+  `aicoded_dev_persona=<name>`, next to it, one request has both:
+
+  ```sh
+  curl -i -H 'Cookie: aicoded_dev_visitor=vis_test' http://<app>.localhost:8080/requests
+  ```
+
+  A form post also needs an `Origin` of the app's own address, `http://<app>.localhost:8080`, or it
+  answers 403 with E-RUN-020.
+- `auth.SetVisitorRoles` works on the test visitors. The roles it gives last until `aicoded dev`
+  stops, also when the app restarts.
+
 ## Building blocks
 
 - An app that declares `sqldb` needs `mysql:` in its workspace: the admin DSN of a MySQL 8 server

@@ -1,7 +1,7 @@
 GO ?= go
 # Every module, the examples too, is checked with the Go of the root go.mod's toolchain line.
 export GOTOOLCHAIN := $(shell sed -n 's/^toolchain //p' go.mod)+auto
-MODULES := . cmd/aicoded examples/contacts examples/event-signup examples/people examples/room-maintenance
+MODULES := . cmd/aicoded examples/contacts examples/event-signup examples/people examples/repair-requests examples/room-maintenance
 TIDY := $(MODULES) $(patsubst %/go.mod,%,$(wildcard cmd/aicoded/internal/*/testdata/*/go.mod cmd/aicoded/internal/*/testdata/*/*/go.mod lint/testdata/*/go.mod))
 
 .PHONY: check test lint vuln secrets tidy tools proto proto-check install devui docs

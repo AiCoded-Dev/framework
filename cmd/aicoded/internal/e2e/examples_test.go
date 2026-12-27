@@ -41,10 +41,11 @@ var examplePersonas = []devconfig.Persona{
 	{Name: "carol"},
 	{Name: "dana", Roles: []string{"staff", "hotel-ops"}},
 	{Name: "erin", Roles: []string{"organisers"}},
+	{Name: "frank", Roles: []string{"workshop"}},
 }
 
 // exampleApps are the apps in examples/.
-var exampleApps = []string{"contacts", "event-signup", "people", "room-maintenance"}
+var exampleApps = []string{"contacts", "event-signup", "people", "repair-requests", "room-maintenance"}
 
 var (
 	examplesOnce sync.Once

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<ssr:access role="public" visitor="optional"/>
+<ssr:var name="signedIn" type="bool"/>
+<ssr:var name="name" type="string"/>
+<ssr:var name="priority" type="bool"/>
+<title>Repair workshop</title>
+<ssr:assets/>
+</head>
+<body>
+<header><a href="/">Repair workshop</a></header>
+<main>
+<h1>We repair what you would rather keep</h1>
+<p>Bicycles, lamps, chairs and radios. Sign in, tell us what is broken, and follow your request here.</p>
+<section id="visitor" ssr:if="signedIn">
+<p>Hello{{ name != '' ? ', ' + name : '' }}.</p>
+<p><a href="/requests">Your requests</a></p>
+<p ssr:if="priority"><a href="/priority">Priority repairs</a></p>
+<form method="post" action="/_aicoded/visitor/logout"><button>Sign out</button></form>
+</section>
+<p ssr:else><a href="/_aicoded/visitor/login?return=/requests">Sign in</a></p>
+</main>
+</body>
+</html>

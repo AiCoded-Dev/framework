@@ -24,6 +24,9 @@ its group map, in the console; every change has a change record.
 | Mail, `email.to_domains` | the company's own domains: those its people sign in with, and its verified mail domains | the company's own domains |
 | Outside services, `egress` | none | none |
 
+Visitor login, `visitors` in the permission list, needs an app type that allows public pages, such
+as *Public site*, and is allowed by it: a type has no setting of its own for it.
+
 The approval cards of a *Public site* go to the organisation's security admins.
 
 Your security admin may define other types, such as `finance`, with other limits, and may change
@@ -89,6 +92,10 @@ Whatever the app type allows, a release needs approval when:
   the approval card lists them, such as
   "Open to anyone on the internet: /signup, /prices". A page that stops being public, or is
   removed, is not;
+- visitor login is new or its `login` changed, a visitor role is new, a visitors' page is new or
+  opens to more visitors, a public page begins to recognise visitors, or a page moves between
+  employees and visitors. The approval card says how visitors sign in and lists the pages. Removing
+  visitor login does not need approval;
 - a key that `egress` binds to an outside service is new, or goes to its host in another way than
   in the live version (E-GATE-048): the approval card shows which key goes to which service;
 - a function of `rpc/` is open to more callers than in the live version (E-GATE-047): a new app
@@ -141,7 +148,13 @@ of them in three ways:
   ([E-RUN-022](../errors/E-RUN-022.md)), and puts a notice on the app's page in the console, at
   most once an hour for each limit; the app's mail stops when it reaches its mail limit, until its
   owner resumes it in the console ([E-MAIL-015](../errors/E-MAIL-015.md)).
-- **An approval card for every new public page**, as above.
+- **An approval card for every new public page**, as above, and for every new visitors' page.
+
+Visitors' pages and visitor login stand under the same control. Turning *Public pages allowed* off,
+or an app type that no longer allows public pages, closes them with the public pages. The limits of
+the app type hold for visitors too, signed in or not, and count by client address as on a public
+page. Visitor login works Hosted by us, and not yet In your own cloud, where a release that has it
+is refused.
 
 The platform also refuses a release with public pages built with a framework older than v0.16.0
 ([E-REL-044](../errors/E-REL-044.md)), or on a server whose runner is too old for them

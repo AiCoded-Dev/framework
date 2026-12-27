@@ -3,7 +3,8 @@
 Every page is closed until an access rule on its path opens it. Access rules check the viewer's
 roles; a Guard checks what only the data can tell, such as who owns a record. Both run, root
 first, before anything else a page does. A page with an id in its URL also says whose records it
-shows, and a public page is open to anyone on the internet.
+shows, a public page is open to anyone on the internet, and a visitors' page to anyone who signs in
+to the site.
 
 ## Access rules
 
@@ -14,6 +15,7 @@ shows, and a public page is open to anyone on the internet.
 <ssr:access role="staff" guard="true"/>
 <ssr:access role="staff" shared="true"/>
 <ssr:access role="public"/>
+<ssr:access role="visitor"/>
 ```
 
 - `role` lists roles separated by commas, and a list admits anyone with one of its roles. A
@@ -23,6 +25,8 @@ shows, and a public page is open to anyone on the internet.
   too; see [public pages](#public-pages). `public` is reserved: it is never a role of the company
   login, so an app that named a role `public` renames it before it publishes again
   ([E-MAN-028](../errors/E-MAN-028.md)).
+- `role="visitor"` opens the page to visitors who signed in to the site, and to no employee. It
+  stands alone and is reserved too; see [visitors' pages](#visitors-pages).
 - A template has at most one `<ssr:access>`, and it cannot be inside `ssr:if`, `ssr:for` or
   `<ssr:form>`: the rule always applies (E-GEN-031).
 - The rule can sit in the page's own template or in any template above it, and every rule on
@@ -54,7 +58,7 @@ or, on your computer, the persona you chose.
 | `Name` | the name to show |
 | `Roles`, `HasRole("hr")` | the roles that access rules check |
 | `Groups`, `InGroup("lisbon")` | the groups the person is in |
-| `Authenticated()` | false for the zero viewer, which a context outside a request and a visitor to a public page have |
+| `Authenticated()` | false for the zero viewer, which a context outside a request, a public page and a visitors' page have |
 
 Decide ownership by `Subject`, never by `Name`, which two people can share. `Subject` is at most
 512 bytes: the app refuses a viewer token with an empty or a longer one. Store it in a column that
@@ -162,7 +166,7 @@ have public pages and an admin area for its staff.
 ```
 
 - The page's own template says `role="public"`, alone: no other role, no `*`, no `guard="true"`
-  or `shared="true"` (E-GEN-056), and no `Guard` method (E-GEN-032). A visitor has no identity a
+  or `shared="true"` (E-GEN-056), and no `Guard` method (E-GEN-032). The visitor is no one a
   `Guard` could check, and sees every record of the page: a public page with an id in its URL,
   such as `/events/{id}`, shows every event to anyone, with no `shared="true"`.
 - Every rule above it on the path is `role="public"` too, or the page is not public and
@@ -189,7 +193,8 @@ sign-in exist, though not open them: put nothing secret in the name of a folder.
 
 On a public page the app never learns who the visitor is, even an employee who is signed in:
 `auth.Viewer(ctx)` returns the zero viewer, with `Authenticated()` false, an empty `Subject` and
-no roles or groups. A record a visitor writes has no owner. So:
+no roles or groups. A record written there has no owner. Only a page with `visitor="optional"`
+learns of a visitor who signed in to the site; see [visitors' pages](#visitors-pages). So:
 
 - Check `Authenticated()` before using `Subject` anywhere, since an empty `Subject` matches
   every record that has no owner, in a comparison and in a query such as
@@ -223,7 +228,7 @@ no roles or groups. A record a visitor writes has no owner. So:
 - A page that answers with a file, `web.Download`, is a page like any other: its access rules and
   `Guard`s decide who gets the file, and a new one that is public needs an approval card.
 
-A form on a public page has no form token, since there is no viewer to bind one to. The runner
+A form on a public page has no form token, since there is no one to bind it to. The runner
 lets a form post, or the live connection, of a public page through only when the browser says it
 comes from the app's own site, and marks it so for the app; the app refuses a post or live
 connection on a public page without that mark (403). A form on another site that posts to a
@@ -268,6 +273,165 @@ An app with public pages also may not:
 On your computer, `aicoded dev` serves a public page to anyone whichever persona you chose, and
 its persona `anonymous` has not signed in; see [aicoded dev](dev.md).
 
+## Visitors' pages
+
+A visitor is a person from outside who signs in to the site itself, for example with a Google
+account, to come back to their own data: the state of a request, a booking, an order. Anyone on the
+internet with such an account may become a visitor. `visitors` in the permission list turns visitor
+login on; see "Visitor login" in [the permission list](permission-list.md).
+
+An employee is not a visitor, and signs in separately: the company login opens no visitors' page,
+and visitor login no employees' page, also in one browser with both.
+
+```html
+<!-- any signed-in visitor -->
+<ssr:access role="visitor"/>
+<!-- the same, and the page's Guard decides who sees each record -->
+<ssr:access role="visitor" guard="true"/>
+<!-- a signed-in visitor with the visitor role priority -->
+<ssr:access role="visitor" visitor-role="priority"/>
+<!-- anyone; the page may greet a signed-in visitor -->
+<ssr:access role="public" visitor="optional"/>
+```
+
+- `role="visitor"` stands alone in `role`. `visitor-role` lists visitor roles separated by commas
+  and admits a visitor with one of them; `visitor="optional"` goes only with `role="public"`
+  ([E-GEN-061](../errors/E-GEN-061.md)).
+- Only `role="public"` and `role="visitor"` may stand above a visitors' page, and no employees'
+  page below `role="visitor"` ([E-GEN-062](../errors/E-GEN-062.md)). A page with no rule of its own
+  below `role="visitor"` is a visitors' page.
+- A visitors' page with an id in its URL has `guard="true"` or `shared="true"`, as an employees'
+  page has (E-GEN-054). `shared="true"` shows every record to anyone who signs in.
+- `visitor="optional"` stands on the page itself, never on a layout with pages below it
+  ([E-GEN-063](../errors/E-GEN-063.md)), and holds for the whole request, the layouts above
+  included. It keeps the page out of every cache: use it only where the page shows something about
+  the visitor. See [caching](caching.md).
+- A public layout above a visitors' page runs with the visitor there, and with no one above a plain
+  public page.
+- `visitor` is reserved: an app that named a role of its employees `visitor` gives it another name,
+  also in the company login, before it publishes again ([E-MAN-039](../errors/E-MAN-039.md)).
+
+### Who the visitor is
+
+`auth.Visitor(ctx)` returns the signed-in visitor, an `auth.SiteVisitor`:
+
+| Field or method | What it is |
+|---|---|
+| `ID` | the stable id of the visitor's account in this app, such as `vis_…`, at most 80 bytes; the only key of their records |
+| `Name` | the name to show, or empty |
+| `Email` | the address their login provider gives, or empty |
+| `EmailVerified` | whether the provider vouches that the address is the visitor's |
+| `Roles`, `HasRole("priority")` | their visitor roles, which the app gave them |
+| `Authenticated()` | false when no visitor is signed in |
+
+On a visitors' page and on a public page `auth.Viewer(ctx)` is the zero viewer, and on an employees'
+page and a plain public page `auth.Visitor(ctx)` is the zero visitor. So:
+
+- Store `ID` as the owner of a visitor's records and compare it in the page's `Guard`, after
+  `Authenticated()` (E-LINT-014), in a column such as `VARCHAR(80) COLLATE utf8mb4_0900_bin`:
+
+  <!-- code: examples/repair-requests/deps/requests.go CanOpen -->
+  ```go
+  // CanOpen reports whether visitor may open r: they sent it.
+  func CanOpen(visitor auth.SiteVisitor, r Request) bool {
+  	return visitor.Authenticated() && visitor.ID == r.Visitor
+  }
+  ```
+
+- Never find a record by a visitor's email, and never put a unique key on it. An address may be
+  empty, may be someone else's while `EmailVerified` is false, and changes with the account. With a
+  unique key, `INSERT … ON DUPLICATE KEY UPDATE` changes the record of whoever had the address
+  first. When you keep one row for each visitor, its key is the visitor's `ID`.
+- Check `EmailVerified` before the address decides anything, such as whether an invitation is meant
+  for this visitor. To store the address, store `EmailVerified` with it. `aicoded check` refuses
+  other uses ([E-LINT-016](../errors/E-LINT-016.md)). With Google, it is true for an address at
+  `gmail.com` and for an account that an organisation manages, and false for any other address.
+- An `ID` belongs to one app and to production or a preview. A person who signs in to two apps has
+  two ids, and one who signs in to the app and to its preview too, so never carry an id from one to
+  the other. The accounts of a preview are gone when it ends.
+- `Name` and `Email` are what they were when the visitor last signed in, and a copy in the app's
+  database is older still.
+
+### Signing in and out
+
+The app has no login code. The site links to the login, with the page to come back to in `return`,
+and signs out with a form:
+
+```html
+<a href="/_aicoded/visitor/login?return=/requests">Sign in</a>
+<form method="post" action="/_aicoded/visitor/logout"><button>Sign out</button></form>
+```
+
+`return` is a path of the site; anything else leads to `/`. The form is a plain `<form>`, not an
+`<ssr:form>`. A visitor who opens a visitors' page before signing in is sent to the login and then
+back to the page; a form post or a live connection answers 401 instead. A page that shows either the
+link or the button knows which with `visitor="optional"`:
+
+<!-- code: examples/repair-requests/pages/dataprovider.go DP.Data -->
+```go
+// Data says who the visitor is. With no one signed in, also for an employee, it stays empty.
+func (p *DP) Data(ctx context.Context, _ *web.Request, _ web.ResponseWriter, data *RouteData) error {
+	visitor := auth.Visitor(ctx)
+	data.SignedIn = visitor.Authenticated()
+	data.Name = visitor.Name
+	data.Priority = visitor.HasRole(deps.Priority)
+	return nil
+}
+```
+
+### Visitor roles
+
+A visitor role, such as `priority`, opens some visitors' pages to some visitors. It is never a role
+of the company login. Name it in `roles` under `visitors`, and ask for it with `visitor-role` or
+`HasRole`. A signed-in visitor without the role gets 403
+([E-RUN-031](../errors/E-RUN-031.md)), not the login.
+
+The app gives roles with `auth.SetVisitorRoles(ctx, visitorID, roles...)`, only while it serves an
+employees' page, so no visitor gives a role to themselves ([E-RUN-027](../errors/E-RUN-027.md)):
+
+<!-- code: examples/repair-requests/pages/admin/dataprovider.go DP.ProcessPriority -->
+```go
+// ProcessPriority replaces the roles of the chosen visitor. An employee is signed in here, so the
+// runner accepts the change.
+func (p *DP) ProcessPriority(ctx context.Context, _ *web.Request, _ web.ResponseWriter, f *FormPriorityValues) error {
+	var roles []string
+	if f.Priority.GetValue() {
+		roles = []string{deps.Priority}
+	}
+	if err := auth.SetVisitorRoles(ctx, f.Visitor.GetValue(), roles...); err != nil {
+		return err
+	}
+	return web.Redirect("/admin")
+}
+```
+
+- It replaces the visitor's roles: name every role they keep. With no roles they lose all of them.
+- `visitorID` is the `ID` the app stored when the visitor was signed in
+  ([E-RUN-029](../errors/E-RUN-029.md)), and each role is declared
+  ([E-RUN-028](../errors/E-RUN-028.md)). Nothing reads the roles of a visitor who is not the one
+  signed in: an app that must show them keeps a copy.
+- The server that took the call applies the change at once, and closes the visitor's live pages.
+  Another server follows within 15 minutes, or 30 while the platform cannot be reached. So a visitor
+  role must never open data beyond the app's own.
+
+### What holds as on public pages
+
+- An app with visitor login is an app with public pages: it has `public: true` under `audience`, an
+  app type that allows public pages, and everything such an app may not do, above.
+- The limits of the app type hold on visitors' pages too, signed in or not. Form posts and live
+  connections must come from the app's own site.
+- When public pages are closed, visitors' pages and visitor login close with them.
+- An unknown path answers 404, and scripts, styles and images open to anyone, also in an app whose
+  only open pages are visitors' pages.
+- Never put a visitor's name or email address in a URL or a log line (E-LINT-008).
+
+Visitor login works Hosted by us, and not yet In your own cloud. The app then keeps names and email
+addresses of people outside the company: the site's own privacy notice is its owner's duty, so tell
+the person who asked for the app.
+
+On your computer, `aicoded dev` signs you in as a test visitor; see [aicoded dev](dev.md). The
+recipe is [A page with the visitor's own requests](../tasks/visitors-own-records.md).
+
 ## The order of checks
 
 For a page load or a form post, in this order:
@@ -275,7 +439,7 @@ For a page load or a form post, in this order:
 1. The path is matched; a path that matches no page answers 404.
 2. A `POST` that the browser marks as coming from another site is refused (403).
 3. The access rule of every page on the path, root first. A viewer without a role from each
-   gets 403.
+   gets 403, and so does a visitor on a visitors' page without a visitor role it asks for.
 4. The `Guard` of every page on the path that declares one, root first.
 5. For a `POST`, the form token; a form without a valid one gets 403.
 6. `Init<Form>` of the forms of the layouts and the page, then, for a `POST`, `Process<Form>` of
@@ -284,7 +448,9 @@ For a page load or a form post, in this order:
 8. The page is rendered into a buffer and sent only when it rendered whole.
 
 On a public page, step 2 also refuses a `POST` the runner did not mark as coming from the app's own
-site, step 3 admits anyone, and step 5 has no form token to check.
+site, step 3 admits anyone, and step 5 has no form token to check. On a visitors' page step 2 asks
+for the same mark, and step 5 for a token made for this visitor; so does a page with
+`visitor="optional"` when a visitor is signed in.
 
 So a check in a layout or a gate always runs before anything a page below it does. The live
 connection of a page matches the path (step 1), then refuses any request from another site or
@@ -320,6 +486,10 @@ The access rule of `/users` is what keeps them out. Check roles in access rules,
   mails the team, and an admin page that lists the requests.
 - [Add search and sharing tags](../tasks/search-and-sharing-tags.md) and
   [A sitemap of public pages](../tasks/sitemap.md): what search engines read of public pages.
+- [A page with the visitor's own requests](../tasks/visitors-own-records.md): visitor login, a
+  list, a form and a `Guard`.
+- [repair-requests](../../examples/repair-requests): a site with visitor login, a visitor role and
+  a page for the workshop.
 - [E-GEN-056](../errors/E-GEN-056.md), [E-GEN-057](../errors/E-GEN-057.md) and
   [E-LINT-014](../errors/E-LINT-014.md): `role="public"` with other rules, below a rule that is
   not public, and a use of `Subject` without `Authenticated()`.

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<ssr:access role="visitor"/>
+<title>Ask for a repair</title>
+<ssr:assets/>
+</head>
+<body>
+<header><a href="/">Repair workshop</a></header>
+<main>
+<h1>Ask for a repair</h1>
+<p>We keep your name and email address with the request, so that we know whose it is.</p>
+<ssr:form name="request">
+  <div class="field">
+    <label for="title">What needs repair</label>
+    <ssr:input name="title" type="text" required maxlength="100" id="title"/>
+    <p id="title-error" class="error" ssr:if="form.Title.HasError()">{{ form.Title.GetError() }}</p>
+  </div>
+  <div class="field">
+    <label for="details">What is wrong with it</label>
+    <ssr:textarea name="details" required maxlength="2000" rows="5" id="details"/>
+    <p id="details-error" class="error" ssr:if="form.Details.HasError()">{{ form.Details.GetError() }}</p>
+  </div>
+  <button type="submit">Send</button>
+</ssr:form>
+</main>
+</body>
+</html>

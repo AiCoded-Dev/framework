@@ -1,0 +1,31 @@
+app: repair-requests
+class: public-site
+owner: group:workshop
+audience:
+  public: true
+  internal: [group:workshop]
+visitors:
+  login: aicoded
+  roles: [priority]
+size: S
+resources: small
+ttl: 180d
+data:
+  - source: sqldb
+# access is written by aicoded generate from <ssr:access>; do not edit it
+access:
+  "/":
+    public: true
+    visitor: optional
+  "/admin":
+    require: ["workshop"]
+  "/priority":
+    visitor: required
+    visitor_roles: ["priority"]
+  "/requests":
+    visitor: required
+  "/requests/new":
+    visitor: required
+  "/requests/{id}":
+    visitor: required
+    guard: true

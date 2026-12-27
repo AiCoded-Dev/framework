@@ -169,8 +169,12 @@ layouts' and the page's live values share it.
   every live part. `Data` there gets a `web.ResponseWriter` whose headers are never sent, and must
   not return a file, `web.Download`: the connection is then refused with 400.
 - It is bound to the viewer, and refused when it comes from another site.
-- A viewer has at most 8 open connections to an app at once; a ninth page gets 429 "Too many
-  pages are open." and does not update.
+- On a visitors' page, and on a public page with `visitor="optional"`, it is bound to the visitor.
+  It closes when the visitor signs out or `auth.SetVisitorRoles` changes their roles, and the page
+  then passes the checks again as it reconnects: a visitors' page the visitor may no longer open
+  gets no more values. The page itself stays on the screen until it is loaded again.
+- A viewer, or a signed-in visitor, has at most 8 open connections to an app at once; a ninth page
+  gets 429 "Too many pages are open." and does not update.
 - It lasts at most 10 minutes. The browser then connects again at once, so the access rules and
   `Guard`s run again.
 - When it drops, the browser connects again with a growing delay of up to 30 seconds, and the

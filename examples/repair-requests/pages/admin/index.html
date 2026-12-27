@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<ssr:access role="workshop"/>
+<ssr:var name="requests" type="[]Request"/>
+<title>Requests</title>
+<ssr:assets/>
+</head>
+<body>
+<header><a href="/">Repair workshop</a></header>
+<main>
+<h1>Requests</h1>
+<p id="no-requests" ssr:if="len(requests) == 0">No requests yet.</p>
+<table id="requests" ssr:else>
+  <thead>
+    <tr><th>What</th><th>Details</th><th>From</th><th>Sent</th></tr>
+  </thead>
+  <tbody>
+    <tr ssr:for="entry in requests" id="request-{{ entry.ID }}">
+      <td>{{ entry.Title }}</td>
+      <td class="details">{{ entry.Details }}</td>
+      <td>{{ entry.From() }}</td>
+      <td>{{ entry.Created.Format('2006-01-02 15:04 UTC') }}</td>
+    </tr>
+  </tbody>
+</table>
+<h2>Priority repairs</h2>
+<ssr:form name="priority">
+  <div class="field">
+    <label for="visitor">Visitor</label>
+    <ssr:select name="visitor" required id="visitor"/>
+    <p id="visitor-error" class="error" ssr:if="form.Visitor.HasError()">{{ form.Visitor.GetError() }}</p>
+  </div>
+  <div class="field">
+    <label for="priority">Priority repairs</label>
+    <ssr:select name="priority" gotype="bool" required id="priority"/>
+    <p id="priority-error" class="error" ssr:if="form.Priority.HasError()">{{ form.Priority.GetError() }}</p>
+  </div>
+  <button type="submit">Save</button>
+</ssr:form>
+</main>
+</body>
+</html>

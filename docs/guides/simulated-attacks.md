@@ -55,6 +55,14 @@ ownership: the other viewer, without `hotel-ops`, gets 403 there whoever owns th
 with `shared="true"` shows every record to everyone its rules admit, so it is not tested for
 ownership either.
 
+### Visitors
+
+Visitors' pages are to be tested in the same way, by two signed-in visitors as two more personas:
+the first sends the forms and creates the records, and the other must neither see nor change them,
+on every visitors' page with `guard="true"`. The delivery pipeline does not run these two yet. Until
+it does, no attack checks the `Guard` of a visitors' page: test it yourself with two test visitors
+of `aicoded dev`, as [the recipe](../tasks/visitors-own-records.md) shows.
+
 ## How the attacks find pages
 
 The first viewer finds the pages as a person would:

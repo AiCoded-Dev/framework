@@ -3,7 +3,8 @@
 A visitor's browser, or another cache on the way to it, may keep a copy of a public page, so that
 the page opens faster and the app does less. Set an `ETag` in the page's `Data`: the browser then
 asks each time whether its copy is still current, and gets a short 304 in place of the page while
-nothing changed. Pages behind sign-in are never kept.
+nothing changed. Pages behind sign-in, visitors' pages and public pages with `visitor="optional"`
+are never kept.
 
 ## Set an ETag
 
@@ -73,7 +74,8 @@ outlives what changes meanwhile, as below. The framework sets no upper bound on 
 These are always sent with `Cache-Control: no-store` and without `ETag`, `Last-Modified` and
 `Expires`, whatever a hook set:
 
-- pages behind sign-in;
+- pages behind sign-in, visitors' pages included;
+- a public page with `visitor="optional"`, for everyone, also while no visitor is signed in;
 - error pages, the app's own included, and redirects;
 - answers to a `POST`;
 - any answer that sets a cookie.
@@ -82,6 +84,21 @@ The runner holds every app to the same. In a preview, where only people who sign
 page, it marks the page `private`, so that only their own browsers keep it, and leaves the `ETag`
 and `max-age` as the app set them. The `ETag` sent differs from production's, as it holds the
 release.
+
+## What `visitor="optional"` costs
+
+A public page with `<ssr:access role="public" visitor="optional"/>` may show something about the
+visitor who is signed in, so no one keeps it: every opening of it runs its hooks and sends the whole
+page, and an `ETag` or `Cache-Control` that a hook sets is dropped. `aicoded generate` and
+`aicoded check` print a warning for each such page:
+
+```text
+warning: pages/index.html:6: visitor="optional" keeps this page out of every cache
+```
+
+The warning stops nothing. Use `visitor="optional"` on the one or two pages that greet the visitor,
+and leave the pages that many people read, such as a price list, plain `role="public"`, with a link
+to the visitors' pages that is the same for everyone.
 
 ## Before you set them
 
@@ -107,7 +124,8 @@ Pages go out gzipped, with nothing to set, and so do the app's error page and do
 ends in `.csv`, `.txt`, `.ics` or `.json`. Any of them of 1 KiB or more is compressed when the
 browser accepts gzip and either
 
-- the page is public and the request carries none of the app's cookies; or
+- the page is public, without `visitor="optional"`, and the request carries none of the app's
+  cookies; or
 - the browser says that the request comes from the app's own site or from the person directly, with
   `Sec-Fetch-Site: same-origin` or `none`.
 

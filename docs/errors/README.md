@@ -35,7 +35,7 @@ Calls between apps use these codes:
 - E-RPC-008 to E-RPC-012: a call the runner or the called app refuses.
 - E-RPC-013: a held snapshot that the called app broke.
 - E-RPC-014: a file in the folder of a generated client.
-- E-RPC-015: a call to or from an app with public pages.
+- E-RPC-015: a call to or from an app with public pages, also in the request of a visitor.
 
 Workspaces use these codes:
 
@@ -59,8 +59,8 @@ The permission list uses these codes for what its fields may hold:
 - E-MAN-026: a note on a data source that lists `classes`, which decide nothing: the security
   admin sets the class of each outside source in the console. It never stops `aicoded check`.
 - E-MAN-027 to E-MAN-032: public pages: a public access entry with other rules, a public page
-  without `public: true` under `audience`, that audience with no public page, with `external`,
-  with a `connector:` source, or with calls between apps.
+  without `public: true` under `audience`, that audience with no public or visitors' page, with
+  `external`, with a `connector:` source, or with calls between apps.
 - E-MAN-033: an app with public pages and a page that is not public, with no one under
   `internal` in `audience`.
 - E-MAN-034: a host in `domains` that is not a lower-case host name, is local or of the

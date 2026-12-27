@@ -109,6 +109,8 @@ has no case folding and no trailing-space padding, so that the database, like th
 
 ## See also
 
+- [A page with the visitor's own requests](visitors-own-records.md): the same check for visitors of
+  a public site.
 - [Access rules](../guides/access.md)
 - [E-GEN-032](../errors/E-GEN-032.md): a `Guard` that no `guard="true"` asks for.
 - [E-GEN-054](../errors/E-GEN-054.md): a page with an id in its URL that does not say whose

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<ssr:access role="visitor" guard="true"/>
+<ssr:var name="request" type="Request"/>
+<title>{{ request.Title }}</title>
+<ssr:assets/>
+</head>
+<body>
+<header><a href="/">Repair workshop</a></header>
+<main>
+<h1 id="request-title">{{ request.Title }}</h1>
+<p>Sent {{ request.Created.Format('2006-01-02 15:04 UTC') }}</p>
+<p id="request-details" class="details">{{ request.Details }}</p>
+<p><a href="/requests">Your requests</a></p>
+</main>
+</body>
+</html>

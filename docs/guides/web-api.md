@@ -117,12 +117,13 @@ Data(ctx context.Context, r *web.Request, f web.Failure, data *RouteData) error
 | `Message` | the message of `web.Error`, or the framework's own; "Something went wrong." for any other error |
 | `Path` | the path the request asked for, decoded, which starts with exactly one `/`. It is text to show: a link made of it leads elsewhere on the site when the path held an escaped `?`, `#` or `%` |
 
-There is no `web.ResponseWriter`: the answer has the status of the error and `Cache-Control:
-no-store`. `r` has neither the body nor the form of the request. On a public page, and on a path
-that matches no page, `auth.Viewer(ctx)` is no one, even for an employee who is signed in. `Path` is
-data from the request, so logging it is E-LINT-008. `NewDP()` of the error page takes no
-`*deps.Deps`, and `Data` has only the error, the request, the viewer and constants of the app: an
-import that reaches the app's data is E-LINT-015. See [routing](routing.md).
+There is no `web.ResponseWriter`: the answer has the status of the error and
+`Cache-Control: no-store`. `r` has neither the body nor the form of the request. On a public or
+visitors' page, and on a path that matches no page, `auth.Viewer(ctx)` is no one, even for an
+employee who is signed in; `auth.Visitor(ctx)` is what the page itself would get. `Path` is data
+from the request, so logging it is E-LINT-008. `NewDP()` of the error page takes no `*deps.Deps`,
+and `Data` has only the error, the request, the viewer and constants of the app: an import that
+reaches the app's data is E-LINT-015. See [routing](routing.md).
 
 ### Safe markup
 
@@ -197,7 +198,20 @@ for generated code only (E-LINT-005). See [live values](live-values.md).
 ## Package auth
 
 `auth.Viewer(ctx)` returns the viewer as an `auth.Identity`, with `Subject`, `Name`, `Roles`
-and `Groups`, and the methods `HasRole`, `InGroup` and `Authenticated`. See [access](access.md).
+and `Groups`, and the methods `HasRole`, `InGroup` and `Authenticated`. It is the zero `Identity` on
+public and visitors' pages.
+
+`auth.Visitor(ctx)` returns the visitor signed in to the site as an `auth.SiteVisitor`, with `ID`,
+`Name`, `Email`, `EmailVerified` and `Roles`, and the methods `HasRole` and `Authenticated`. It is
+the zero `SiteVisitor` when no one is signed in, on an employees' page, and on a public page without
+`visitor="optional"`.
+
+`auth.SetVisitorRoles(ctx, visitorID, roles...)` replaces the visitor roles of one visitor. Call it
+with the `ctx` of a hook of an employees' page ([E-RUN-027](../errors/E-RUN-027.md)), with roles
+that `visitors` in `aicoded.yaml` declares ([E-RUN-028](../errors/E-RUN-028.md)) and the stored `ID`
+of a visitor of this app ([E-RUN-029](../errors/E-RUN-029.md)).
+
+See [access](access.md).
 
 ## See also
 

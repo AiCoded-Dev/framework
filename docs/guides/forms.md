@@ -185,6 +185,15 @@ temporary files.
   and to the viewer. It is valid for 24 hours.
 - A `POST` without a valid token answers 403 before any form hook runs. So does a `POST` the
   browser marks as coming from another site.
+- On a visitors' page the token is bound to the visitor, and on a public page with
+  `visitor="optional"` too when one is signed in. A plain public page has none, since there is no
+  one to bind it to: there the runner lets a post through only from the app's own site, which
+  visitors' pages need as well. See [access](access.md).
+- A form opened before signing in, or while someone else was signed in, answers 403 "You do not have
+  access to this page." once: the page, opened again, has a form for the visitor who is signed in
+  now. This happens on a page with `visitor="optional"` left open in one tab while the visitor signs
+  in in another. Put a form that needs a visitor on a visitors' page, where signing in
+  comes first.
 - A form sent in the wrong encoding answers 400 "The form was sent in the wrong format.", a form
   that is not on the page 400 "This form is not on this page.", and a body that cannot be read
   400 "The form could not be read.".

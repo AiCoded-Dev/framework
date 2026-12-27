@@ -61,8 +61,9 @@ offline, and the `howto` tool of the aicoded.cloud MCP gives the same pages to y
     settings and secrets, telemetry, calls between apps, `aicoded dev`, the tools, connecting
     your AI assistant, the aicoded.cloud MCP, publishing and the simulated attacks.
 - [Error catalogue](docs/errors/README.md): every error code, with its fix.
-- [Examples](examples/README.md): people, a staff directory; contacts, the app it calls; and
-  room-maintenance, a list of tickets with an ownership check.
+- [Examples](examples/README.md): people, a staff directory; contacts, the app it calls;
+  room-maintenance, a list of tickets with an ownership check; event-signup, a public form; and
+  repair-requests, a public site whose visitors sign in.
 - [Changelog for AI assistants](docs/changelog-agents.md): changes to the API, newest first.
 
 ## Requirements

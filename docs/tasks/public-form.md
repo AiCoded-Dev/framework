@@ -249,6 +249,8 @@ up for an open day at `/signup` and organisers list the sign-ups at `/admin`.
 - [Access](../guides/access.md): public pages, what their layouts may show, and the limits.
 - [App types](../guides/app-types.md): *Public site*, *Public pages allowed* and the approval
   card for each new public page.
+- [A page with the visitor's own requests](visitors-own-records.md): visitors who sign in and come
+  back to what they sent.
 - [Send mail after a write](email-after-a-write.md): commit, then mail with an idempotency key.
 - [Offer a CSV download](offer-a-csv-download.md): the sign-ups as a file, for the organisers.
 - [Make your own error page](own-error-page.md): what visitors see when something fails.

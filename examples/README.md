@@ -1,10 +1,11 @@
 # Examples
 
-Four reference apps built with the framework: people, a staff directory with pages; contacts,
+Five reference apps built with the framework: people, a staff directory with pages; contacts,
 which serves people's phone numbers and email addresses to it; room-maintenance, where hotel
 staff report problems in rooms, each of them sees only their own tickets, and hotel-ops see all;
-and event-signup, where anyone on the internet signs up for an open day and organisers list the
-sign-ups.
+event-signup, where anyone on the internet signs up for an open day and organisers list the
+sign-ups; and repair-requests, where visitors of a workshop's site sign in and follow their own
+requests.
 
 Copy what they do: every page has an access rule, ownership is checked by the page and again where
 the data is, no form value reaches a log, mail carries an idempotency key, and SQL passes values
@@ -35,6 +36,7 @@ You need a MySQL 8 server on this machine, `aicoded` installed from this checkou
          - {name: carol}
          - {name: dana, roles: [staff, hotel-ops]}
          - {name: erin, roles: [organisers]}
+         - {name: frank, roles: [workshop]}
        apps:
          event-signup:
            settings: {team_address: team@acme.example}
@@ -43,9 +45,10 @@ You need a MySQL 8 server on this machine, `aicoded` installed from this checkou
    ```
 
 2. Run `aicoded dev examples` in the checkout. It starts contacts first, since people calls it.
-3. Open `http://people.localhost:8080/`, `http://room-maintenance.localhost:8080/` or
-   `http://event-signup.localhost:8080/`, and switch personas at `/_aicoded/persona` on any of
-   them, such as `http://people.localhost:8080/_aicoded/persona`.
+3. Open `http://people.localhost:8080/`, `http://room-maintenance.localhost:8080/`,
+   `http://event-signup.localhost:8080/` or `http://repair-requests.localhost:8080/`, and switch
+   personas at `/_aicoded/persona` on any of them, such as
+   `http://people.localhost:8080/_aicoded/persona`.
 4. Read the mail people and event-signup send on the Mail page of the dev UI; `aicoded dev`
    prints its login link.
 
@@ -56,9 +59,13 @@ You need a MySQL 8 server on this machine, `aicoded` installed from this checkou
 | carol | none | open the home page and send the contact form | nothing: every page answers 403 | sign up |
 | dana | staff, hotel-ops | everything carol can, and list the users | everything alice can, open every ticket and change its status | sign up |
 | erin | organisers | the same as carol | nothing: every page answers 403 | sign up, and list the sign-ups |
+| frank | workshop | the same as carol | nothing: every page answers 403 | sign up |
 | anonymous | none, not signed in | nothing: every page answers 401 | nothing: every page answers 401 | sign up |
 
 `anonymous` is the persona of `aicoded dev` for someone who has not signed in; it is always there.
+
+In repair-requests every persona opens the home page, frank alone opens `/admin`, and no persona
+opens the visitors' pages: sign in there as a test visitor, at `/_aicoded/visitor/login`.
 
 people and contacts start with the same twelve people, `alice` and `bob` among them.
 
@@ -172,6 +179,36 @@ Its tests check the form's checks of the name and the address and the cells of t
 runner, and the database code on the test database that `aicoded check` makes, as the other
 examples' tests do.
 
+## repair-requests
+
+repair-requests is a workshop's site with visitor login. Visitors sign in, ask for a repair and see
+only their own requests; the workshop reads all of them. Its permission list says `login: aicoded`
+under `visitors`, with one visitor role, `priority`.
+
+| Page | Access rule | What it shows |
+|---|---|---|
+| `/` | anyone, and it recognises a visitor | what the workshop does; the link to sign in, or a greeting and the button to sign out |
+| `/requests` | a visitor | the visitor's own requests |
+| `/requests/new` | a visitor | a form that asks for a repair |
+| `/requests/<id>` | a visitor, then a `Guard` | one request, to the visitor who sent it |
+| `/priority` | a visitor with the visitor role `priority` | how to bring something in without an appointment |
+| `/admin` | `workshop` | every request, and a form that gives a visitor `priority` or takes it away |
+
+- A request is stored under the visitor's `ID`, and the list and the `Guard` go by it alone. The
+  name and the email address are kept for the workshop to read, the address with whether it is
+  verified.
+- Another visitor's request answers 404, as one that does not exist.
+- `/` greets the visitor, so it is kept out of every cache, and has no pages inside it: every page
+  writes its whole document, and imports the styles of `pages/index.css`.
+- An employee is not a visitor: frank opens `/admin`, and `/requests` asks him to sign in as a
+  visitor.
+- The roles change only on `/admin`, where an employee is signed in: `auth.SetVisitorRoles` is
+  refused in a visitor's request.
+
+Its tests check who may open a request, the form's checks and the text about a visitor without a
+runner, and the database code on the test database that `aicoded check` makes, as the other
+examples' tests do.
+
 ## Schema changes
 
 Each example keeps its tables in its draft of schema changes, `.aicoded/migration.sql`, which
@@ -189,8 +226,8 @@ database of its own when `dev.yaml` names `mysql:`. Under `make check`, the end-
 it on the MySQL server that `AICODED_TEST_MYSQL_DSN` names, and run the examples' database tests
 there with nothing skipped.
 
-The end-to-end tests in `cmd/aicoded/internal/e2e` run the four examples under `aicoded dev`,
-drive people and room-maintenance in Chrome, and send event-signup's form as `anonymous`. They
-drop the `ac-dev-contacts`, `ac-dev-event-signup`, `ac-dev-people` and `ac-dev-room-maintenance`
-databases and MySQL users, so `AICODED_TEST_MYSQL_DSN` must point at a throwaway server, not the
-one your own `dev.yaml` uses.
+The end-to-end tests in `cmd/aicoded/internal/e2e` run the five examples under `aicoded dev`, drive
+people, room-maintenance and repair-requests in Chrome, and send event-signup's form as `anonymous`.
+They drop the `ac-dev-contacts`, `ac-dev-event-signup`, `ac-dev-people`, `ac-dev-repair-requests`
+and `ac-dev-room-maintenance` databases and MySQL users, so `AICODED_TEST_MYSQL_DSN` must point at a
+throwaway server, not the one your own `dev.yaml` uses.

@@ -232,6 +232,12 @@ access: {/: {public: true}, "/sitemap.xml": {public: true}}`)).Access[manifest.S
 	assert.Equal(t, []string{"aicoded.yaml:2 E-MAN-029"},
 		problems(t, a1("audience: {public: true, internal: [everyone]}\naccess: {/: {require: [a]}, /sitemap.xml: {public: true}}")),
 		"the sitemap alone is no public page")
+
+	_, err = manifest.Parse(manifest.FileName, []byte(a1("audience: {public: true}")))
+	require.ErrorAs(t, err, &e)
+	assert.Equal(t, []string{"E-MAN-029", "audience.public is true, but no page is public or for visitors",
+		`remove public from audience, or open a page with <ssr:access role="public"> or <ssr:access role="visitor"> and run aicoded generate`},
+		[]string{e.Code, e.Msg, e.Fix})
 }
 
 func TestServices(t *testing.T) {

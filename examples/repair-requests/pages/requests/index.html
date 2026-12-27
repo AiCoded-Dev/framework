@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<ssr:access role="visitor"/>
+<ssr:var name="requests" type="[]Request"/>
+<title>Your requests</title>
+<ssr:assets/>
+</head>
+<body>
+<header><a href="/">Repair workshop</a></header>
+<main>
+<h1>Your requests</h1>
+<p><a href="/requests/new">Ask for a repair</a></p>
+<p id="no-requests" ssr:if="len(requests) == 0">You have not asked for a repair yet.</p>
+<ul id="requests" ssr:else>
+  <li ssr:for="entry in requests"><a href="/requests/{{ entry.ID }}">{{ entry.Title }}</a>, sent {{ entry.Created.Format('2006-01-02') }}</li>
+</ul>
+</main>
+</body>
+</html>

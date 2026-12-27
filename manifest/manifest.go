@@ -581,8 +581,8 @@ func (c *checker) checkPublic(m Manifest) {
 	}
 	audience := c.section("audience")
 	if !slices.ContainsFunc(slices.Collect(maps.Keys(m.Access)), func(p string) bool { return p != SitemapPath && open(p) }) {
-		c.add(line(value(audience, "public")), "E-MAN-029", "audience.public is true, but no page is public",
-			`remove public from audience, or make a page public with <ssr:access role="public"> and run aicoded generate`)
+		c.add(line(value(audience, "public")), "E-MAN-029", "audience.public is true, but no page is public or for visitors",
+			`remove public from audience, or open a page with <ssr:access role="public"> or <ssr:access role="visitor"> and run aicoded generate`)
 	}
 	if len(m.Audience.External) > 0 {
 		c.add(line(value(audience, "external")), "E-MAN-030", "an app with public pages may not list audience.external",

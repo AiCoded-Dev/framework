@@ -67,6 +67,8 @@ or left empty, is not stated.
   is used by people who sign in, or has public pages. `aicoded init` starts with
   `internal: [everyone]`. On the platform, each group is a name of the organisation's group map
   (E-REL-020).
+- `visitors` turns on visitor login in an app with public pages: visitors of the site sign in and
+  come back to their own data. See [visitor login](#visitor-login).
 - `data` names the sources of data the app reaches, and nothing more:
   - `sqldb` is the app's own SQL database; see [the SQL database](sql-database.md).
   - `filestore:<name>` is one of its file stores; see [file stores](file-stores.md).
@@ -145,16 +147,16 @@ them: security and the budget owner set them. It writes `domains` only with the 
 person gives.
 
 An unknown key is an error (E-MAN-014): at the top level, in `audience`, in each entry of `data`,
-`egress` and `schedule`, in `domains` and `email`, and in `access` and `services`, so that a
-misspelt key never goes unseen. The file may not use an anchor, an alias or a merge key, `&name`,
-`*name` or `<<`: write every value out in full (E-MAN-003). `aicoded check` reports every problem
-of the file at once, in line order.
+`egress` and `schedule`, in `visitors`, `domains` and `email`, and in `access` and `services`, so
+that a misspelt key never goes unseen. The file may not use an anchor, an alias or a merge key,
+`&name`, `*name` or `<<`: write every value out in full (E-MAN-003). `aicoded check` reports every
+problem of the file at once, in line order.
 
 ## The sections aicoded generate writes
 
 `aicoded generate`, which `aicoded dev` and `aicoded check` run first, writes the `access`
 section from the pages' `<ssr:access>`: one entry per page a viewer can open, keyed by its URL
-pattern. A layout with pages below it has no entry of its own, unless it is public.
+pattern. A layout with pages below it has no entry of its own, unless it is public or for visitors.
 
 ```yaml
 # access is written by aicoded generate from <ssr:access>; do not edit it
@@ -173,6 +175,14 @@ access:
     calls: ["star"]
   "/signup":
     public: true
+  "/prices":
+    public: true
+    visitor: optional
+  "/requests":
+    visitor: required
+  "/priority":
+    visitor: required
+    visitor_roles: ["priority"]
 ```
 
 - `require` lists the access rules on the page's path that do not admit every viewer, root
@@ -187,6 +197,10 @@ access:
 - `public: true` says that anyone on the internet may open the page: its own `<ssr:access>` and
   every one above it say `role="public"`. A public entry has no `require`, `guard` or `shared`
   (E-MAN-027). A public layout's own URL, which opens its default page, has an entry too.
+- `visitor: required` marks a visitors' page, which opens only to a visitor who signed in to the
+  site. It has no `require`, which names roles of employees; `visitor_roles` lists the visitor roles
+  its rules ask for, written as `require` is. `visitor: optional`, next to `public: true`, marks a
+  public page that learns who a signed-in visitor is (E-MAN-040).
 
 It writes the `services` section from `rpc/` and the clients in `services/`: the functions the
 app calls and the ones it serves; see [calls between apps](calls-between-apps.md). An app with
@@ -225,13 +239,13 @@ access:
 
 - an `access` entry has `public: true` and also `require`, `guard` or `shared` (E-MAN-027);
 - an `access` entry has `public: true` but `audience` has no `public: true` (E-MAN-028);
-- `audience` has `public: true` but no `access` entry is public (E-MAN-029);
+- `audience` has `public: true` but no `access` entry is public or a visitors' page (E-MAN-029);
 - `audience` has `public: true` and an `external` list (E-MAN-030), or `data` names a
   `connector:` source (E-MAN-031), or `services` lists calls to or from other apps (E-MAN-032):
   an app with public pages lets in no outside people, reads no outside source and neither calls
   other apps nor is called by them;
-- `audience` has `public: true`, no `internal` entry, and a page that is not public (E-MAN-033):
-  no one could sign in to open that page.
+- `audience` has `public: true`, no `internal` entry, and an employees' page, one that is neither
+  public nor for visitors (E-MAN-033): no one could sign in to open that page.
 
 Mail from an app with public pages goes only to the organisation's own domains. `aicoded check`
 does not know them, so the security checks make a release with any other domain in
@@ -239,6 +253,55 @@ does not know them, so the security checks make a release with any other domain 
 app's `class` names an app type that allows public pages, such as `public-site`
 ([E-REL-043](../errors/E-REL-043.md)), and the organisation has turned on *Public pages allowed*
 ([E-REL-042](../errors/E-REL-042.md)); see [app types](app-types.md) and [access](access.md).
+
+## Visitor login
+
+`visitors` lets visitors of a site sign in, for [visitors' pages](access.md) and for public pages
+that greet them. It needs `public: true` under `audience`, since anyone on the internet can become a
+visitor (E-MAN-037), and a page that uses it (E-MAN-038).
+
+```yaml
+audience:
+  public: true
+  internal: [group:workshop]       # who signs in for the employees' pages
+visitors:
+  login: aicoded                   # or a list of outside providers: [google]
+  roles: [priority]                # optional: roles the app gives to its visitors
+```
+
+`login` is one of two ways to sign in, never both (E-MAN-035):
+
+- `aicoded`: visitors sign in with a Google account through aicoded.cloud. It needs no setup and no
+  keys. Use `aicoded` unless the person asks for their own brand.
+- `[google]`: visitors sign in with Google through the company's own client, and see the company's
+  name there. A single provider is a list too, and `google` is the only one today. It takes:
+  - a Google Cloud project that belongs to the company, not to one person: whoever owns the client
+    can run a login under the site's name elsewhere;
+  - a consent screen in that project;
+  - the site's own domain, in [`domains`](#your-domain). Google shows the site's name and logo only
+    after the company proved that it owns every domain of the client, which it cannot do for our
+    addresses.
+
+  The app's owner or a security admin enters the client's id and secret in the console, on the app's
+  *Sign-in* page, which shows the addresses to register at Google. Production and preview have keys
+  of their own; without them the preview does not start and the release is refused.
+
+The keys of `[google]` are entered in the console, never in the chat with an AI assistant, in
+`secrets`, in `dev.yaml` or in code. An AI assistant never asks for them: it tells the person where
+to enter them.
+
+`roles` names the visitor roles, at most 20: lower-case letters, digits and dashes, not `public` or
+`visitor`, and none that is also a group in `audience.internal` or a role in a `require`
+(E-MAN-036). `aicoded check` refuses an `access` entry for visitors in an app without `visitors`,
+and one that asks for a visitor role `roles` does not name (E-MAN-039). A role that no page asks for
+is allowed, since code may check it with `HasRole`.
+
+On the platform, every one of these needs an approval card: `visitors` added, `login` changed to
+another way or list, a new visitor role, a new visitors' page, a public page that begins to
+recognise visitors, a page that moves between employees and visitors, and a visitors' page that
+opens to more visitors than before. Removing `visitors` does not. After a change of `login`
+everybody signs in again. Visitor login works Hosted by us, and not yet In your own cloud, where
+such an app is refused.
 
 ## Your domain
 
@@ -347,7 +410,8 @@ without reading its code.
   the approver sees which key goes to which outside service. The runner lets in only the people
   `audience` names, through the organisation's group map, and lets anyone open only the pages
   that `access` marks `public: true`, in an app whose `audience` says `public: true`: every page
-  that becomes public needs an approval card (E-GATE-051).
+  that becomes public needs an approval card (E-GATE-051). It lets in to a page marked
+  `visitor: required` only a visitor who signed in as `visitors` says.
 - `domains` decides where the app answers: each new address needs an approval card (E-GATE-052),
   and the platform accepts a new address only under a domain the organisation verified; see
   [Your domain](#your-domain).
@@ -366,6 +430,7 @@ without reading its code.
 - [Publishing](publishing.md): the change record of each publish.
 - [people/aicoded.yaml](../../examples/people/aicoded.yaml),
   [contacts/aicoded.yaml](../../examples/contacts/aicoded.yaml),
-  [room-maintenance/aicoded.yaml](../../examples/room-maintenance/aicoded.yaml) and
-  [event-signup/aicoded.yaml](../../examples/event-signup/aicoded.yaml): the permission lists of
-  the examples.
+  [room-maintenance/aicoded.yaml](../../examples/room-maintenance/aicoded.yaml),
+  [event-signup/aicoded.yaml](../../examples/event-signup/aicoded.yaml) and
+  [repair-requests/aicoded.yaml](../../examples/repair-requests/aicoded.yaml): the permission lists
+  of the examples.

@@ -52,6 +52,7 @@ func TestExamplesAreGenerated(t *testing.T) {
 		"contacts":         filepath.Join(root, "contacts"),
 		"event-signup":     filepath.Join(root, "event-signup"),
 		"people":           filepath.Join(root, "people"),
+		"repair-requests":  filepath.Join(root, "repair-requests"),
 		"room-maintenance": filepath.Join(root, "room-maintenance"),
 	}
 	for _, dir := range ws {
