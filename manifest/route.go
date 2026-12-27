@@ -41,15 +41,17 @@ const (
 )
 
 // Kind returns whom the page of a is for, never NoPage. An entry that Parse refuses gets the
-// narrower of the kinds it could mean: an employees' page when it has require, an unknown visitor
-// or visitor: optional without public, and a visitors' page when it is both public and visitor:
-// required.
+// narrower of the kinds it could mean: an employees' page when it has require, an unknown visitor,
+// visitor: optional without public, or public with guard, shared or visitor_roles, and a visitors'
+// page when it is both public and visitor: required.
 func (a Access) Kind() PageKind {
 	switch {
 	case len(a.Require) > 0:
 		return EmployeesPage
 	case a.Visitor == VisitorRequired:
 		return VisitorsPage
+	case a.Guard || a.Shared || len(a.VisitorRoles) > 0:
+		return EmployeesPage
 	case a.Public && a.Visitor == VisitorOptional:
 		return OptionalPage
 	case a.Public && a.Visitor == "":

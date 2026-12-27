@@ -167,6 +167,11 @@ func TestAccessKind(t *testing.T) {
 		{manifest.Access{Visitor: manifest.VisitorOptional}, manifest.EmployeesPage},
 		{manifest.Access{Visitor: "maybe"}, manifest.EmployeesPage},
 		{manifest.Access{Public: true, Visitor: "maybe"}, manifest.EmployeesPage},
+		{manifest.Access{Public: true, Guard: true}, manifest.EmployeesPage},
+		{manifest.Access{Public: true, Shared: true}, manifest.EmployeesPage},
+		{manifest.Access{Public: true, VisitorRoles: []string{"premium"}}, manifest.EmployeesPage},
+		{manifest.Access{Public: true, Visitor: manifest.VisitorOptional, Guard: true}, manifest.EmployeesPage},
+		{manifest.Access{Public: true, Visitor: manifest.VisitorOptional, VisitorRoles: []string{"premium"}}, manifest.EmployeesPage},
 	} {
 		assert.Equal(t, c.want, c.access.Kind(), "%+v", c.access)
 	}
@@ -178,6 +183,8 @@ func TestVisitorsOnlyApp(t *testing.T) {
 	assert.True(t, routes.Unknown("/a"))
 	assert.True(t, routes.Unknown("/x"))
 	assert.False(t, routes.Unknown("/a/b"))
+	assert.Equal(t, manifest.VisitorsPage, routes.Kind("/a/b"))
+	assert.False(t, routes.Public("/a/b"))
 	assert.Equal(t, manifest.TargetAssets, routes.Match("/robots.txt"))
 
 	access["/a/c"] = manifest.Access{Require: []string{"staff"}}
