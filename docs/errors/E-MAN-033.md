@@ -1,6 +1,6 @@
 # E-MAN-033: a page for signed-in people with no internal audience
 
-The permission list (`aicoded.yaml`) says `public: true` under `audience`, lists no one under `internal`, and has an entry of the `access` section that is not public. Anyone on the internet may open the public pages, but every other page is only for the company's own people, who sign in; with no one under `internal`, no one could open it. The problem is at the entry's path.
+The permission list (`aicoded.yaml`) says `public: true` under `audience`, lists no one under `internal`, and has an entry of the `access` section that is neither public nor a visitors' page. Anyone on the internet may open the public pages, and a visitor who signs in the visitors' pages, but every other page is only for the company's own people, who sign in; with no one under `internal`, no one could open it. The problem is at the entry's path.
 
 ```yaml
 audience:

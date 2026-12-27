@@ -18,6 +18,10 @@ import (
 func Canonical(m Manifest) []byte {
 	c := m
 	c.Audience = Audience{Internal: set(m.Audience.Internal), External: set(m.Audience.External), Public: m.Audience.Public}
+	if m.Visitors != nil {
+		login := VisitorLogin{Aicoded: m.Visitors.Login.Aicoded, Providers: set(m.Visitors.Login.Providers)}
+		c.Visitors = &Visitors{Login: login, Roles: set(m.Visitors.Roles)}
+	}
 	c.Data = nil
 	for _, d := range m.Data {
 		c.Data = append(c.Data, Data{Source: d.Source, Classes: set(d.Classes)})
@@ -27,7 +31,8 @@ func Canonical(m Manifest) []byte {
 	})
 	c.Data = slices.CompactFunc(c.Data, func(a, b Data) bool { return a.Source == b.Source && slices.Equal(a.Classes, b.Classes) })
 	c.Access = mapValues(m.Access, func(a Access) Access {
-		return Access{Require: set(a.Require), Guard: a.Guard, Shared: a.Shared, Calls: set(a.Calls), Public: a.Public}
+		return Access{Require: set(a.Require), Guard: a.Guard, Shared: a.Shared, Calls: set(a.Calls), Public: a.Public,
+			Visitor: a.Visitor, VisitorRoles: set(a.VisitorRoles)}
 	})
 	c.Services = Services{
 		Calls: mapValues(m.Services.Calls, set),

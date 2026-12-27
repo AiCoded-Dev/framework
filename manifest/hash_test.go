@@ -195,3 +195,27 @@ func TestCanonicalDomains(t *testing.T) {
 	assert.JSONEq(t, `{"app":"a1"}`, string(manifest.Canonical(manifest.Manifest{App: "a1", Domains: manifest.Domains{Production: []string{}}})))
 	assert.Equal(t, "sha256:e0e32e6a80beec0584fbeeddad346e3817de2f85dc38700f3cc16b1f9e8bd6b4", manifest.Hash(load(t, ordered)), "the hash of v0.16.0")
 }
+
+func TestCanonicalVisitors(t *testing.T) {
+	src := strings.Replace(visitors, "roles: [premium]", "roles: [premium, gold]", 1)
+	m := load(t, src)
+	assert.Contains(t, string(manifest.Canonical(m)), `"visitors":{"login":"aicoded","roles":["gold","premium"]}`)
+	assert.Equal(t, []string{"premium", "gold"}, m.Visitors.Roles, "the manifest is not changed")
+	assert.Equal(t, manifest.Hash(m), manifest.Hash(load(t, strings.Replace(src, "[premium, gold]", "[gold, premium]", 1))), "the order is no change")
+
+	for _, change := range [][2]string{
+		{"login: aicoded", "login: [google]"},
+		{"[premium, gold]", "[premium, silver]"},
+		{"{public: true, visitor: optional}", "{public: true}"},
+		{"visitor_roles: [premium]", "visitor_roles: [gold]"},
+	} {
+		changed := strings.Replace(src, change[0], change[1], 1)
+		assert.NotEqual(t, manifest.Hash(m), manifest.Hash(load(t, changed)), change[0])
+	}
+
+	providers := func(names ...string) manifest.Manifest {
+		return manifest.Manifest{Visitors: &manifest.Visitors{Login: manifest.VisitorLogin{Providers: names}}}
+	}
+	assert.Equal(t, manifest.Hash(providers("a", "b")), manifest.Hash(providers("b", "a")))
+	assert.Equal(t, "sha256:e0e32e6a80beec0584fbeeddad346e3817de2f85dc38700f3cc16b1f9e8bd6b4", manifest.Hash(load(t, ordered)), "a list without visitors")
+}

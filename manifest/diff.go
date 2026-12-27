@@ -15,15 +15,17 @@ type Change struct{ Field, Key, Before, After string }
 //
 // The changes come in the order of the fields, then by key. A list, such as egress, changes by
 // each item removed or added, removals first, each sorted; a new order is no change, and a field
-// left out equals an empty one. audience.public is "true", or empty when false. A keyed entry
-// changes as a whole, written as text: a data source is "present", whatever classes it states,
-// so only adding or removing one is a change; an access path's "public", or "require <rules>",
-// then "; guard" or "; shared", and then "; calls <names>", when they apply, its lists in written
-// order; a served function's "callers <apps>", then "; require <rules>" and "; apps" when they
-// apply, its lists sorted; a job's cron. Egress changes by each host removed or added, then by
-// each key binding, keyed by its host: "secret <name> in <header>", then ` after "<prefix>"` with
-// a prefix, and empty for a host without a key. The functions called from another app change one
-// by one, keyed by that app.
+// left out equals an empty one. audience.public is "true", or empty when false; visitors.login is
+// "aicoded", or the providers sorted and joined by ", ". A keyed entry changes as a whole, written
+// as text: a data source is "present", whatever classes it states, so only adding or removing one
+// is a change; an access path's "public", then "; visitor optional" when it recognises visitors, or
+// "visitor", then "; roles <rules>" when it has any, or "require <rules>"; then "; guard" or
+// "; shared", and then "; calls <names>", when they apply, its lists in written order; a served
+// function's "callers <apps>", then "; require <rules>" and "; apps" when they apply, its lists
+// sorted; a job's cron. Egress changes by each host removed or added, then by each key binding,
+// keyed by its host: "secret <name> in <header>", then ` after "<prefix>"` with a prefix, and
+// empty for a host without a key. The functions called from another app change one by one, keyed by
+// that app.
 func Diff(before, after Manifest) []Change {
 	var c changes
 	c.value("app", "", before.App, after.App)
@@ -32,6 +34,9 @@ func Diff(before, after Manifest) []Change {
 	c.set("audience.internal", "", before.Audience.Internal, after.Audience.Internal)
 	c.set("audience.external", "", before.Audience.External, after.Audience.External)
 	c.value("audience.public", "", flag(before.Audience.Public), flag(after.Audience.Public))
+	bv, av := visitorsOf(before.Visitors), visitorsOf(after.Visitors)
+	c.value("visitors.login", "", bv.Login.text(), av.Login.text())
+	c.set("visitors.roles", "", bv.Roles, av.Roles)
 	c.keyed("data", dataText(before.Data), dataText(after.Data))
 	c.keyed("access", accessText(before.Access), accessText(after.Access))
 	for _, app := range union(before.Services.Calls, after.Services.Calls) {
@@ -117,6 +122,13 @@ func emailOf(e *Email) Email {
 	return *e
 }
 
+func visitorsOf(v *Visitors) Visitors {
+	if v == nil {
+		return Visitors{}
+	}
+	return *v
+}
+
 func dataText(ds []Data) map[string]string {
 	out := make(map[string]string, len(ds))
 	for _, d := range ds {
@@ -128,9 +140,22 @@ func dataText(ds []Data) map[string]string {
 func accessText(access map[string]Access) map[string]string {
 	out := make(map[string]string, len(access))
 	for path, a := range access {
-		text := "public"
-		if !a.Public {
+		var text string
+		switch {
+		case a.Public:
+			text = "public"
+			if a.Visitor != "" {
+				text += "; visitor " + a.Visitor
+			}
+		case a.Visitor == VisitorRequired:
+			text = "visitor"
+			if len(a.VisitorRoles) > 0 {
+				text += "; roles " + strings.Join(a.VisitorRoles, ", ")
+			}
+		default:
 			text = "require " + strings.Join(a.Require, ", ")
+		}
+		if !a.Public {
 			if a.Guard {
 				text += "; guard"
 			}

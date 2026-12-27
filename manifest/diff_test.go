@@ -145,3 +145,35 @@ func TestDiffDomains(t *testing.T) {
 		{Field: "domains.preview", After: "beta.ptdados.casa"},
 	}, manifest.Diff(after, before))
 }
+
+func TestDiffVisitors(t *testing.T) {
+	list := func(login manifest.VisitorLogin, roles ...string) manifest.Manifest {
+		return manifest.Manifest{Visitors: &manifest.Visitors{Login: login, Roles: roles}}
+	}
+	aicoded := list(manifest.VisitorLogin{Aicoded: true}, "a", "b")
+	google := list(manifest.VisitorLogin{Providers: []string{"google"}}, "c", "b")
+	assert.Equal(t, []manifest.Change{
+		{Field: "visitors.login", After: "aicoded"},
+		{Field: "visitors.roles", After: "a"},
+		{Field: "visitors.roles", After: "b"},
+	}, manifest.Diff(manifest.Manifest{}, aicoded))
+	assert.Equal(t, []manifest.Change{
+		{Field: "visitors.login", Before: "aicoded", After: "google"},
+		{Field: "visitors.roles", Before: "a"},
+		{Field: "visitors.roles", After: "c"},
+	}, manifest.Diff(aicoded, google))
+	assert.Equal(t, []manifest.Change{{Field: "visitors.login", After: "github, google"}},
+		manifest.Diff(manifest.Manifest{}, list(manifest.VisitorLogin{Providers: []string{"google", "github"}})))
+
+	assert.Equal(t, []manifest.Change{
+		{Field: "access", Key: "/a", After: "visitor"},
+		{Field: "access", Key: "/b", After: "visitor; roles a|b, c; guard"},
+		{Field: "access", Key: "/c", After: "public; visitor optional"},
+		{Field: "access", Key: "/d", After: "visitor; shared; calls Get"},
+	}, manifest.Diff(manifest.Manifest{}, manifest.Manifest{Access: map[string]manifest.Access{
+		"/a": {Visitor: manifest.VisitorRequired},
+		"/b": {Visitor: manifest.VisitorRequired, VisitorRoles: []string{"a|b", "c"}, Guard: true},
+		"/c": {Public: true, Visitor: manifest.VisitorOptional},
+		"/d": {Visitor: manifest.VisitorRequired, Shared: true, Calls: []string{"Get"}},
+	}}))
+}

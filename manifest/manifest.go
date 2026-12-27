@@ -34,6 +34,7 @@ type Manifest struct {
 	Class     string            `yaml:"class" json:"class,omitzero"`
 	Owner     string            `yaml:"owner" json:"owner,omitzero"`
 	Audience  Audience          `yaml:"audience" json:"audience,omitzero"`
+	Visitors  *Visitors         `yaml:"visitors" json:"visitors,omitzero"`
 	Data      []Data            `yaml:"data" json:"data,omitzero"`
 	Access    map[string]Access `yaml:"access" json:"access,omitzero"`
 	Services  Services          `yaml:"services" json:"services,omitzero"`
@@ -88,13 +89,17 @@ type Job struct {
 // Access is one entry of the access section aicoded generate writes: the role rules a viewer
 // must meet, whether a Guard on the page's path decides who sees each record, whether everyone
 // the rules admit may see every record, and the page calls. Guard and Shared are never both
-// set.
+// set. Public is a page open to anyone on the internet. Visitor is VisitorRequired for a visitors'
+// page, whose role rules are VisitorRoles, written as in Require, which it never has;
+// VisitorOptional for a public page that recognises a signed-in visitor; and empty otherwise.
 type Access struct {
-	Require []string `yaml:"require" json:"require,omitzero"`
-	Guard   bool     `yaml:"guard" json:"guard,omitzero"`
-	Shared  bool     `yaml:"shared" json:"shared,omitzero"`
-	Calls   []string `yaml:"calls" json:"calls,omitzero"`
-	Public  bool     `yaml:"public" json:"public,omitzero"`
+	Require      []string `yaml:"require" json:"require,omitzero"`
+	Guard        bool     `yaml:"guard" json:"guard,omitzero"`
+	Shared       bool     `yaml:"shared" json:"shared,omitzero"`
+	Calls        []string `yaml:"calls" json:"calls,omitzero"`
+	Public       bool     `yaml:"public" json:"public,omitzero"`
+	Visitor      string   `yaml:"visitor" json:"visitor,omitzero"`
+	VisitorRoles []string `yaml:"visitor_roles" json:"visitor_roles,omitzero"`
 }
 
 // Services is the services section aicoded generate writes: the functions of other apps this
@@ -237,7 +242,8 @@ func (m Manifest) sources(prefix string) []string {
 	return out
 }
 
-// Roles returns every role the access and services sections name, sorted, without "*".
+// Roles returns every role of the company login the access and services sections name, sorted,
+// without "*". Visitor roles are not among them.
 func (m Manifest) Roles() []string {
 	set := map[string]bool{}
 	add := func(rules []string) {
@@ -412,6 +418,7 @@ func (c *checker) unknownKeys() {
 	const generated = "remove it: aicoded generate writes this section from the code, so never edit it"
 	c.keys(c.root, fieldKeys, "the top level", "")
 	c.keys(c.section("audience"), keys[Audience](), "audience", "")
+	c.keys(c.section("visitors"), keys[Visitors](), "visitors", "")
 	for _, d := range seq(c.section("data")) {
 		c.keys(d, keys[Data](), "data", "")
 	}
@@ -496,6 +503,7 @@ func (c *checker) check(m Manifest) {
 	c.checkChoice(m.Resources, "resources", c.section("resources"), "E-MAN-021", "small", "medium", "large")
 	c.checkTTL(m.TTL, c.section("ttl"))
 	c.checkPublic(m)
+	c.checkVisitors(m)
 }
 
 func (c *checker) checkNames(names []string, key string, n *yaml.Node) {
@@ -554,24 +562,25 @@ func (c *checker) checkSitemap(path, v *yaml.Node, a Access, public bool) {
 	}
 }
 
-// checkPublic refuses audience.public without a public page, which the sitemap is not, with a
-// page that is not public while audience.internal lists no one, or with an outside audience, a
+// checkPublic refuses audience.public without a public or visitors' page, which the sitemap is
+// not, with an employees' page while audience.internal lists no one, or with an outside audience, a
 // connector or calls between apps. The shape of the sitemap's entry is checkSitemap's.
 func (c *checker) checkPublic(m Manifest) {
 	if !m.Audience.Public {
 		return
 	}
+	open := func(path string) bool { return m.Access[path].Public || m.Access[path].Visitor == VisitorRequired }
 	if len(m.Audience.Internal) == 0 {
 		access := c.section("access")
 		for i := 0; access != nil && i+1 < len(access.Content); i += 2 {
-			if path := access.Content[i]; path.Value != SitemapPath && !m.Access[path.Value].Public {
+			if path := access.Content[i]; path.Value != SitemapPath && !open(path.Value) {
 				c.add(path.Line, "E-MAN-033", fmt.Sprintf("access %q is not public, but audience.internal lists no one", path.Value),
 					`list who signs in under audience, such as internal: [everyone] or [group:<name>], or make the page public with <ssr:access role="public"> and run aicoded generate`)
 			}
 		}
 	}
 	audience := c.section("audience")
-	if !slices.ContainsFunc(slices.Collect(maps.Keys(m.Access)), func(p string) bool { return p != SitemapPath && m.Access[p].Public }) {
+	if !slices.ContainsFunc(slices.Collect(maps.Keys(m.Access)), func(p string) bool { return p != SitemapPath && open(p) }) {
 		c.add(line(value(audience, "public")), "E-MAN-029", "audience.public is true, but no page is public",
 			`remove public from audience, or make a page public with <ssr:access role="public"> and run aicoded generate`)
 	}

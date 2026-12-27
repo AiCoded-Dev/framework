@@ -487,7 +487,7 @@ func TestUnknownKeys(t *testing.T) {
 	const generated = "remove it: aicoded generate writes this section from the code, so never edit it"
 	for src, want := range map[string]struct{ pos, msg, fix string }{
 		"owners: x": {":2", `unknown key "owners" in the top level`,
-			"remove it, or correct its name: the keys there are app, class, owner, audience, data, access, services, egress, domains, email, schedule, settings, secrets, modules, size, resources, ttl"},
+			"remove it, or correct its name: the keys there are app, class, owner, audience, visitors, data, access, services, egress, domains, email, schedule, settings, secrets, modules, size, resources, ttl"},
 		"audience:\n  internal: [everyone]\n  inside: [everyone]":         {":4", `unknown key "inside" in audience`, "remove it, or correct its name: the keys there are internal, external, public"},
 		"data:\n  - source: sqldb\n    classes: [internal]\n    class: x": {":5", `unknown key "class" in data`, "remove it, or correct its name: the keys there are source, classes"},
 		"access:\n  \"/\":\n    require: [\"*\"]\n    roles: [x]":         {":5", `unknown key "roles" in access "/"`, generated},

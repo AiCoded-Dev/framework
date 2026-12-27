@@ -19,6 +19,7 @@ func FuzzParse(f *testing.F) {
 	require.NoError(f, err)
 	for _, seed := range []string{
 		string(full),
+		visitors,
 		"",
 		"app: [\n",
 		"app: a1\ncolour: red\negress: [localhost]\nschedule: [{cron: '0 25 * * *', job: Daily}]\nttl: 6m\n",
