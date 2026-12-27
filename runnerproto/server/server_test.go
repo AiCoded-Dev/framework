@@ -141,6 +141,12 @@ func TestHelloVersions(t *testing.T) {
 	assert.Equal(t, "E-RUN-030", coded(t, err).Code, "protocol 4 has no visitors")
 	assert.Equal(t, "update aicoded.dev/framework to v0.26.0 or newer", coded(t, err).Fix)
 
+	noEgress, _ := serveWith(t, func(o *Options) {
+		o.Manifest.Egress = nil
+		o.Manifest.Visitors = &manifest.Visitors{Login: manifest.VisitorLogin{Aicoded: true}}
+	})
+	assert.Equal(t, "E-RUN-030", coded(t, sayHello(noEgress, 3)).Code, "protocol 3 has no visitors either")
+
 	c, _ := serve(t)
 	require.NoError(t, sayHello(c, 4))
 	err = sayHello(c, 3)

@@ -65,13 +65,21 @@ func (s *Server) fromEmployee(token string, now time.Time) error {
 		keys[i] = k
 	}
 	c, err := verifyForwarded(keys, token, s.m.App, now)
-	switch {
-	case err != nil:
+	if err != nil {
 		return err
+	}
+	return employee(c)
+}
+
+// employee returns why c are not the claims of an employee's own request, or nil when they are.
+func employee(c viewer.Claims) error {
+	switch {
 	case c.VisitorID != "" || c.Anonymous:
 		return errors.New("this one comes from a visitor")
 	case c.Caller != "":
 		return errors.New("this one is a call from another app")
+	case c.Subject == "":
+		return errors.New("this one names no employee")
 	}
 	return nil
 }

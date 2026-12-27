@@ -56,6 +56,7 @@ func TestSetRolesRefuses(t *testing.T) {
 		c                           clients
 	}{
 		{"no token", "", visitorID, "premium", "E-RUN-027", c},
+		{"a malformed token", "v1.forged", visitorID, "premium", "E-RUN-027", c},
 		{"a visitor's token", sign(viewer.Claims{VisitorID: visitorID, Roles: []string{"premium"}}), visitorID, "premium", "E-RUN-027", c},
 		{"an anonymous token", sign(viewer.Claims{Anonymous: true}), visitorID, "premium", "E-RUN-027", c},
 		{"an app's token", sign(viewer.Claims{App: true, Caller: "shop"}), visitorID, "premium", "E-RUN-027", c},
@@ -78,6 +79,12 @@ func TestSetRolesRefuses(t *testing.T) {
 	}
 	assert.Empty(t, f.visitors.seen())
 	assert.Empty(t, bareFakes.visitors.seen())
+}
+
+// A token names either a person of the company, in its subject, or no employee at all.
+func TestEmployeeNeedsSubject(t *testing.T) {
+	require.NoError(t, employee(viewer.Claims{Subject: "alice"}))
+	require.Error(t, employee(viewer.Claims{Name: "Alice", Roles: []string{"staff"}}))
 }
 
 func TestSetRolesProviderErrors(t *testing.T) {

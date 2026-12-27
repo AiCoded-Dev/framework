@@ -20,8 +20,8 @@ import (
 // this app (E-RUN-029).
 //
 // The runner that serves the request applies the change at once. Other runners follow within 15
-// minutes, so a visitor may keep a role they lost for that long. A visitor role must never open
-// data beyond this app's own.
+// minutes, or 30 while the control plane is unreachable, so a visitor may keep a role they lost for
+// that long. A visitor role must never open data beyond this app's own.
 func SetVisitorRoles(ctx context.Context, visitorID string, roles ...string) error {
 	s := runner.From(ctx)
 	if s == nil || s.Visitors == nil {
