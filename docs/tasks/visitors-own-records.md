@@ -433,15 +433,15 @@ them at `/admin`.
    <!-- code: examples/repair-requests/pages/admin/dataprovider.go visitorOptions -->
    ```go
    // visitorOptions offers each visitor of requests, newest first, once, as they were in their latest
-   // request. The label ends with that request's number, which no visitor chooses: two visitors may
-   // have the same name and address.
+   // request. The label starts with that request's number, which no visitor chooses: two visitors may
+   // have the same name and address, and a name may be long or look like another visitor's label.
    func visitorOptions(requests []deps.Request) []form.SelectOptionElement[string] {
    	var options []form.SelectOptionElement[string]
    	seen := map[string]bool{}
    	for _, r := range requests {
    		if !seen[r.Visitor] {
    			seen[r.Visitor] = true
-   			options = append(options, form.SelectOption[string]{Value: r.Visitor, Label: r.From() + ", request " + strconv.FormatInt(r.ID, 10)})
+   			options = append(options, form.SelectOption[string]{Value: r.Visitor, Label: "Request " + strconv.FormatInt(r.ID, 10) + ": " + r.From()})
    		}
    	}
    	return options
@@ -449,8 +449,9 @@ them at `/admin`.
    ```
 
    The name and the address come from the visitor's own account, so two visitors can look exactly
-   alike. The label therefore ends with the number of the visitor's latest request, which the table
-   shows too and no visitor chooses, so that the role goes to the right one.
+   alike, and a name can be long or imitate another visitor's label. The label therefore starts with
+   the number of the visitor's latest request, which the table shows too and no visitor chooses, so
+   that the role goes to the right one.
 
    <!-- code: examples/repair-requests/pages/admin/dataprovider.go DP.ProcessPriority -->
    ```go

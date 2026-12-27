@@ -15,9 +15,11 @@ func TestVisitorOptions(t *testing.T) {
 		{ID: 12, Visitor: "vis_ana", Name: "Ana"},
 		{ID: 11, Visitor: "vis_other", Name: "Ana"},
 		{ID: 10, Visitor: "vis_ana", Name: "Anna", Email: "anna@example.com"},
+		{ID: 9, Visitor: "vis_mimic", Name: "Request 12: Ana, no email address"},
 	}
 	assert.Equal(t, []form.SelectOptionElement[string]{
-		form.SelectOption[string]{Value: "vis_ana", Label: "Ana, no email address, request 12"},
-		form.SelectOption[string]{Value: "vis_other", Label: "Ana, no email address, request 11"},
+		form.SelectOption[string]{Value: "vis_ana", Label: "Request 12: Ana, no email address"},
+		form.SelectOption[string]{Value: "vis_other", Label: "Request 11: Ana, no email address"},
+		form.SelectOption[string]{Value: "vis_mimic", Label: "Request 9: Request 12: Ana, no email address, no email address"},
 	}, visitorOptions(requests), "each visitor once, and two who look alike apart")
 }

@@ -63,15 +63,15 @@ func (p *DP) ProcessPriority(ctx context.Context, _ *web.Request, _ web.Response
 }
 
 // visitorOptions offers each visitor of requests, newest first, once, as they were in their latest
-// request. The label ends with that request's number, which no visitor chooses: two visitors may
-// have the same name and address.
+// request. The label starts with that request's number, which no visitor chooses: two visitors may
+// have the same name and address, and a name may be long or look like another visitor's label.
 func visitorOptions(requests []deps.Request) []form.SelectOptionElement[string] {
 	var options []form.SelectOptionElement[string]
 	seen := map[string]bool{}
 	for _, r := range requests {
 		if !seen[r.Visitor] {
 			seen[r.Visitor] = true
-			options = append(options, form.SelectOption[string]{Value: r.Visitor, Label: r.From() + ", request " + strconv.FormatInt(r.ID, 10)})
+			options = append(options, form.SelectOption[string]{Value: r.Visitor, Label: "Request " + strconv.FormatInt(r.ID, 10) + ": " + r.From()})
 		}
 	}
 	return options
