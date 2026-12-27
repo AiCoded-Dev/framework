@@ -54,7 +54,7 @@ type testShop struct {
 }
 
 // newShop serves m with the personas alice, of the role staff, and anonymous. The app keeps every
-// live connection open, asks to be cached and tries to set the gateway's cookies.
+// live connection with the same-origin mark open and answers 400 to one without it, asks to be cached and tries to set the gateway's cookies.
 func newShop(t *testing.T, m manifest.Manifest) *testShop {
 	signer, err := NewSigner()
 	require.NoError(t, err)
@@ -68,6 +68,10 @@ func newShop(t *testing.T, m manifest.Manifest) *testShop {
 			return
 		}
 		if r.Header.Get("Upgrade") != "" {
+			if r.Header.Get(runnerproto.SameOriginHeader) != runnerproto.SameOriginValue {
+				http.Error(w, "no same-origin mark", http.StatusBadRequest)
+				return
+			}
 			if conn, err := websocket.Accept(w, r, nil); err == nil {
 				_, _, _ = conn.Read(r.Context())
 			}
@@ -86,7 +90,10 @@ func newShop(t *testing.T, m manifest.Manifest) *testShop {
 // visitorHeader returns the headers of a request of the visitor id, or of none when id is empty,
 // in a browser whose persona is alice, with the headers kv.
 func visitorHeader(id string, kv ...string) http.Header {
-	h := http.Header{"Cookie": {personaCookie + "=alice; " + visitorCookie + "=" + id}}
+	h := http.Header{"Cookie": {personaCookie + "=alice"}}
+	if id != "" {
+		h.Set("Cookie", h.Get("Cookie")+"; "+visitorCookie+"="+id)
+	}
 	for i := 0; i < len(kv); i += 2 {
 		h.Set(kv[i], kv[i+1])
 	}
@@ -178,7 +185,9 @@ func TestDevVisitorLogin(t *testing.T) {
 	require.Equal(t, http.StatusSeeOther, w.Code)
 	assert.Equal(t, "/", w.Header().Get("Location"))
 	assert.Equal(t, "aicoded_dev_visitor=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax", w.Header().Get("Set-Cookie"))
-	assert.Equal(t, http.StatusSeeOther, s.get("/requests", "").Code)
+	w = s.get("/requests", "")
+	assert.Equal(t, http.StatusSeeOther, w.Code)
+	assert.Equal(t, loginPath+"?return=%2Frequests", w.Header().Get("Location"))
 }
 
 func TestDevVisitorsPageSignedOut(t *testing.T) {
@@ -216,6 +225,7 @@ func TestDevVisitorReturn(t *testing.T) {
 	for p, want := range map[string]string{
 		"//evil.example": "/", "https://evil.example": "/", `/\evil`: "/", "/_aicoded/visitor/logout": "/", "": "/",
 		`/x/../\evil`: "/", "/x/..//evil.example": "/evil.example", "/./_aicoded/visitor/logout": "/", "/%5faicoded/x": "/",
+		"/_aicoded/..%2f": "/", "/_aicoded/visitor/x%2f..%2f..%2f..": "/",
 		"/\t/evil.example": "/", "/x\r\nSet-Cookie: a=1": "/", "evil.example": "/", `/requests?q=a\b//c`: `/requests?q=a\b//c`,
 	} {
 		w := s.post(loginPath+"?return="+url.QueryEscape(p), "", "id=vis_test")
@@ -266,6 +276,8 @@ func TestDevVisitorCrossSite(t *testing.T) {
 	assert.Zero(t, s.asked.Load())
 	assert.Equal(t, runnerproto.SameOriginValue, saw(t, s.post("/requests", "vis_test", "")).Mark)
 	assert.Empty(t, saw(t, s.get("/requests", "vis_test")).Mark)
+	_, status := s.dialLive(t, "/requests", "vis_test")
+	assert.Equal(t, http.StatusSwitchingProtocols, status, "the app takes only a marked live connection")
 }
 
 func TestDevVisitorRole(t *testing.T) {
@@ -327,12 +339,26 @@ func TestDevSignOutClosesLive(t *testing.T) {
 	}
 }
 
+func TestDevSignInWithoutVisitorKeepsLive(t *testing.T) {
+	s := newShop(t, shop)
+	c, _ := s.dialLive(t, "/prices", "")
+	ended(t, c)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	for path, form := range map[string]string{"/_aicoded/visitor/logout": "", loginPath: "id=vis_test"} {
+		require.Equal(t, http.StatusSeeOther, s.post(path, "", form).Code)
+		require.NoError(t, c.Ping(ctx), path)
+	}
+}
+
 func TestDevVisitorsOnlyApp(t *testing.T) {
 	m := shop
 	m.Access = map[string]manifest.Access{"/requests": {Visitor: manifest.VisitorRequired}}
 	s := newShop(t, m)
 	for _, path := range []string{"/_aicoded/assets/pages/index.css", "/robots.txt", "/nope"} {
-		assert.True(t, saw(t, s.get(path, "vis_test")).Claims.Anonymous, path)
+		for _, visitor := range []string{"vis_test", ""} {
+			assert.True(t, saw(t, s.get(path, visitor)).Claims.Anonymous, "%s as %q", path, visitor)
+		}
 	}
 }
 

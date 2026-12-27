@@ -9,7 +9,8 @@ import (
 	"aicoded.dev/framework/runnerproto/viewer"
 )
 
-// Signer mints viewer tokens for personas; and visitors; it stands in for the company login and visitor login.
+// Signer mints viewer tokens for personas and test visitors; it stands in for the company login and
+// visitor login.
 type Signer struct {
 	pub  ed25519.PublicKey
 	priv ed25519.PrivateKey

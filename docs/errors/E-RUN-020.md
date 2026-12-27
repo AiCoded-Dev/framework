@@ -1,8 +1,8 @@
-# E-RUN-020: cross-site request to a public page
+# E-RUN-020: cross-site request to a public or visitors' page
 
-A public page, and a visitors' page, takes a form post, any other request that is not a GET or HEAD,
-and a live connection only from the app's own site, so that another site cannot make a visitor's
-browser send a form or hold a live connection in the visitor's name. The browser says where a request comes
+Public pages and visitors' pages take a form post, any other request that is not a GET or HEAD, and
+a live connection only from the app's own site, so that another site cannot make a visitor's browser
+send a form or hold a live connection in the visitor's name. The browser says where a request comes
 from: the runner takes it when it has exactly one `Sec-Fetch-Site` header that is `same-origin`, or,
 with no `Sec-Fetch-Site`, exactly one `Origin` header that is the app's own address,
 `https://<the app's host>`. Anything else, and a request with neither header, gets this page, with
@@ -13,7 +13,7 @@ In an app with public pages, a path that matches no page is treated as a public 
 from the app's own site gets 404, and any other gets this page.
 
 A browser sends these headers by itself on a form or a script of the app's own page. A tool that
-posts to a public page, such as a test, must send one of them.
+posts to one of these pages, such as a test, must send one of them.
 
 See [the request pipeline](../guides/request-pipeline.md) and [a public form](../tasks/public-form.md).
 

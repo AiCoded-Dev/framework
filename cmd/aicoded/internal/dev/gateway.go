@@ -87,14 +87,14 @@ var noRole = refusal{Title: "This page needs a visitor role",
 // Gateway fronts apps at http://<app>.localhost:<port>, and serves the dev UI at
 // http://localhost:<port>. It stands in for the company login, visitor login and the runner: a
 // request to a public page, or to an unknown path of an app with public pages, reaches the app with
-// a fresh anonymous viewer token, whatever the persona; one to a visitors' page, or to a public page
-// that may recognise a visitor, with the token of the test visitor chosen on
+// a fresh anonymous viewer token, whatever the persona; one to a visitors' page, or to a public
+// page that may recognise a visitor, with the token of the test visitor chosen on
 // /_aicoded/visitor/login; and every other request with a fresh viewer token for the persona chosen
-// on /_aicoded/persona, or none for the persona anonymous. Client headers
-// that start with Aicoded- or Aicoded_ never reach the app, and of the client's cookies only those
-// whose name starts with __Host- and not __Host-aicoded do; a cookie the app sets reaches the
-// browser by the same rule, and never in an interim (1xx) answer. An app that is starting, failed
-// or stopped gets a page that says so instead.
+// on /_aicoded/persona, or none for the persona anonymous. Client headers that start with Aicoded-
+// or Aicoded_ never reach the app, and of the client's cookies only those whose name starts with
+// __Host- and not __Host-aicoded do; a cookie the app sets reaches the browser by the same rule,
+// and never in an interim (1xx) answer. An app that is starting, failed or stopped gets a page that
+// says so instead.
 type Gateway struct {
 	port     string
 	signer   *Signer

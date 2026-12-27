@@ -119,14 +119,18 @@ func (s *visitorStore) track(id string, cancel context.CancelFunc) (untrack func
 	}
 }
 
-// signOut ends the live connections of the visitor id.
+// signOut ends the live connections of the visitor id, and none when id is empty, for a browser
+// with no visitor. A connection opened later with the old cookie is not closed.
 func (s *visitorStore) signOut(id string) {
+	if id == "" {
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.end(id)
 }
 
-// end is signOut for a caller that holds s.mu.
+// end ends the live connections of the visitor id. The caller holds s.mu.
 func (s *visitorStore) end(id string) {
 	for cancel, owner := range s.live {
 		if owner == id {
@@ -198,13 +202,13 @@ func loginFor(r *http.Request) string {
 }
 
 // returnPath returns p when it is the path, with an optional query, of a page of the app's own, and
-// / for anything a browser could take for another site and for a path under /_aicoded/. ParseRequestURI
-// refuses control characters.
+// / for anything a browser could take for another site and for a path under /_aicoded/, before or
+// after its dot segments are resolved. ParseRequestURI refuses control characters.
 func returnPath(p string) string {
 	u, err := url.ParseRequestURI(p)
 	raw, _, _ := strings.Cut(p, "?")
 	if err != nil || !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") || strings.Contains(raw, `\`) ||
-		strings.HasPrefix(path.Clean(u.Path)+"/", "/_aicoded/") {
+		strings.HasPrefix(u.Path, "/_aicoded/") || strings.HasPrefix(path.Clean(u.Path)+"/", "/_aicoded/") {
 		return "/"
 	}
 	return p
