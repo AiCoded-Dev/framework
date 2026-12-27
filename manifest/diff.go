@@ -16,16 +16,17 @@ type Change struct{ Field, Key, Before, After string }
 // The changes come in the order of the fields, then by key. A list, such as egress, changes by
 // each item removed or added, removals first, each sorted; a new order is no change, and a field
 // left out equals an empty one. audience.public is "true", or empty when false; visitors.login is
-// "aicoded", or the providers sorted and joined by ", ". A keyed entry changes as a whole, written
-// as text: a data source is "present", whatever classes it states, so only adding or removing one
-// is a change; an access path's "public", then "; visitor optional" when it recognises visitors, or
-// "visitor", then "; roles <rules>" when it has any, or "require <rules>"; then "; guard" or
-// "; shared", and then "; calls <names>", when they apply, its lists in written order, and every
-// field of an entry that Parse refuses is written too; a served function's "callers <apps>", then
-// "; require <rules>" and "; apps" when they apply, its lists sorted; a job's cron. Egress changes
-// by each host removed or added, then by each key binding, keyed by its host: "secret <name> in
-// <header>", then ` after "<prefix>"` with a prefix, and empty for a host without a key. The
-// functions called from another app change one by one, keyed by that app.
+// "aicoded", or the providers sorted and joined by ", ", or "aicoded and <providers>" for a login
+// with both, which Parse never returns. A keyed entry changes as a whole, written as text: a data
+// source is "present", whatever classes it states, so only adding or removing one is a change; an
+// access path's "public", then "; visitor optional" when it recognises visitors, or "visitor",
+// then "; roles <rules>" when it has any, or "require <rules>"; then "; guard" or "; shared", and
+// then "; calls <names>", when they apply, its lists in written order, and every field of an entry
+// that Parse refuses is written too; a served function's "callers <apps>", then "; require
+// <rules>" and "; apps" when they apply, its lists sorted; a job's cron. Egress changes by each
+// host removed or added, then by each key binding, keyed by its host: "secret <name> in <header>",
+// then ` after "<prefix>"` with a prefix, and empty for a host without a key. The functions called
+// from another app change one by one, keyed by that app.
 func Diff(before, after Manifest) []Change {
 	var c changes
 	c.value("app", "", before.App, after.App)

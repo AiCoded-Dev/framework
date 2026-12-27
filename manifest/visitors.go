@@ -2,6 +2,7 @@ package manifest
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -54,8 +55,11 @@ func (l *VisitorLogin) UnmarshalYAML(n *yaml.Node) error {
 	return n.Decode(&l.Providers)
 }
 
-// MarshalJSON writes the word aicoded or the list of providers.
+// MarshalJSON writes the word aicoded or the list of providers. A login that has both is an error.
 func (l VisitorLogin) MarshalJSON() ([]byte, error) {
+	if l.Aicoded && len(l.Providers) > 0 {
+		return nil, errors.New("visitors.login has both aicoded and outside providers")
+	}
 	if l.Aicoded {
 		return json.Marshal(loginAicoded)
 	}
@@ -79,12 +83,17 @@ func (l *VisitorLogin) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// text returns the word aicoded, or the providers sorted and joined by ", ".
+// text returns the word aicoded, or the providers sorted and joined by ", ", or for a login that has
+// both, which Parse never returns, the two joined by " and ".
 func (l VisitorLogin) text() string {
-	if l.Aicoded {
+	providers := strings.Join(set(l.Providers), ", ")
+	switch {
+	case !l.Aicoded:
+		return providers
+	case providers == "":
 		return loginAicoded
 	}
-	return strings.Join(set(l.Providers), ", ")
+	return loginAicoded + " and " + providers
 }
 
 // AdmitsVisitor reports whether a visitor with roles meets every rule of VisitorRoles. It is

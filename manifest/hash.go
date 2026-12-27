@@ -15,6 +15,8 @@ import (
 // out. An egress entry is its host alone when it binds no key and an object otherwise, the
 // entries sorted by host. Two permission lists that differ only in the order of keys or of list
 // items, or in comments, have one canonical form.
+//
+// It panics when visitors.login has both aicoded and providers, which Parse never returns.
 func Canonical(m Manifest) []byte {
 	c := m
 	c.Audience = Audience{Internal: set(m.Audience.Internal), External: set(m.Audience.External), Public: m.Audience.Public}
@@ -69,7 +71,8 @@ func Canonical(m Manifest) []byte {
 	return b
 }
 
-// Hash returns "sha256:" followed by the lowercase hex SHA-256 of Canonical(m).
+// Hash returns "sha256:" followed by the lowercase hex SHA-256 of Canonical(m). It panics when
+// Canonical does.
 func Hash(m Manifest) string {
 	sum := sha256.Sum256(Canonical(m))
 	return "sha256:" + hex.EncodeToString(sum[:])

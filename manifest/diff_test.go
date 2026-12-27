@@ -164,6 +164,9 @@ func TestDiffVisitors(t *testing.T) {
 	}, manifest.Diff(aicoded, google))
 	assert.Equal(t, []manifest.Change{{Field: "visitors.login", After: "github, google"}},
 		manifest.Diff(manifest.Manifest{}, list(manifest.VisitorLogin{Providers: []string{"google", "github"}})))
+	both := list(manifest.VisitorLogin{Aicoded: true, Providers: []string{"google"}}, "a", "b")
+	assert.Equal(t, []manifest.Change{{Field: "visitors.login", Before: "aicoded", After: "aicoded and google"}},
+		manifest.Diff(aicoded, both), "a login that Parse never returns hides nothing")
 
 	assert.Equal(t, []manifest.Change{
 		{Field: "access", Key: "/a", After: "visitor"},

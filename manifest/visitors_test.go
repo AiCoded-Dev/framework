@@ -144,6 +144,8 @@ func TestVisitorLoginJSON(t *testing.T) {
 		require.NoError(t, json.Unmarshal([]byte(text), &got))
 		assert.Equal(t, login, got)
 	}
+	_, err := json.Marshal(manifest.VisitorLogin{Aicoded: true, Providers: []string{"google"}})
+	require.ErrorContains(t, err, "both aicoded and outside providers")
 	for _, text := range []string{`"google"`, `""`, `{}`, `true`} {
 		assert.Error(t, json.Unmarshal([]byte(text), new(manifest.VisitorLogin)), text)
 	}

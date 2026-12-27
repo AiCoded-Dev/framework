@@ -217,5 +217,9 @@ func TestCanonicalVisitors(t *testing.T) {
 		return manifest.Manifest{Visitors: &manifest.Visitors{Login: manifest.VisitorLogin{Providers: names}}}
 	}
 	assert.Equal(t, manifest.Hash(providers("a", "b")), manifest.Hash(providers("b", "a")))
+	both := providers("google")
+	both.Visitors.Login.Aicoded = true
+	assert.Panics(t, func() { manifest.Canonical(both) }, "both logins have no canonical form")
+	assert.Panics(t, func() { manifest.Hash(both) }, "both logins have no hash")
 	assert.Equal(t, "sha256:e0e32e6a80beec0584fbeeddad346e3817de2f85dc38700f3cc16b1f9e8bd6b4", manifest.Hash(load(t, ordered)), "a list without visitors")
 }
