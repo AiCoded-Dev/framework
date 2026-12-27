@@ -15,6 +15,4 @@ settings: *names            # wrong: an alias
 settings: [api_key]         # right: written out in full
 ```
 
-**Fix:** correct the file at the reported line. Lists are written as `[a, b]` or one `- item` per line.
-For a second document, keep one YAML document: remove the `---` line and everything below it.
-For an anchor, alias or merge key, write each value out in full: `aicoded.yaml` may not use `&name`, `*name` or `<<`.
+**Fix:** correct the file at the reported line. Lists are written as `[a, b]` or one `- item` per line. For a second document, keep one YAML document: remove the `---` line and everything below it. For an anchor, alias or merge key, write each value out in full: `aicoded.yaml` may not use `&name`, `*name` or `<<`.

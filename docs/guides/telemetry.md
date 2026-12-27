@@ -151,9 +151,9 @@ texts, and no secret.
   app (E-LINT-008): a form value, a URL parameter, the request, the viewer's or visitor's identity,
   a value from the database, a mail from the inbox, a stored file, a secret, the input of a page
   call, of a `Validate` hook or of a function the app serves to other apps, or another app's
-  answer, and any text, error or struct made from one, a hash included. The code of a template's expressions
-  is checked too. Numbers and booleans carry nothing, so ids, counts, lengths and flags may be
-  logged.
+  answer, and any text, error or struct made from one, a hash included. The code of a template's
+  expressions is checked too. Numbers and booleans carry nothing, so ids, counts, lengths and flags
+  may be logged.
 - A request span records the path, so a value in a URL, such as a login in `/users/alice`, is in
   the span. Keep data that must not be traced out of URLs.
 

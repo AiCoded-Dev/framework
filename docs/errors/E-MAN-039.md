@@ -12,9 +12,4 @@ visitors:
 
 See [the permission list](../guides/permission-list.md).
 
-**Fix:** for a page meant for visitors, add `visitors: {login: aicoded}`, or the missing role to
-`roles` under `visitors`
-
-If `visitor` is a role of your employees, give the role another name, in `<ssr:access>` and in the
-company login, and run `aicoded generate`. If a visitor role is only misspelt, correct it in
-`visitor-role` of `<ssr:access>` and run `aicoded generate`.
+**Fix:** if `visitor` is a role of your employees, give the role another name, in `<ssr:access>` and in the company login, and run `aicoded generate`; for a page meant for visitors, add `visitors: {login: aicoded}`, or the missing role to `roles` under `visitors`; if a visitor role is only misspelt, correct it in `visitor-role` of `<ssr:access>` and run `aicoded generate`

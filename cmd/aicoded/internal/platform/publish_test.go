@@ -2,6 +2,7 @@ package platform_test
 
 import (
 	"bytes"
+	"io/fs"
 	"net/http"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"aicoded.dev/framework/cmd/aicoded/internal/platform/platformtest"
 	"aicoded.dev/framework/cmd/aicoded/internal/problem"
 	"aicoded.dev/framework/cmd/aicoded/internal/testhome"
+	"aicoded.dev/framework/docs"
 	"aicoded.dev/framework/internal/errs"
 )
 
@@ -30,6 +32,18 @@ func signedIn(t *testing.T) (*platformtest.Platform, *platform.Client) {
 // upload is a publish of the commit sha of demo, whose bundle has only a header.
 func upload(sha string) platform.Upload {
 	return platform.Upload{App: "demo", SHA: sha, Summary: "First", Bundle: []byte("# v2 git bundle\n" + sha + " HEAD\n\nPACK")}
+}
+
+// Publish shows the first line of a page's fix, so an E-MAN page has the whole fix on it.
+func TestManifestFixesOnOneLine(t *testing.T) {
+	pages, err := fs.Glob(docs.FS, "errors/E-MAN-*.md")
+	require.NoError(t, err)
+	require.NotEmpty(t, pages)
+	for _, name := range pages {
+		page, err := fs.ReadFile(docs.FS, name)
+		require.NoError(t, err)
+		assert.Regexp(t, `(?m)^\*\*Fix:\*\* .+\n(\n|\z)`, string(page), name)
+	}
 }
 
 func TestCreatePublishRefused(t *testing.T) {
