@@ -1,9 +1,10 @@
 # E-REL-051: visitor login is not offered where the app runs
 
 The app's permission list has `visitors`, so visitors sign in to the site. Visitor login works on
-Hosted by us, not yet In your own cloud, and the apps of this organisation run In your own cloud.
-The platform refuses such an app before anything runs: nothing is released, no preview starts, and
-no approval card overrides it. The version that runs now keeps running.
+Hosted by us, not yet In your own cloud, and the apps of this organisation run In your own cloud. A
+publish whose list has `visitors` fails there when the platform decides on its release, at the end
+of the delivery pipeline; a release, a request for the release of a held publish and a preview are
+refused the same way, and no approval card overrides it. The version that runs now keeps running.
 
 ```yaml
 visitors:                          # refused In your own cloud

@@ -4,7 +4,8 @@ Visitors cannot sign in to this site now. A runner lets visitors in only while t
 that the app's visitor login is open. It is closed when:
 
 - the platform's operator turned off `login: aicoded` for this app, for example because the site
-  misused it. The app's owner sees a notice on the app's page in the console;
+  misused it. That also signs out every visitor of the app, and they sign in again once it is back
+  on. The app's owner sees a notice on the app's page in the console;
 - the app has `login: [google]` and the keys of that client are missing, in production or in the
   preview.
 

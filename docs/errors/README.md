@@ -280,8 +280,9 @@ Releasing uses these codes, each a release that the platform refuses before anyt
 - E-REL-051 to E-REL-054: visitor login In your own cloud, which does not offer it yet;
   `login: [google]` whose keys are not entered in the console; visitor login of an app built with a
   framework older than v0.26.0; and `login: aicoded` where the platform's operator has not set it
-  up. A preview is refused the same way. E-REL-052 is also a note, of `aicoded check` and on a
-  publish that passed, which stops neither.
+  up. A preview is refused the same way. E-REL-051 also fails a publish when the platform decides on
+  its release. E-REL-052 is also a note, of `aicoded check` and on a publish that passed, which
+  stops neither.
 
 Approving an approval card in the console uses these codes, each an approval that the platform
 refuses, so that nothing is released. The card still waits, unless E-REL-026 refuses it because

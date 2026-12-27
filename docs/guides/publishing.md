@@ -231,7 +231,8 @@ change record counts the notes, and security sees them, so fix them when you can
   holds. A real one must still be revoked, and the earlier bundle purged;
 - E-GATE-039 to E-GATE-049, E-GATE-051, E-GATE-052 and E-GATE-054 to E-GATE-058: why the release
   *Needs approval*, as [app types](app-types.md) explains;
-- E-REL-052: `login: [google]` under `visitors`, whose keys are entered in the console;
+- E-REL-052: the preview or production has no keys yet for `login: [google]` under `visitors`: one
+  note for each that lacks them, and none once both have them in the console;
 - E-MIG-003: a destructive schema change, which makes the release *Needs approval* and stops the
   app briefly while it is applied;
 - E-DATA-001: data from the app's database, its files, its inbox or a secret that the app's mail
@@ -361,11 +362,13 @@ section above says holds for it too; see "Visitor login" in
   ([E-GATE-056](../errors/E-GATE-056.md)), a visitors' page becomes an employees' page
   ([E-GATE-057](../errors/E-GATE-057.md)), or a public page begins to recognise visitors
   ([E-GATE-058](../errors/E-GATE-058.md));
-- its release and preview are refused, and no approval overrides it, In your own cloud
-  ([E-REL-051](../errors/E-REL-051.md)), when it was built with a framework older than v0.26.0
-  ([E-REL-053](../errors/E-REL-053.md)), when the platform has no login of its own set up for
-  `login: aicoded` ([E-REL-054](../errors/E-REL-054.md)), or on a server whose runner is too old
-  ([E-REL-041](../errors/E-REL-041.md));
+- In your own cloud, which does not offer visitor login yet, its publish fails when the platform
+  decides on its release, and its release and preview are refused
+  ([E-REL-051](../errors/E-REL-051.md)); no approval overrides it;
+- its release and preview are refused, and no approval overrides it, when it was built with a
+  framework older than v0.26.0 ([E-REL-053](../errors/E-REL-053.md)), when the platform has no login
+  of its own set up for `login: aicoded` ([E-REL-054](../errors/E-REL-054.md)), or on a server whose
+  runner is too old ([E-REL-041](../errors/E-REL-041.md));
 - with `login: [google]`, the app's owner or a security admin enters the client's keys on the app's
   *Sign-in* page in the console, for the preview and for production. Without them the preview does
   not start and the release is refused ([E-REL-052](../errors/E-REL-052.md)). A publish that passed
@@ -604,6 +607,7 @@ says which sections are enforced today, and which the platform only records for 
   uses. E-REL-048 and E-REL-049: a release refused for an address that In your own cloud has no
   room for, or that another customer of Hosted by us holds.
 - E-REL-051 to E-REL-054: a release or preview with visitor login that the platform refuses.
+  E-REL-051, In your own cloud, also fails the publish when the platform decides on its release, and
   E-REL-052, for keys that are missing, is also a note.
 - E-RUN-032 to E-RUN-034: a visitor who cannot sign in to the site.
 - E-ORG-007: a domain that an admin cannot remove while apps list addresses under it.

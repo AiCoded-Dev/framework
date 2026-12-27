@@ -155,8 +155,8 @@ of them in three ways:
 Visitors' pages and visitor login stand under the same control. Turning *Public pages allowed* off,
 or an app type that no longer allows public pages, closes them with the public pages. The limits of
 the app type hold for visitors too, signed in or not, and count by client address as on a public
-page. Visitor login works Hosted by us, and not yet In your own cloud, where a release that has it
-is refused ([E-REL-051](../errors/E-REL-051.md)).
+page. Visitor login works Hosted by us, and not yet In your own cloud, where a publish that has it
+fails ([E-REL-051](../errors/E-REL-051.md)).
 
 The platform also refuses a release with public pages built with a framework older than v0.16.0
 ([E-REL-044](../errors/E-REL-044.md)), or on a server whose runner is too old for them
