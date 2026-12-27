@@ -1,5 +1,5 @@
-// Package identity carries the verified viewer of a request in its context, with the viewer's
-// token and, while serving a call from another app, that app.
+// Package identity carries the verified viewer or the signed-in visitor of a request in its
+// context, with their token and, while serving a call from another app, that app.
 package identity
 
 import (
@@ -30,10 +30,36 @@ func (i Identity) clone() Identity {
 	return i
 }
 
+// Visitor is a visitor signed in through visitor login, never an employee. The zero Visitor is
+// nobody.
+type Visitor struct {
+	// ID is the stable id of the visitor's account in this app, at most 80 bytes; empty only for
+	// the zero Visitor.
+	ID string
+	// Name and Email are what the visitor's login provider says of them; either may be empty.
+	Name, Email string
+	// EmailVerified reports whether the provider vouches that Email is the visitor's.
+	EmailVerified bool
+	// Roles are visitor roles, which the app gave; they are never roles of employees.
+	Roles []string
+}
+
+// HasRole reports whether the visitor has the visitor role role.
+func (v Visitor) HasRole(role string) bool { return slices.Contains(v.Roles, role) }
+
+// Authenticated reports whether this is a signed-in visitor rather than the zero Visitor.
+func (v Visitor) Authenticated() bool { return v.ID != "" }
+
+func (v Visitor) clone() Visitor {
+	v.Roles = slices.Clone(v.Roles)
+	return v
+}
+
 type (
-	ctxKey    struct{}
-	tokenKey  struct{}
-	callerKey struct{}
+	ctxKey     struct{}
+	visitorKey struct{}
+	tokenKey   struct{}
+	callerKey  struct{}
 )
 
 // With returns a copy of ctx carrying a copy of id.
@@ -46,6 +72,18 @@ func With(ctx context.Context, id Identity) context.Context {
 func From(ctx context.Context) Identity {
 	id, _ := ctx.Value(ctxKey{}).(Identity)
 	return id.clone()
+}
+
+// WithVisitor returns a copy of ctx carrying a copy of v.
+func WithVisitor(ctx context.Context, v Visitor) context.Context {
+	return context.WithValue(ctx, visitorKey{}, v.clone())
+}
+
+// VisitorFrom returns a copy of the visitor carried by ctx, or the zero Visitor. Changing the
+// copy does not change what ctx carries.
+func VisitorFrom(ctx context.Context) Visitor {
+	v, _ := ctx.Value(visitorKey{}).(Visitor)
+	return v.clone()
 }
 
 // WithToken returns a copy of ctx carrying the viewer token of the request being served.

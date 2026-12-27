@@ -8,8 +8,11 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Header is the request header that carries the token.
@@ -20,6 +23,12 @@ const MaxLifetime = 60 * time.Second
 
 // MaxSubject bounds the Subject of a viewer, in bytes.
 const MaxSubject = 512
+
+// MaxVisitorName and MaxVisitorEmail bound the Name and Email of a signed-in visitor, in bytes.
+const (
+	MaxVisitorName  = 256
+	MaxVisitorEmail = 320
+)
 
 const (
 	clockSkew   = 5 * time.Second
@@ -37,9 +46,17 @@ var (
 	ErrAudience  = errors.New("viewer token: issued for another app")
 )
 
+var visitorID = regexp.MustCompile(`^vis_[a-z0-9-]{1,76}$`)
+
+// ValidVisitorID reports whether id has the form of a visitor account's id: vis_ and 1 to 76
+// lower-case letters, digits and dashes.
+func ValidVisitorID(id string) bool { return visitorID.MatchString(id) }
+
 // Claims describe the viewer of one request. A token for a call another app makes as itself
 // has App set and names only the calling app: no subject, name, groups or roles. A token for a
-// visitor to a public page has Anonymous set and names nobody.
+// visitor to a public page has Anonymous set and names nobody. A token for a visitor signed in
+// through visitor login has VisitorID set and an empty Subject, and may have Name, Email,
+// EmailVerified and visitor roles in Roles.
 type Claims struct {
 	Subject  string   `json:"sub"`
 	Name     string   `json:"name,omitempty"`
@@ -49,9 +66,14 @@ type Claims struct {
 	Caller   string   `json:"caller,omitempty"` // calling app, for service calls
 	App      bool     `json:"app,omitempty"`    // the calling app calls as itself, with no viewer
 	// Anonymous marks a visitor to a public page: no subject, name, groups, roles or caller.
-	Anonymous bool  `json:"anon,omitempty"`
-	IssuedAt  int64 `json:"iat"`
-	Expires   int64 `json:"exp"`
+	Anonymous bool `json:"anon,omitempty"`
+	// VisitorID is the id of a signed-in visitor's account; Email and EmailVerified are only a
+	// visitor's.
+	VisitorID     string `json:"vid,omitempty"`
+	Email         string `json:"email,omitempty"`
+	EmailVerified bool   `json:"emv,omitempty"`
+	IssuedAt      int64  `json:"iat"`
+	Expires       int64  `json:"exp"`
 }
 
 func (c Claims) lifetimeOK() bool {
@@ -60,11 +82,16 @@ func (c Claims) lifetimeOK() bool {
 }
 
 // shapeOK reports whether c has an audience and names either a viewer, with a subject of 1 to
-// MaxSubject bytes, only the calling app, or nobody, for a visitor to a public page.
+// MaxSubject bytes, only the calling app, a signed-in visitor, or nobody, for a visitor to a
+// public page.
 func (c Claims) shapeOK() bool {
 	noViewer := c.Subject == "" && c.Name == "" && len(c.Groups) == 0 && len(c.Roles) == 0
 	switch {
 	case c.Audience == "":
+		return false
+	case c.VisitorID != "":
+		return c.visitorOK()
+	case c.Email != "" || c.EmailVerified:
 		return false
 	case c.Anonymous:
 		return noViewer && c.Caller == "" && !c.App
@@ -74,10 +101,22 @@ func (c Claims) shapeOK() bool {
 	return c.Subject != "" && len(c.Subject) <= MaxSubject
 }
 
+// visitorOK reports whether c names a signed-in visitor and nothing else.
+func (c Claims) visitorOK() bool {
+	return ValidVisitorID(c.VisitorID) && plainText(c.Name, MaxVisitorName) && plainText(c.Email, MaxVisitorEmail) &&
+		(c.Email != "" || !c.EmailVerified) &&
+		c.Subject == "" && len(c.Groups) == 0 && c.Caller == "" && !c.App && !c.Anonymous
+}
+
+// plainText reports whether s is at most limit bytes of valid UTF-8 with no control characters.
+func plainText(s string, limit int) bool {
+	return len(s) <= limit && utf8.ValidString(s) && !strings.ContainsFunc(s, unicode.IsControl)
+}
+
 // Sign returns a token for c signed with key.
 func Sign(key ed25519.PrivateKey, c Claims) (string, error) {
 	if !c.shapeOK() {
-		return "", errors.New("viewer token: needs an audience and a subject of 1 to 512 bytes, for an app token a caller and no viewer, or for a public page's visitor neither")
+		return "", errors.New("viewer token: needs an audience and a subject of 1 to 512 bytes, for an app token a caller and no viewer, for a signed-in visitor a valid visitor id, name and email and no viewer or caller, or for a public page's visitor none of these")
 	}
 	if !c.lifetimeOK() {
 		return "", errors.New("viewer token: lifetime must be positive and at most 60s")

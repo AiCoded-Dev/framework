@@ -120,7 +120,7 @@ func (r *Router) Call(ctx context.Context, caller manifest.Manifest, req *runner
 				fmt.Sprintf("%s forwarded a viewer token the runner does not accept: %v", caller.App, err),
 				"call with the context of the request being served, not one kept from an earlier request"))
 		}
-		if c.Anonymous {
+		if c.Anonymous || c.VisitorID != "" {
 			return nil, rpcAnonymous(caller.App, app, fn, caller.App)
 		}
 		if !allowed(serve.Require, c.Roles) {

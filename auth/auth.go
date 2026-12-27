@@ -13,3 +13,13 @@ type Identity = identity.Identity
 func Viewer(ctx context.Context) Identity {
 	return identity.From(ctx)
 }
+
+// SiteVisitor is a visitor signed in through visitor login, never an employee. The zero
+// SiteVisitor is nobody.
+type SiteVisitor = identity.Visitor
+
+// Visitor returns the signed-in visitor of the request ctx belongs to, or the zero SiteVisitor
+// when nobody is signed in and on an employees' page.
+func Visitor(ctx context.Context) SiteVisitor {
+	return identity.VisitorFrom(ctx)
+}

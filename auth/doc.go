@@ -25,6 +25,16 @@
 //     stay hidden.
 //   - A function of rpc/ that returns records checks the same rule again.
 //
+// [Visitor] returns the visitor who signed in to a site through visitor login. A visitor is anyone
+// on the internet, never an employee: where Visitor returns one, Viewer returns the zero Identity,
+// and where Viewer returns a viewer, Visitor returns the zero [SiteVisitor].
+//
+//   - Store the visitor's ID as a record's owner, and check Authenticated() before using it: the
+//     zero SiteVisitor's ID is empty.
+//   - Name and Email are for showing, and either may be empty. Check EmailVerified before using
+//     Email for anything else: without it, the address may be someone else's.
+//   - HasRole asks for a visitor role, which is never a role of an employee.
+//
 // Read more in the guide docs/guides/access.md and the task docs/tasks/ownership-check.md, which
 // aicoded explain and the aicoded.cloud MCP's howto print as guides/access and
 // tasks/ownership-check.

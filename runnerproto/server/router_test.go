@@ -173,6 +173,23 @@ func TestRouterRefuses(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestRouterRefusesVisitors(t *testing.T) {
+	callee := &fakeCallee{}
+	r, m := newTestRouter(t, callee)
+	now := time.Now()
+	token, err := viewer.Sign(m.priv, viewer.Claims{VisitorID: "vis_1", Name: "Zoe", Email: "zoe@example.org", Roles: finance, Audience: "shop",
+		IssuedAt: now.Unix(), Expires: now.Add(viewer.MaxLifetime).Unix()})
+	require.NoError(t, err)
+	for _, method := range []string{"Ping", "GetInvoice"} {
+		_, err := callBilling(t, r, method, token)
+		assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err), method)
+		assert.Equal(t, "E-RPC-015", errs.Code(err), method)
+		assert.Equal(t, runnerproto.OriginRunner, origin(err), method)
+		assert.NotContains(t, err.Error(), "zoe@example.org", method)
+	}
+	assert.Empty(t, callee.last().token, "billing never saw the calls")
+}
+
 func TestRouterRefusesAppsWithPublicPages(t *testing.T) {
 	m := newMinter(t)
 	publicShop := shopApp

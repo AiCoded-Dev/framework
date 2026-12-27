@@ -190,6 +190,88 @@ func TestAnonymousShape(t *testing.T) {
 	}
 }
 
+// visitorClaims are the claims of a visitor signed in to rooms.
+func visitorClaims() viewer.Claims {
+	return viewer.Claims{VisitorID: "vis_7f3a-9", Name: "Zoë", Email: "zoe@example.org", EmailVerified: true, Roles: []string{"premium"},
+		Audience: "rooms", IssuedAt: now.Unix(), Expires: now.Add(viewer.MaxLifetime).Unix()}
+}
+
+func TestVisitorShape(t *testing.T) {
+	pub, priv := key(t)
+	onlyID := visitorClaims()
+	onlyID.Name, onlyID.Email, onlyID.EmailVerified, onlyID.Roles = "", "", false, nil
+	longest := visitorClaims()
+	longest.VisitorID = "vis_" + strings.Repeat("a", 76)
+	longest.Name, longest.Email = strings.Repeat("n", viewer.MaxVisitorName), strings.Repeat("e", viewer.MaxVisitorEmail)
+	for _, c := range []viewer.Claims{visitorClaims(), onlyID, longest} {
+		got, err := viewer.Verify([]ed25519.PublicKey{pub}, sign(t, priv, c), "rooms", now)
+		require.NoError(t, err)
+		assert.Equal(t, c, got)
+	}
+
+	for name, c := range map[string]struct {
+		base   func() viewer.Claims
+		change func(*viewer.Claims)
+	}{
+		"a subject":                   {visitorClaims, func(c *viewer.Claims) { c.Subject = "alice" }},
+		"groups":                      {visitorClaims, func(c *viewer.Claims) { c.Groups = []string{"lisbon"} }},
+		"a caller":                    {visitorClaims, func(c *viewer.Claims) { c.Caller = "shop" }},
+		"app":                         {visitorClaims, func(c *viewer.Claims) { c.App = true }},
+		"anonymous":                   {visitorClaims, func(c *viewer.Claims) { c.Anonymous = true }},
+		"no audience":                 {visitorClaims, func(c *viewer.Claims) { c.Audience = "" }},
+		"an empty id":                 {visitorClaims, func(c *viewer.Claims) { c.VisitorID = "vis_" }},
+		"an upper-case id":            {visitorClaims, func(c *viewer.Claims) { c.VisitorID = "vis_A" }},
+		"an id with another prefix":   {visitorClaims, func(c *viewer.Claims) { c.VisitorID = "x_1" }},
+		"an id of 81 bytes":           {visitorClaims, func(c *viewer.Claims) { c.VisitorID = "vis_" + strings.Repeat("a", 77) }},
+		"an id with a line break":     {visitorClaims, func(c *viewer.Claims) { c.VisitorID = "vis_a\n" }},
+		"an email of 321 bytes":       {visitorClaims, func(c *viewer.Claims) { c.Email = strings.Repeat("e", viewer.MaxVisitorEmail+1) }},
+		"a name of 257 bytes":         {visitorClaims, func(c *viewer.Claims) { c.Name = strings.Repeat("n", viewer.MaxVisitorName+1) }},
+		"a name with a line break":    {visitorClaims, func(c *viewer.Claims) { c.Name = "Zoë\nadmin" }},
+		"a name with a zero byte":     {visitorClaims, func(c *viewer.Claims) { c.Name = "Zoë\x00" }},
+		"an email with a line break":  {visitorClaims, func(c *viewer.Claims) { c.Email = "zoe@example.org\nBcc: x" }},
+		"an email with a zero byte":   {visitorClaims, func(c *viewer.Claims) { c.Email = "\x00zoe@example.org" }},
+		"verified with no email":      {visitorClaims, func(c *viewer.Claims) { c.Email = "" }},
+		"an employee's with an email": {claims, func(c *viewer.Claims) { c.Email = "alice@example.org" }},
+		"an employee's, verified":     {claims, func(c *viewer.Claims) { c.EmailVerified = true }},
+		"an app's with an email":      {appClaims, func(c *viewer.Claims) { c.Audience, c.Email = "rooms", "alice@example.org" }},
+		"an anonymous with an email":  {anonClaims, func(c *viewer.Claims) { c.Email = "alice@example.org" }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			crafted := c.base()
+			c.change(&crafted)
+			_, err := viewer.Sign(priv, crafted)
+			require.Error(t, err, "Sign")
+			payload, err := json.Marshal(crafted)
+			require.NoError(t, err)
+			_, err = viewer.Verify([]ed25519.PublicKey{pub}, raw(priv, payload), "rooms", now)
+			require.ErrorIs(t, err, viewer.ErrMalformed, "Verify")
+		})
+	}
+}
+
+func TestSignRefusesInvalidUTF8OfAVisitor(t *testing.T) {
+	_, priv := key(t)
+	for _, change := range []func(*viewer.Claims){
+		func(c *viewer.Claims) { c.Name = "Zo\xff" },
+		func(c *viewer.Claims) { c.Email = "zoe\xff@example.org" },
+	} {
+		c := visitorClaims()
+		change(&c)
+		_, err := viewer.Sign(priv, c)
+		require.Error(t, err)
+	}
+}
+
+func TestVisitorTokenHasNoSubject(t *testing.T) {
+	_, priv := key(t)
+	payload, err := base64.RawURLEncoding.DecodeString(strings.Split(sign(t, priv, visitorClaims()), ".")[1])
+	require.NoError(t, err)
+	var c map[string]any
+	require.NoError(t, json.Unmarshal(payload, &c))
+	assert.Empty(t, c["sub"])
+	assert.Equal(t, "vis_7f3a-9", c["vid"])
+}
+
 func TestSubjectBound(t *testing.T) {
 	pub, priv := key(t)
 	c := claims()
