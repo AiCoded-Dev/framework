@@ -30,9 +30,9 @@
 // and where Viewer returns a viewer, Visitor returns the zero [SiteVisitor].
 //
 //   - Store the visitor's ID as a record's owner, and check Authenticated() before using it: the
-//     zero SiteVisitor's ID is empty.
+//     zero SiteVisitor's ID is empty (E-LINT-014).
 //   - Name and Email are for showing, and either may be empty. Check EmailVerified before using
-//     Email for anything else: without it, the address may be someone else's.
+//     Email for anything else: without it, the address may be someone else's (E-LINT-016).
 //   - HasRole asks for a visitor role, which is never a role of an employee.
 //   - [SetVisitorRoles] gives a visitor their roles, from an employees' page only. A visitor role
 //     must never open data beyond the app's own.

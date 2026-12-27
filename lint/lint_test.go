@@ -3,6 +3,7 @@ package lint_test
 import (
 	"archive/zip"
 	"bytes"
+	"fmt"
 	"go/importer"
 	"go/token"
 	"go/types"
@@ -1038,15 +1039,36 @@ func TestCookies(t *testing.T) {
 }
 
 func TestOwnerCheck(t *testing.T) {
-	const owner = ": E-LINT-014: the viewer's Subject or Name is compared before Authenticated() is checked"
-	const used = ": E-LINT-014: the viewer's Subject or Name is used before Authenticated() is checked"
+	const compared, used = " is compared before Authenticated() is checked", " is used before Authenticated() is checked"
 	var want []string
-	for _, line := range []int{25, 26, 27, 28, 29, 30, 31, 32, 38, 49, 54, 70, 73, 75, 84, 88, 92, 93, 95, 98, 99, 100, 107, 110, 114, 118, 121, 122, 123} {
-		want = append(want, "bad/bad.go:"+strconv.Itoa(line)+owner)
+	add := func(file, what string, lines ...int) {
+		for _, line := range lines {
+			want = append(want, file+":"+strconv.Itoa(line)+": E-LINT-014: the "+what)
+		}
 	}
-	for _, line := range []int{135, 136, 137, 138, 139, 140, 142, 144, 145, 149, 154, 160, 161, 166, 170, 181, 182, 183} {
-		want = append(want, "bad/bad.go:"+strconv.Itoa(line)+used)
-	}
-	want = append(want, "bad/bad.go:184"+owner)
+	add("bad/bad.go", "viewer's Subject"+compared, 25, 26, 27, 28, 29, 30, 31, 32, 38, 49, 54, 70, 73, 75, 84, 88, 92, 93, 95, 98, 99, 100, 107, 110, 114, 118, 121, 122, 123)
+	add("bad/bad.go", "viewer's Subject"+used, 135, 136, 137, 138, 139, 140, 142, 144, 145, 149, 154, 160, 161, 166, 170)
+	add("bad/bad.go", "viewer's Name"+used, 181, 182, 183)
+	add("bad/bad.go", "viewer's Name"+compared, 184)
+	add("bad/visitor.go", "visitor's ID"+used, 20)
+	add("bad/visitor.go", "visitor's ID"+compared, 21, 22)
+	add("bad/visitor.go", "visitor's Name"+used, 23)
+	add("bad/visitor.go", "visitor's Name"+compared, 24)
+	add("bad/visitor.go", "visitor's ID"+compared, 25)
 	assert.Equal(t, want, only("E-LINT-014", run(t, "owner")), "good allows the owner under Authenticated() && and refuses anyone else under !Authenticated() ||, checks in an earlier case or an enclosing if, or returns or panics before; it uses the Subject only after a check that leaves, and keeps it in the else or the case")
+}
+
+func TestVisitorEmail(t *testing.T) {
+	const compared, used = "compared", "used"
+	var want []string
+	for _, f := range []struct {
+		line int
+		how  string
+	}{
+		{31, compared}, {32, compared}, {33, used}, {34, used}, {35, used}, {36, compared}, {37, compared}, {38, used},
+		{39, compared}, {40, compared}, {47, used}, {48, used}, {49, compared}, {49, compared},
+	} {
+		want = append(want, fmt.Sprintf("bad/visitor.go:%d: E-LINT-016: the visitor's Email is %s before EmailVerified is checked", f.line, f.how))
+	}
+	assert.Equal(t, want, only("E-LINT-016", run(t, "owner")), "good shows the Email, compares it with a constant, or checks EmailVerified first or passes it along")
 }

@@ -33,13 +33,13 @@ import (
 type Config struct {
 	// Generated lists the files aicoded generate owns in the app, relative to its folder and
 	// slash-separated. Every other file is checked as hand-written, whatever its name or header.
-	// E-LINT-001, E-LINT-006, E-LINT-007, E-LINT-009, E-LINT-012, E-LINT-014 and E-LINT-015 read
-	// generated files too, and a generated file may also import the packages only generated files
-	// may import; E-LINT-004 and E-LINT-005 read hand-written files only. E-LINT-015 reads the
-	// package errorpage only when errorpage/route_gen.go is listed. A problem in a generated
-	// file is reported where its //line comment points, such as the line of the template that
-	// the code was written from, when that comment names a file in the app folder, and at the
-	// generated file otherwise.
+	// E-LINT-001, E-LINT-006, E-LINT-007, E-LINT-009, E-LINT-012, E-LINT-014, E-LINT-015 and
+	// E-LINT-016 read generated files too, and a generated file may also import the packages only
+	// generated files may import; E-LINT-004 and E-LINT-005 read hand-written files only.
+	// E-LINT-015 reads the package errorpage only when errorpage/route_gen.go is listed. A problem
+	// in a generated file is reported where its //line comment points, such as the line of the
+	// template that the code was written from, when that comment names a file in the app folder,
+	// and at the generated file otherwise.
 	Generated []string
 	// Modules lists the module paths of the modules: section of the app's permission list.
 	Modules []string

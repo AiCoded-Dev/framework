@@ -42,7 +42,7 @@ var sources = index(map[labels][]string{
 		"FileMultiple.GetValue",
 	}),
 	urlParam:  {Framework + "/web.Request.URLParam"},
-	viewer:    {Framework + "/auth.Viewer"},
+	viewer:    {Framework + "/auth.Viewer", Framework + "/auth.Visitor"},
 	dbValue:   {"database/sql.Rows.Scan", "database/sql.Row.Scan"},
 	inboxMail: {Framework + "/mailer.List", Framework + "/mailer.Get"},
 	storedFile: slices.Concat(

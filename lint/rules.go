@@ -109,10 +109,10 @@ var rules = []Rule{
 	},
 	{
 		Code:  "E-LINT-014",
-		Title: "Subject or Name used without Authenticated()",
-		Dont:  "Use the viewer's Subject where the code has not checked Authenticated() first: compare it with a record's owner, pass it to SQL or a function, assign it, put it in a literal or return it; nor compare the viewer's Name, or pass it to SQL or a helper of the app. On a public page the viewer is not signed in and has an empty Subject and Name, which match every record that has no owner.",
-		Do:    "Return early when !viewer.Authenticated() before using viewer.Subject, or before passing viewer.Name to SQL or a helper; to only compare one, allow the owner with viewer.Authenticated() && viewer.Subject == owner, or refuse anyone else when !viewer.Authenticated() or viewer.Subject != owner, in that order in one condition. Showing viewer.Name needs no check.",
-		Fix:   "check viewer.Authenticated() first: allow with viewer.Authenticated() && viewer.Subject == owner, refuse with !viewer.Authenticated() || viewer.Subject != owner, or return before the comparison when !viewer.Authenticated(); the same for viewer.Name",
+		Title: "Subject, ID or Name used without Authenticated()",
+		Dont:  "Use the viewer's Subject where the code has not checked Authenticated() first: compare it with a record's owner, pass it to SQL or a function, assign it, put it in a literal or return it; nor compare the viewer's Name, or pass it to SQL or a helper of the app. On a public page the viewer is not signed in and has an empty Subject and Name, which match every record that has no owner. The same goes for the ID and the Name of the visitor that auth.Visitor returns, both empty when no visitor is signed in.",
+		Do:    "Return early when !viewer.Authenticated() before using viewer.Subject, or before passing viewer.Name to SQL or a helper; to only compare one, allow the owner with viewer.Authenticated() && viewer.Subject == owner, or refuse anyone else when !viewer.Authenticated() or viewer.Subject != owner, in that order in one condition. Do the same with visitor.Authenticated() for visitor.ID and visitor.Name. Showing a Name needs no check.",
+		Fix:   "check viewer.Authenticated() first: allow with viewer.Authenticated() && viewer.Subject == owner, refuse with !viewer.Authenticated() || viewer.Subject != owner, or return before the comparison when !viewer.Authenticated(); the same for viewer.Name, visitor.ID and visitor.Name",
 		Also:  []string{usedFix},
 	},
 	{
@@ -121,6 +121,13 @@ var rules = []Rule{
 		Dont:  "Import, in errorpage/, database/sql or a building block other than web, auth and telemetry, or a package of the app that imports one of these, directly or through other packages of the app, such as deps.",
 		Do:    "Fill the error page from the error, the request, the viewer and constants of the app, such as a phone number or the texts of each language in a package of their own.",
 		Fix:   "remove the import, and take the value from the error, the request, the viewer or a constant in a package of the app that imports no building block and no database/sql, as tasks/own-error-page shows",
+	},
+	{
+		Code:  "E-LINT-016",
+		Title: "visitor's Email used without EmailVerified",
+		Dont:  "Compare the visitor's Email with a value that is not a constant, or pass it to SQL or a helper of the app, where the code has not checked EmailVerified first: the address may be someone else's.",
+		Do:    "Match records by visitor.ID, after visitor.Authenticated(). Where only the address can match, such as for an invitation, return early when !visitor.EmailVerified. To store the address, pass visitor.EmailVerified in the same call. Showing visitor.Email needs no check.",
+		Fix:   "check visitor.EmailVerified first: anyone can sign in with an address that is not proved to be theirs; match records by visitor.ID",
 	},
 }
 

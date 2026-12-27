@@ -1,4 +1,4 @@
-# E-LINT-014: Subject or Name used without Authenticated()
+# E-LINT-014: Subject, ID or Name used without Authenticated()
 
 On a public page, `role="public"`, the viewer need not be signed in: `auth.Viewer(ctx)` then
 returns the zero viewer, whose `Authenticated()` is false and whose `Subject` and `Name` are
@@ -19,6 +19,12 @@ query of `sqldb` or a function of the app, also when converted or passed through
 with no check, and so do an assignment, a composite literal and a `return`: showing the viewer's
 name, as `data.Viewer = viewer.Name` in a layout above public pages, needs no check. A `Name`
 copied to a variable first and then passed to a query is not seen.
+
+On the pages of a site with visitor login, all of this holds for the visitor that
+`auth.Visitor(ctx)` returns, the zero visitor when none is signed in: lint reads `visitor.ID` as it
+reads `viewer.Subject`, and `visitor.Name` as `viewer.Name`, and accepts them where
+`visitor.Authenticated()` is checked as below. `auth.Viewer(ctx).Authenticated()` says nothing of
+the visitor. For `visitor.Email`, see [E-LINT-016](E-LINT-016.md).
 
 Lint reads, in hand-written and generated files, every comparison of the `Subject` of the
 viewer, a value of the type `auth.Viewer` returns, with a value that is not a constant: with `==`
@@ -110,6 +116,13 @@ if !viewer.Authenticated() {
 _, err := db.ExecContext(ctx, "UPDATE notes SET body = ? WHERE id = ? AND author = ?", body, id, viewer.Subject)
 ```
 
-**Fix:** check viewer.Authenticated() first: allow with viewer.Authenticated() && viewer.Subject == owner, refuse with !viewer.Authenticated() || viewer.Subject != owner, or return before the comparison when !viewer.Authenticated(); the same for viewer.Name
+```go
+visitor := auth.Visitor(ctx)
+if !visitor.Authenticated() || request.Owner != visitor.ID {
+	return web.Forbidden()
+}
+```
 
-For any other use of `Subject` or `Name`: return before using viewer.Subject or viewer.Name when the viewer is not signed in: if !viewer.Authenticated() { return an error (web.Forbidden()) } earlier in the same function
+**Fix:** check viewer.Authenticated() first: allow with viewer.Authenticated() && viewer.Subject == owner, refuse with !viewer.Authenticated() || viewer.Subject != owner, or return before the comparison when !viewer.Authenticated(); the same for viewer.Name, visitor.ID and visitor.Name
+
+For any other use of `Subject`, `ID` or `Name`: return before using viewer.Subject or viewer.Name when the viewer is not signed in: if !viewer.Authenticated() { return an error (web.Forbidden()) } earlier in the same function; the same for visitor.ID and visitor.Name

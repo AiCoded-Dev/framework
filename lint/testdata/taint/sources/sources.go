@@ -87,6 +87,21 @@ func Viewer(ctx context.Context) {
 	span.End()
 }
 
+// Visitor records the visitor.
+func Visitor(ctx context.Context) {
+	if !auth.Visitor(ctx).EmailVerified {
+		return
+	}
+	slog.Info("x", "who", auth.Visitor(ctx).Email) // leak: the viewer's identity reaches slog.Info
+	v := auth.Visitor(ctx)
+	if !v.Authenticated() {
+		return
+	}
+	slog.InfoContext(ctx, "visitor", "id", v.ID)            // leak: the viewer's identity reaches slog.InfoContext
+	slog.InfoContext(ctx, "visitor", "v", v)                // leak: the viewer's identity reaches slog.InfoContext
+	slog.InfoContext(ctx, "visitor", "ok", v.EmailVerified) // clean
+}
+
 // user is a row of the users table.
 type user struct {
 	Login string
