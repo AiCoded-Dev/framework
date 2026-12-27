@@ -201,10 +201,11 @@ func (c *checker) checkVisitorLogin(l VisitorLogin, n *yaml.Node, at int) {
 func (c *checker) checkVisitorRoles(m Manifest, n *yaml.Node) {
 	employees := m.Roles()
 	for i, r := range m.Visitors.Roles {
+		if i == MaxVisitorRoles {
+			c.add(line(item(n, i)), "E-MAN-036", fmt.Sprintf("visitors.roles lists more than %d roles", MaxVisitorRoles), fixVisitorRoles)
+		}
 		problem := ""
 		switch {
-		case i == MaxVisitorRoles:
-			c.add(line(item(n, i)), "E-MAN-036", fmt.Sprintf("visitors.roles lists more than %d roles", MaxVisitorRoles), fixVisitorRoles)
 		case !lowerName.MatchString(r):
 			problem = "is not a valid role name"
 		case r == "public" || r == "visitor":

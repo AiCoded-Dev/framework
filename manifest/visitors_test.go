@@ -103,6 +103,9 @@ func TestVisitorErrors(t *testing.T) {
 		assert.Equal(t, []string{"aicoded.yaml:" + c.want}, problems(t, a1(c.src)), c.src)
 	}
 
+	assert.Equal(t, []string{"aicoded.yaml:6 E-MAN-036", "aicoded.yaml:6 E-MAN-036"},
+		problems(t, a1(page+"  login: aicoded\n  roles: ["+strings.Join(many[1:], ", ")+", Premium]")), "one role too many, and its own problem")
+
 	_, err := manifest.Parse(manifest.FileName, []byte(a1(page+"  login: [facebook]")))
 	require.ErrorContains(t, err, `visitors.login lists "facebook", which is not supported: the supported providers are google`)
 	_, err = manifest.Parse(manifest.FileName, []byte(a1(public+"access: {/: {visitor: required}}")))

@@ -177,3 +177,20 @@ func TestDiffVisitors(t *testing.T) {
 		"/d": {Visitor: manifest.VisitorRequired, Shared: true, Calls: []string{"Get"}},
 	}}))
 }
+
+// An entry the checks refuse still shows every field it states.
+func TestDiffRefusedAccess(t *testing.T) {
+	assert.Equal(t, []manifest.Change{
+		{Field: "access", Key: "/a", After: "visitor optional"},
+		{Field: "access", Key: "/b", After: "visitor maybe; roles a"},
+		{Field: "access", Key: "/c", After: "require staff; visitor"},
+		{Field: "access", Key: "/d", After: "public; require staff; visitor; guard"},
+		{Field: "access", Key: "/e", After: "require "},
+	}, manifest.Diff(manifest.Manifest{}, manifest.Manifest{Access: map[string]manifest.Access{
+		"/a": {Visitor: manifest.VisitorOptional},
+		"/b": {Visitor: "maybe", VisitorRoles: []string{"a"}},
+		"/c": {Visitor: manifest.VisitorRequired, Require: []string{"staff"}},
+		"/d": {Public: true, Visitor: manifest.VisitorRequired, Require: []string{"staff"}, Guard: true},
+		"/e": {},
+	}}))
+}

@@ -20,12 +20,12 @@ type Change struct{ Field, Key, Before, After string }
 // as text: a data source is "present", whatever classes it states, so only adding or removing one
 // is a change; an access path's "public", then "; visitor optional" when it recognises visitors, or
 // "visitor", then "; roles <rules>" when it has any, or "require <rules>"; then "; guard" or
-// "; shared", and then "; calls <names>", when they apply, its lists in written order; a served
-// function's "callers <apps>", then "; require <rules>" and "; apps" when they apply, its lists
-// sorted; a job's cron. Egress changes by each host removed or added, then by each key binding,
-// keyed by its host: "secret <name> in <header>", then ` after "<prefix>"` with a prefix, and
-// empty for a host without a key. The functions called from another app change one by one, keyed by
-// that app.
+// "; shared", and then "; calls <names>", when they apply, its lists in written order, and every
+// field of an entry that Parse refuses is written too; a served function's "callers <apps>", then
+// "; require <rules>" and "; apps" when they apply, its lists sorted; a job's cron. Egress changes
+// by each host removed or added, then by each key binding, keyed by its host: "secret <name> in
+// <header>", then ` after "<prefix>"` with a prefix, and empty for a host without a key. The
+// functions called from another app change one by one, keyed by that app.
 func Diff(before, after Manifest) []Change {
 	var c changes
 	c.value("app", "", before.App, after.App)
@@ -140,33 +140,33 @@ func dataText(ds []Data) map[string]string {
 func accessText(access map[string]Access) map[string]string {
 	out := make(map[string]string, len(access))
 	for path, a := range access {
-		var text string
-		switch {
-		case a.Public:
-			text = "public"
-			if a.Visitor != "" {
-				text += "; visitor " + a.Visitor
-			}
-		case a.Visitor == VisitorRequired:
-			text = "visitor"
-			if len(a.VisitorRoles) > 0 {
-				text += "; roles " + strings.Join(a.VisitorRoles, ", ")
-			}
-		default:
-			text = "require " + strings.Join(a.Require, ", ")
+		var parts []string
+		if a.Public {
+			parts = append(parts, "public")
 		}
-		if !a.Public {
-			if a.Guard {
-				text += "; guard"
-			}
-			if a.Shared {
-				text += "; shared"
-			}
+		if len(a.Require) > 0 || !a.Public && a.Visitor == "" {
+			parts = append(parts, "require "+strings.Join(a.Require, ", "))
+		}
+		switch a.Visitor {
+		case "":
+		case VisitorRequired:
+			parts = append(parts, "visitor")
+		default:
+			parts = append(parts, "visitor "+a.Visitor)
+		}
+		if len(a.VisitorRoles) > 0 {
+			parts = append(parts, "roles "+strings.Join(a.VisitorRoles, ", "))
+		}
+		if a.Guard {
+			parts = append(parts, "guard")
+		}
+		if a.Shared {
+			parts = append(parts, "shared")
 		}
 		if len(a.Calls) > 0 {
-			text += "; calls " + strings.Join(a.Calls, ", ")
+			parts = append(parts, "calls "+strings.Join(a.Calls, ", "))
 		}
-		out[path] = text
+		out[path] = strings.Join(parts, "; ")
 	}
 	return out
 }
