@@ -18,21 +18,29 @@ const identityPkg = Framework + "/internal/identity"
 // usedFix is the fix of E-LINT-014 for any use but a comparison.
 const usedFix = "return before using viewer.Subject or viewer.Name when the viewer is not signed in: if !viewer.Authenticated() { return an error (web.Forbidden()) } earlier in the same function; the same for visitor.ID and visitor.Name"
 
+// emailFix is the fix of E-LINT-016 for any use but a comparison.
+const emailFix = "return before the call when !visitor.EmailVerified, or pass visitor.EmailVerified in the same call"
+
 // personField is a field of the viewer or the visitor that app code uses only after a check.
 type personField struct {
 	label string // what messages call it
 	code  string // the rule its use without the check breaks
+	fix   string // the fix of any use but a comparison, one of the rule's Also
 	check string // what must be true of the person: a method with its (), or a field
 	shown bool   // whether apps show it, so that only comparisons and arguments of calls are read
+	// claimed is true for a value that a person may have and not own: lint also reads its comparisons
+	// with constants other than "" and its use as the index of a map, and a call may take it together
+	// with its check.
+	claimed bool
 }
 
 // personFields are the fields that ownerChecks reads, by type and name.
 var personFields = map[string]personField{
-	"Identity.Subject": {label: "the viewer's Subject", code: "E-LINT-014", check: "Authenticated()"},
-	"Identity.Name":    {label: "the viewer's Name", code: "E-LINT-014", check: "Authenticated()", shown: true},
-	"Visitor.ID":       {label: "the visitor's ID", code: "E-LINT-014", check: "Authenticated()"},
-	"Visitor.Name":     {label: "the visitor's Name", code: "E-LINT-014", check: "Authenticated()", shown: true},
-	"Visitor.Email":    {label: "the visitor's Email", code: "E-LINT-016", check: "EmailVerified", shown: true},
+	"Identity.Subject": {label: "the viewer's Subject", code: "E-LINT-014", fix: usedFix, check: "Authenticated()"},
+	"Identity.Name":    {label: "the viewer's Name", code: "E-LINT-014", fix: usedFix, check: "Authenticated()", shown: true},
+	"Visitor.ID":       {label: "the visitor's ID", code: "E-LINT-014", fix: usedFix, check: "Authenticated()"},
+	"Visitor.Name":     {label: "the visitor's Name", code: "E-LINT-014", fix: usedFix, check: "Authenticated()", shown: true},
+	"Visitor.Email":    {label: "the visitor's Email", code: "E-LINT-016", fix: emailFix, check: "EmailVerified", shown: true, claimed: true},
 }
 
 // message returns the message for f used, as the verb how says, before its check.
@@ -73,8 +81,9 @@ func (f personField) message(how string) string {
 // copied to a variable first is not read.
 //
 // With E-LINT-016 it reports the same uses of the Email of a visitor X as of a Name, with
-// X.EmailVerified in the place of X.Authenticated(). A call that also gets X.EmailVerified as an
-// argument may take the Email.
+// X.EmailVerified in the place of X.Authenticated(), and also its comparisons with constants other
+// than "" and its use as the index of a map. A call that also gets X.EmailVerified as an argument
+// may take the Email, as handsOn says.
 func (a *app) ownerChecks(p *analysis.Pass) {
 	for _, f := range p.Files {
 		ast.PreorderStack(f, nil, func(n ast.Node, stack []ast.Node) bool {
@@ -88,13 +97,10 @@ func (a *app) ownerChecks(p *analysis.Pass) {
 					break
 				}
 			}
-			if s := usedSubject(p, e, stack); s != nil {
-				if ok, region := checked(p, comparison{subject: *s}, e, stack); !ok || escapes(p, stack, region) {
-					if s.code == "E-LINT-014" {
-						diagnoseFix(p, e.Pos(), s.code, s.message("used"), usedFix)
-					} else {
-						diagnose(p, e.Pos(), s.code, s.message("used"))
-					}
+			if s := a.usedSubject(p, e, stack); s != nil {
+				key := s.claimed && assignedTo(e, stack)
+				if ok, region := checked(p, comparison{subject: *s}, e, stack); !ok || !key && escapes(p, stack, region) {
+					diagnoseFix(p, e.Pos(), s.code, s.message("used"), s.fix)
 				}
 			}
 			return true
@@ -103,13 +109,13 @@ func (a *app) ownerChecks(p *analysis.Pass) {
 }
 
 // usedSubject returns the subject that e, below the nodes of stack, is, when it is used for its
-// value, also inside a conversion or a call of strings.ToLower, ToUpper or TrimSpace:
-// other than as an operand of == or !=, an argument of strings.EqualFold or strings.Compare, the
-// tag or a case of a switch, which subjectsCompared reads or which compare with a constant, an
-// argument of len, or the left of =. A field that apps show counts only as an argument of a call of
-// a function that is not in nameShown, and the Email not when EmailVerified of the same visitor is
-// an argument too. It returns nil otherwise.
-func usedSubject(p *analysis.Pass, e ast.Expr, stack []ast.Node) *subject {
+// value, also inside a conversion or a call of strings.ToLower, ToUpper or TrimSpace: other than as
+// an operand of == or !=, an argument of strings.EqualFold or strings.Compare, the tag or a case of
+// a switch, which subjectsCompared reads or which compare with a constant, an argument of len, or
+// the left of =. A field that apps show counts only as an argument of a call of a function that is
+// not in nameShown; a claimed one also as the index of a map, and not as an argument of a call that
+// handsOn accepts. It returns nil otherwise.
+func (a *app) usedSubject(p *analysis.Pass, e ast.Expr, stack []ast.Node) *subject {
 	sel, ok := e.(*ast.SelectorExpr)
 	if !ok {
 		return nil
@@ -137,10 +143,13 @@ func usedSubject(p *analysis.Pass, e ast.Expr, stack []ast.Node) *subject {
 		}
 		return s
 	}
+	if ix, ok := stack[i].(*ast.IndexExpr); ok && s.claimed && ix.Index == top && isMap(p.TypesInfo.TypeOf(ix.X)) {
+		return s
+	}
 	if s.shown {
 		call, ok := stack[i].(*ast.CallExpr)
 		if !ok || !slices.Contains(call.Args, top.(ast.Expr)) || nameShown[funcName(p, call)] ||
-			s.check == "EmailVerified" && slices.ContainsFunc(call.Args, isCheck(p, *s)) {
+			s.claimed && a.handsOn(p, call, top.(ast.Expr), *s) {
 			return nil
 		}
 	}
@@ -172,6 +181,35 @@ func usedSubject(p *analysis.Pass, e ast.Expr, stack []ast.Node) *subject {
 	return s
 }
 
+// isMap reports whether t is a map type.
+func isMap(t types.Type) bool {
+	_, ok := t.Underlying().(*types.Map)
+	return ok
+}
+
+// handsOn reports whether call, which gets s as its argument arg, also gets the check of s, and
+// does not itself choose a record by s: a call of database/sql counts only when its SQL is a
+// constant that stores the argument.
+func (a *app) handsOn(p *analysis.Pass, call *ast.CallExpr, arg ast.Expr, s subject) bool {
+	if !slices.ContainsFunc(call.Args, isCheck(p, s)) {
+		return false
+	}
+	sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
+	if !ok {
+		return true
+	}
+	m, i := a.sqlArg(p, sel)
+	if m == "" {
+		obj := p.TypesInfo.Uses[sel.Sel]
+		return obj.Pkg() == nil || obj.Pkg().Path() != "database/sql"
+	}
+	if i >= len(call.Args) {
+		return false
+	}
+	v := p.TypesInfo.Types[call.Args[i]].Value
+	return v != nil && v.Kind() == constant.String && storesValue(sqlWords(constant.StringVal(v)), slices.Index(call.Args, arg)-i-1)
+}
+
 // nameShown are the functions that show a Name or an Email, which E-LINT-014 and E-LINT-016 let
 // take it.
 var nameShown = map[string]bool{
@@ -180,6 +218,18 @@ var nameShown = map[string]bool{
 	"fmt.Print": true, "fmt.Printf": true, "fmt.Println": true,
 	"strings.ToUpper": true, "strings.ToLower": true, "strings.TrimSpace": true, "strings.Title": true,
 	Framework + "/web.EscapeHTML": true,
+}
+
+// assignedTo reports whether e, below the nodes of stack, is part of the left side of the innermost
+// statement, an assignment.
+func assignedTo(e ast.Expr, stack []ast.Node) bool {
+	for i := len(stack) - 1; i >= 0; i-- {
+		if s, ok := stack[i].(ast.Stmt); ok {
+			as, ok := s.(*ast.AssignStmt)
+			return ok && e.Pos() < as.TokPos
+		}
+	}
+	return false
 }
 
 // escapes reports whether the innermost statement of stack assigns a value to, or sends it on,
@@ -247,10 +297,10 @@ type comparison struct {
 	polar bool
 }
 
-// subjectsCompared returns each subject that e, below the nodes of stack, compares
-// with a value that is not a constant: as an operand of == or != or an argument of
-// strings.EqualFold or strings.Compare, as the tag of a switch with a case that is not a
-// constant, or as a case of a switch whose tag is not a constant.
+// subjectsCompared returns each subject that e, below the nodes of stack, compares with a value that
+// is not harmless: as an operand of == or != or an argument of strings.EqualFold or
+// strings.Compare, as the tag of a switch with such a case, or as a case of a switch with such a
+// tag.
 func subjectsCompared(p *analysis.Pass, e ast.Expr, stack []ast.Node) []comparison {
 	switch e := e.(type) {
 	case *ast.BinaryExpr:
@@ -277,7 +327,7 @@ func subjectsCompared(p *analysis.Pass, e ast.Expr, stack []ast.Node) []comparis
 	}
 	if sw, ok := stack[len(stack)-1].(*ast.SwitchStmt); ok && sw.Tag == e {
 		for _, c := range sw.Body.List {
-			if slices.ContainsFunc(c.(*ast.CaseClause).List, func(e ast.Expr) bool { return !isConstant(p, e) }) {
+			if slices.ContainsFunc(c.(*ast.CaseClause).List, func(e ast.Expr) bool { return !harmless(p, *s, e) }) {
 				return []comparison{{subject: *s, owner: true, polar: true}}
 			}
 		}
@@ -285,7 +335,7 @@ func subjectsCompared(p *analysis.Pass, e ast.Expr, stack []ast.Node) []comparis
 	if len(stack) >= 3 {
 		c, isCase := stack[len(stack)-1].(*ast.CaseClause)
 		sw, isSwitch := stack[len(stack)-3].(*ast.SwitchStmt)
-		if isCase && isSwitch && sw.Tag != nil && !isConstant(p, sw.Tag) && slices.Contains(c.List, e) {
+		if isCase && isSwitch && sw.Tag != nil && !harmless(p, *s, sw.Tag) && slices.Contains(c.List, e) {
 			return []comparison{{subject: *s, owner: true, polar: true}}
 		}
 	}
@@ -327,13 +377,13 @@ func compareWithZero(p *analysis.Pass, b *ast.BinaryExpr) *ast.CallExpr {
 }
 
 // pairSubjects returns the comparisons of l with r, one for each that is a subject while the other
-// is not a constant.
+// is not harmless.
 func pairSubjects(p *analysis.Pass, l, r ast.Expr, owner, polar bool) []comparison {
 	var out []comparison
-	if s := subjectOf(p, l); s != nil && !isConstant(p, r) {
+	if s := subjectOf(p, l); s != nil && !harmless(p, *s, r) {
 		out = append(out, comparison{subject: *s, owner: owner, polar: polar})
 	}
-	if s := subjectOf(p, r); s != nil && !isConstant(p, l) {
+	if s := subjectOf(p, r); s != nil && !harmless(p, *s, l) {
 		out = append(out, comparison{subject: *s, owner: owner, polar: polar})
 	}
 	return out
@@ -362,11 +412,11 @@ func subjectOf(p *analysis.Pass, e ast.Expr) *subject {
 	return nil
 }
 
-// owningType returns the name of the struct type of the package of field that declares it, or "".
+// owningType returns which of Identity and Visitor, types of the package of field, declares it, or
+// "".
 func owningType(field types.Object) string {
-	scope := field.Pkg().Scope()
-	for _, name := range scope.Names() {
-		st, ok := scope.Lookup(name).Type().Underlying().(*types.Struct)
+	for _, name := range []string{"Identity", "Visitor"} {
+		st, ok := field.Pkg().Scope().Lookup(name).Type().Underlying().(*types.Struct)
 		if !ok {
 			continue
 		}
@@ -379,9 +429,11 @@ func owningType(field types.Object) string {
 	return ""
 }
 
-// isConstant reports whether e has a constant value.
-func isConstant(p *analysis.Pass, e ast.Expr) bool {
-	return p.TypesInfo.Types[e].Value != nil
+// harmless reports whether s may be compared with e without a check: e is a constant, and "" when
+// s is claimed.
+func harmless(p *analysis.Pass, s subject, e ast.Expr) bool {
+	v := p.TypesInfo.Types[e].Value
+	return v != nil && (!s.claimed || v.Kind() == constant.String && constant.StringVal(v) == "")
 }
 
 // inIdentity reports whether obj belongs to identityPkg.
@@ -391,10 +443,10 @@ func inIdentity(obj types.Object) bool {
 
 // checked reports whether c, made at at below the nodes of stack, runs only where the check of c is
 // true, with the result the chain around it expects: a test for the owner under the check &&, a
-// test for anyone else under !check ||. Only !, && and
-// || and parentheses keep the test known on the way up to such a chain. It also returns the
-// region the check covers: the body of the if or the else, the case, or the body of the function
-// that holds a check that returns or panics; nil for a check in the same expression.
+// test for anyone else under !check ||. Only !, && and || and parentheses keep the test known on the
+// way up to such a chain. It also returns the region the check covers: the body of the if or the
+// else, the case, or the body of the function that holds a check that returns or panics; nil for a
+// check in the same expression.
 func checked(p *analysis.Pass, c comparison, at ast.Expr, stack []ast.Node) (bool, ast.Node) {
 	owner, polar := c.owner, c.polar
 	child := ast.Node(at)
@@ -462,10 +514,10 @@ func other(b *ast.BinaryExpr, child ast.Node) ast.Expr {
 	return b.X
 }
 
-// afterNotCheck reports whether child, in clause c of sw, runs only after a case expression of
-// sw that is an || chain with the check of sub negated was false: sw has no tag, and that expression
-// comes before child in the list of c, or belongs to an earlier clause that does not fall
-// through, or to any other clause when c is the default.
+// afterNotCheck reports whether child, in clause c of sw, runs only after a case expression of sw
+// that is an || chain with the check of sub negated was false: sw has no tag, and that expression
+// comes before child in the list of c, or belongs to an earlier clause that does not fall through,
+// or to any other clause when c is the default.
 func afterNotCheck(p *analysis.Pass, sub subject, sw ast.Node, c *ast.CaseClause, child ast.Node) bool {
 	s, ok := sw.(*ast.SwitchStmt)
 	if !ok || s.Tag != nil {
@@ -550,6 +602,10 @@ func isNotCheck(p *analysis.Pass, s subject) func(ast.Expr) bool {
 // isCheck returns whether an expression is the check of s on s.x.
 func isCheck(p *analysis.Pass, s subject) func(ast.Expr) bool {
 	name, method := strings.CutSuffix(s.check, "()")
+	kind := types.FieldVal
+	if method {
+		kind = types.MethodVal
+	}
 	return func(e ast.Expr) bool {
 		e = ast.Unparen(e)
 		if method {
@@ -564,7 +620,7 @@ func isCheck(p *analysis.Pass, s subject) func(ast.Expr) bool {
 			return false
 		}
 		found := p.TypesInfo.Selections[sel]
-		return found != nil && found.Obj().Name() == name && inIdentity(found.Obj()) && same(p, sel.X, s.x)
+		return found != nil && found.Kind() == kind && found.Obj().Name() == name && inIdentity(found.Obj()) && same(p, sel.X, s.x)
 	}
 }
 

@@ -80,9 +80,9 @@ func Viewer(ctx context.Context) {
 	if !v.Authenticated() {
 		return
 	}
-	slog.InfoContext(ctx, "viewer", "subject", v.Subject)         // leak: the viewer's identity reaches slog.InfoContext
-	_, span := telemetry.Start(ctx, "greet "+v.Name)              // leak: the viewer's identity reaches telemetry.Start
-	span.SetAttr("groups", strings.Join(v.Groups, ","))           // leak: the viewer's identity reaches telemetry.Span.SetAttr
+	slog.InfoContext(ctx, "viewer", "subject", v.Subject)         // leak: the viewer's or visitor's identity reaches slog.InfoContext
+	_, span := telemetry.Start(ctx, "greet "+v.Name)              // leak: the viewer's or visitor's identity reaches telemetry.Start
+	span.SetAttr("groups", strings.Join(v.Groups, ","))           // leak: the viewer's or visitor's identity reaches telemetry.Span.SetAttr
 	span.SetAttr("staff", strconv.FormatBool(v.HasRole("staff"))) // clean
 	span.End()
 }
@@ -92,13 +92,13 @@ func Visitor(ctx context.Context) {
 	if !auth.Visitor(ctx).EmailVerified {
 		return
 	}
-	slog.Info("x", "who", auth.Visitor(ctx).Email) // leak: the viewer's identity reaches slog.Info
+	slog.Info("x", "who", auth.Visitor(ctx).Email) // leak: the viewer's or visitor's identity reaches slog.Info
 	v := auth.Visitor(ctx)
 	if !v.Authenticated() {
 		return
 	}
-	slog.InfoContext(ctx, "visitor", "id", v.ID)            // leak: the viewer's identity reaches slog.InfoContext
-	slog.InfoContext(ctx, "visitor", "v", v)                // leak: the viewer's identity reaches slog.InfoContext
+	slog.InfoContext(ctx, "visitor", "id", v.ID)            // leak: the viewer's or visitor's identity reaches slog.InfoContext
+	slog.InfoContext(ctx, "visitor", "v", v)                // leak: the viewer's or visitor's identity reaches slog.InfoContext
 	slog.InfoContext(ctx, "visitor", "ok", v.EmailVerified) // clean
 }
 

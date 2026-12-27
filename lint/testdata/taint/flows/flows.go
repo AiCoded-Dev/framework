@@ -53,7 +53,7 @@ func Values(ctx context.Context, r *web.Request) {
 	ch <- login
 	slog.Info("channel", "v", <-ch) // leak: a URL parameter reaches slog.Info
 	ctx = context.WithValue(ctx, loginKey{}, login)
-	slog.InfoContext(ctx, "context", "v", ctx.Value(loginKey{})) // leak: a URL parameter, the request, the viewer's identity, a mail from the inbox or a stored file reaches slog.InfoContext
+	slog.InfoContext(ctx, "context", "v", ctx.Value(loginKey{})) // leak: a URL parameter, the request, the viewer's or visitor's identity, a mail from the inbox or a stored file reaches slog.InfoContext
 	sum := sha256.Sum256([]byte(login))
 	slog.Info("hash", "v", hex.EncodeToString(sum[:])) // leak: a URL parameter reaches slog.Info
 	err := errors.New("no user " + login)
@@ -74,7 +74,7 @@ func Values(ctx context.Context, r *web.Request) {
 	for k := range maps.Keys(seen) {
 		slog.Info("iterator", "k", k) // leak: a URL parameter reaches slog.Info
 	}
-	slog.InfoContext(ctx, "two kinds", "v", login+auth.Viewer(ctx).Name) // leak: a URL parameter or the viewer's identity reaches slog.InfoContext
+	slog.InfoContext(ctx, "two kinds", "v", login+auth.Viewer(ctx).Name) // leak: a URL parameter or the viewer's or visitor's identity reaches slog.InfoContext
 }
 
 // Calls carries the URL parameter login through calls.
@@ -223,10 +223,10 @@ func Causes(ctx context.Context, r *web.Request) {
 	login := r.URLParam("login")
 	cctx, cancel := context.WithCancelCause(ctx)
 	cancel(errors.New("no user " + login))
-	slog.Error("cause", "err", context.Cause(cctx)) // leak: a URL parameter, the request, the viewer's identity, a mail from the inbox or a stored file reaches slog.Error
+	slog.Error("cause", "err", context.Cause(cctx)) // leak: a URL parameter, the request, the viewer's or visitor's identity, a mail from the inbox or a stored file reaches slog.Error
 	tctx, stop := context.WithTimeoutCause(ctx, 0, errors.New("no user "+login))
 	defer stop()
-	slog.Error("timeout cause", "err", context.Cause(tctx)) // leak: a URL parameter, the request, the viewer's identity, a mail from the inbox or a stored file reaches slog.Error
+	slog.Error("timeout cause", "err", context.Cause(tctx)) // leak: a URL parameter, the request, the viewer's or visitor's identity, a mail from the inbox or a stored file reaches slog.Error
 }
 
 // Buffers carries the URL parameter login through a buffer over the app's own bytes.
@@ -267,12 +267,12 @@ func Contexts(ctx context.Context) {
 	name := auth.Viewer(ctx).Name
 	vctx := context.Context(viewerCtx{ctx, name})
 	slog.InfoContext(vctx, "seen")                    // clean
-	slog.Info("value receiver", "v", vctx.Value(nil)) // leak: a URL parameter, the request, the viewer's identity, a mail from the inbox or a stored file reaches slog.Info
+	slog.Info("value receiver", "v", vctx.Value(nil)) // leak: a URL parameter, the request, the viewer's or visitor's identity, a mail from the inbox or a stored file reaches slog.Info
 	var pctx context.Context = &viewerPtrCtx{ctx, name}
-	slog.Info("pointer receiver", "v", pctx.Value(nil))  // leak: a URL parameter, the request, the viewer's identity, a mail from the inbox or a stored file reaches slog.Info
-	slog.Info("asserted", "name", vctx.(viewerCtx).name) // leak: a URL parameter, the request, the viewer's identity, a mail from the inbox or a stored file reaches slog.Info
-	slog.Error("method", "err", pctx.Err())              // leak: a URL parameter, the request, the viewer's identity, a mail from the inbox or a stored file reaches slog.Error
-	slog.Info("context", "ctx", pctx)                    // leak: a URL parameter, the request, the viewer's identity, a mail from the inbox or a stored file reaches slog.Info
+	slog.Info("pointer receiver", "v", pctx.Value(nil))  // leak: a URL parameter, the request, the viewer's or visitor's identity, a mail from the inbox or a stored file reaches slog.Info
+	slog.Info("asserted", "name", vctx.(viewerCtx).name) // leak: a URL parameter, the request, the viewer's or visitor's identity, a mail from the inbox or a stored file reaches slog.Info
+	slog.Error("method", "err", pctx.Err())              // leak: a URL parameter, the request, the viewer's or visitor's identity, a mail from the inbox or a stored file reaches slog.Error
+	slog.Info("context", "ctx", pctx)                    // leak: a URL parameter, the request, the viewer's or visitor's identity, a mail from the inbox or a stored file reaches slog.Info
 }
 
 // Builtins carries the URL parameter login through copy and select.

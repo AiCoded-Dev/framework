@@ -66,7 +66,7 @@ var rules = []Rule{
 	{
 		Code:  "E-LINT-008",
 		Title: "personal data or a secret in a log or span",
-		Dont:  "Put a form value, a URL parameter, the request, the viewer's identity, a value from the database, a mail, a stored file, a secret, another app's answer or the input of a page call, live value or RPC function into a log line, a print or a span, as it is or in a string, error or struct made from it.",
+		Dont:  "Put a form value, a URL parameter, the request, the viewer's or visitor's identity, a value from the database, a mail, a stored file, a secret, another app's answer or the input of a page call, live value or RPC function into a log line, a print or a span, as it is or in a string, error or struct made from it.",
 		Do:    "Log and span only ids, counts, codes and constant text, and return errors instead of logging them: the framework records them without their text.",
 		Fix:   "remove the value from the log line, print or span, or log an id, a count or a code instead",
 	},
@@ -125,9 +125,10 @@ var rules = []Rule{
 	{
 		Code:  "E-LINT-016",
 		Title: "visitor's Email used without EmailVerified",
-		Dont:  "Compare the visitor's Email with a value that is not a constant, or pass it to SQL or a helper of the app, where the code has not checked EmailVerified first: the address may be someone else's.",
-		Do:    "Match records by visitor.ID, after visitor.Authenticated(). Where only the address can match, such as for an invitation, return early when !visitor.EmailVerified. To store the address, pass visitor.EmailVerified in the same call. Showing visitor.Email needs no check.",
+		Dont:  "Compare the visitor's Email with anything but an empty string, look it up in a map, or pass it to SQL or a helper of the app, where the code has not checked EmailVerified first: the address may be someone else's.",
+		Do:    "Match records by visitor.ID, after visitor.Authenticated(). Where only the address can match, such as for an invitation, return early when !visitor.EmailVerified. To store the address, pass visitor.EmailVerified in the same INSERT or UPDATE. Showing visitor.Email needs no check.",
 		Fix:   "check visitor.EmailVerified first: anyone can sign in with an address that is not proved to be theirs; match records by visitor.ID",
+		Also:  []string{emailFix},
 	},
 }
 

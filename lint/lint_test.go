@@ -1061,14 +1061,33 @@ func TestOwnerCheck(t *testing.T) {
 func TestVisitorEmail(t *testing.T) {
 	const compared, used = "compared", "used"
 	var want []string
-	for _, f := range []struct {
-		line int
-		how  string
-	}{
-		{31, compared}, {32, compared}, {33, used}, {34, used}, {35, used}, {36, compared}, {37, compared}, {38, used},
-		{39, compared}, {40, compared}, {47, used}, {48, used}, {49, compared}, {49, compared},
-	} {
-		want = append(want, fmt.Sprintf("bad/visitor.go:%d: E-LINT-016: the visitor's Email is %s before EmailVerified is checked", f.line, f.how))
+	add := func(how string, lines ...int) {
+		for _, line := range lines {
+			want = append(want, fmt.Sprintf("bad/visitor.go:%d: E-LINT-016: the visitor's Email is %s before EmailVerified is checked", line, how))
+		}
 	}
-	assert.Equal(t, want, only("E-LINT-016", run(t, "owner")), "good shows the Email, compares it with a constant, or checks EmailVerified first or passes it along")
+	add(compared, 31, 32)
+	add(used, 33, 34, 35)
+	add(compared, 36, 37)
+	add(used, 38)
+	add(compared, 39, 40)
+	add(used, 47, 48)
+	add(compared, 49, 49, 59, 60, 61, 62, 66, 69, 71, 72)
+	add(used, 73, 74, 75, 76, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95)
+	assert.Equal(t, want, only("E-LINT-016", run(t, "owner")), "good shows the Email, compares it with an empty string, checks EmailVerified first, or stores or hands on both together")
+}
+
+func TestVisitorEmailFix(t *testing.T) {
+	r, err := lint.Run(t.Context(), filepath.Join("testdata", "owner"), lint.Config{FrameworkDir: checkout(t)})
+	require.NoError(t, err)
+	fixes := map[string]string{}
+	for _, p := range r.Problems {
+		if p.Code == "E-LINT-016" {
+			fixes[p.Msg] = p.Fix
+		}
+	}
+	assert.Equal(t, map[string]string{
+		"the visitor's Email is compared before EmailVerified is checked": rule(t, "E-LINT-016").Fix,
+		"the visitor's Email is used before EmailVerified is checked":     "return before the call when !visitor.EmailVerified, or pass visitor.EmailVerified in the same call",
+	}, fixes)
 }

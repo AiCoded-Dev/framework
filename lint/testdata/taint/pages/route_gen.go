@@ -16,7 +16,7 @@ func LogViewer(ctx context.Context) {
 	if !auth.Viewer(ctx).Authenticated() {
 		return
 	}
-	slog.InfoContext(ctx, "viewer", "subject", auth.Viewer(ctx).Subject) // leak: the viewer's identity reaches slog.InfoContext
+	slog.InfoContext(ctx, "viewer", "subject", auth.Viewer(ctx).Subject) // leak: the viewer's or visitor's identity reaches slog.InfoContext
 }
 
 // NewState returns the state of one request, as a generated page makes it for each request. The

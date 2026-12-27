@@ -49,3 +49,35 @@ func VisitorEmail(ctx context.Context, invited string, db *sql.DB, p *Card) erro
 	_, err := db.ExecContext(ctx, "DELETE FROM invites WHERE email = ?", v.Email)
 	return err
 }
+
+func remember(email string, proved bool) {}
+
+var seen = map[string]bool{}
+
+// EmailConstant matches the visitor's Email with a constant or a map only after EmailVerified, and
+// tests whether there is one with no check.
+func EmailConstant(ctx context.Context, admins map[string]bool) bool {
+	v := auth.Visitor(ctx)
+	switch v.Email {
+	case "":
+		return false
+	}
+	_ = strings.EqualFold(v.Email, "")
+	_ = v.EmailVerified && v.Email == "owner@example.com"
+	remember(v.Email, v.EmailVerified)
+	if !v.EmailVerified {
+		return false
+	}
+	seen[v.Email] = true
+	return admins[v.Email]
+}
+
+// EmailSQL stores the visitor's Email with EmailVerified.
+func EmailSQL(ctx context.Context, tx *sql.Tx) {
+	v := auth.Visitor(ctx)
+	if !v.Authenticated() {
+		return
+	}
+	_, _ = tx.Exec("INSERT INTO visitors (id, email, verified) VALUES (?, ?, ?)", v.ID, v.Email, v.EmailVerified)
+	_, _ = tx.ExecContext(ctx, "UPDATE visitors SET name = '?', email = LOWER(?), verified = ? WHERE id = ?", v.Email, v.EmailVerified, v.ID)
+}

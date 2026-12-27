@@ -21,14 +21,14 @@ type holder struct{ ctx context.Context }
 
 // Holders records values that hold the context ctx.
 func Holders(ctx context.Context) {
-	slog.Info("struct", "h", Holder{Ctx: ctx, N: 1})               // leak: a URL parameter, the request, the viewer's identity, a mail from the inbox or a stored file reaches slog.Info
-	slog.Info("pointer", "h", &Holder{Ctx: ctx, N: 1})             // leak: a URL parameter, the request, the viewer's identity, a mail from the inbox or a stored file reaches slog.Info
-	fmt.Println(Holder{Ctx: ctx})                                  // leak: a URL parameter, the request, the viewer's identity, a mail from the inbox or a stored file reaches fmt.Println
-	slog.Info("sprint", "h", fmt.Sprint(Holder{Ctx: ctx}))         // leak: a URL parameter, the request, the viewer's identity, a mail from the inbox or a stored file reaches slog.Info
-	slog.Info("slice", "s", []context.Context{ctx})                // leak: a URL parameter, the request, the viewer's identity, a mail from the inbox or a stored file reaches slog.Info
-	slog.Info("array", "a", [1]context.Context{ctx})               // leak: a URL parameter, the request, the viewer's identity, a mail from the inbox or a stored file reaches slog.Info
-	slog.Info("map", "m", map[string]context.Context{"c": ctx})    // leak: a URL parameter, the request, the viewer's identity, a mail from the inbox or a stored file reaches slog.Info
-	slog.Info("nested", "n", struct{ H Holder }{Holder{Ctx: ctx}}) // leak: a URL parameter, the request, the viewer's identity, a mail from the inbox or a stored file reaches slog.Info
+	slog.Info("struct", "h", Holder{Ctx: ctx, N: 1})               // leak: a URL parameter, the request, the viewer's or visitor's identity, a mail from the inbox or a stored file reaches slog.Info
+	slog.Info("pointer", "h", &Holder{Ctx: ctx, N: 1})             // leak: a URL parameter, the request, the viewer's or visitor's identity, a mail from the inbox or a stored file reaches slog.Info
+	fmt.Println(Holder{Ctx: ctx})                                  // leak: a URL parameter, the request, the viewer's or visitor's identity, a mail from the inbox or a stored file reaches fmt.Println
+	slog.Info("sprint", "h", fmt.Sprint(Holder{Ctx: ctx}))         // leak: a URL parameter, the request, the viewer's or visitor's identity, a mail from the inbox or a stored file reaches slog.Info
+	slog.Info("slice", "s", []context.Context{ctx})                // leak: a URL parameter, the request, the viewer's or visitor's identity, a mail from the inbox or a stored file reaches slog.Info
+	slog.Info("array", "a", [1]context.Context{ctx})               // leak: a URL parameter, the request, the viewer's or visitor's identity, a mail from the inbox or a stored file reaches slog.Info
+	slog.Info("map", "m", map[string]context.Context{"c": ctx})    // leak: a URL parameter, the request, the viewer's or visitor's identity, a mail from the inbox or a stored file reaches slog.Info
+	slog.Info("nested", "n", struct{ H Holder }{Holder{Ctx: ctx}}) // leak: a URL parameter, the request, the viewer's or visitor's identity, a mail from the inbox or a stored file reaches slog.Info
 	slog.Info("unexported", "h", holder{ctx: ctx})                 // clean
 }
 
@@ -43,6 +43,6 @@ type hptr struct{ *hinner }
 
 // HoldersEmbedded records values that hold the context ctx in an embedded field.
 func HoldersEmbedded(ctx context.Context) {
-	slog.Info("embedded", "h", hbox{hinner{Ctx: ctx}})          // leak: a URL parameter, the request, the viewer's identity, a mail from the inbox or a stored file reaches slog.Info
+	slog.Info("embedded", "h", hbox{hinner{Ctx: ctx}})          // leak: a URL parameter, the request, the viewer's or visitor's identity, a mail from the inbox or a stored file reaches slog.Info
 	slog.Info("embedded pointer", "h", hptr{&hinner{Ctx: ctx}}) // clean
 }

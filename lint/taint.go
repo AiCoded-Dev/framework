@@ -40,7 +40,7 @@ const (
 
 // kindNames names the kinds of outside data, in the order of their bits.
 var kindNames = []string{
-	"a form value", "a URL parameter", "the request", "the viewer's identity", "a value from the database",
+	"a form value", "a URL parameter", "the request", "the viewer's or visitor's identity", "a value from the database",
 	"a mail from the inbox", "a stored file", "the input of an RPC function", "the input of a page call",
 	"a live value from the browser", "the answer of another app", "a secret",
 }

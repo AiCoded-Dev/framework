@@ -14,9 +14,11 @@ known, such as for an invitation sent to it, and only when `EmailVerified` is tr
 Lint reads, in hand-written and generated files, these uses of `Email`, also when it is converted or
 passed through `strings.ToLower`, `strings.ToUpper` or `strings.TrimSpace`:
 
-- a comparison with a value that is not a constant: with `==` or `!=`, in a `switch`, and with
-  `strings.EqualFold` or `strings.Compare`;
-- an argument of a call, such as a query of `sqldb` or a function of the app.
+- a comparison with anything but the constant `""`, another constant such as
+  `"owner@example.com"` included: with `==` or `!=`, in a `switch`, as its tag or as one of its
+  cases, and with `strings.EqualFold` or `strings.Compare`;
+- an argument of a call, such as a query of `sqldb` or a function of the app;
+- the index of a map, read or written, such as `admins[visitor.Email]`.
 
 It accepts them only where `EmailVerified` of the same visitor is checked, in the forms that
 E-LINT-014 lists for `Authenticated()`:
@@ -24,18 +26,28 @@ E-LINT-014 lists for `Authenticated()`:
 - a comparison in `visitor.EmailVerified && visitor.Email == invited`, or in the body of
   `if visitor.EmailVerified { … }`, to allow; and in
   `!visitor.EmailVerified || visitor.Email != invited`, to refuse;
-- a comparison or a call after `if !visitor.EmailVerified { … }` whose body ends in `return` or
+- a comparison, a call or a map index after `if !visitor.EmailVerified { … }` whose body ends in `return` or
   `panic`, in its `else`, or after a `case !visitor.EmailVerified:`. In the body of
-  `if visitor.EmailVerified { … }`, a call is refused: return early instead.
+  `if visitor.EmailVerified { … }` and after `visitor.EmailVerified &&`, a call and a map index are
+  refused: return early instead.
 
-A call that also gets `visitor.EmailVerified` of the same visitor as an argument passes, so the app
-can store the address together with whether it is proved.
+A call that also gets `visitor.EmailVerified` of the same visitor as an argument passes when it
+hands both on:
 
-Showing the address needs no check: an assignment, a composite literal, a `return`, `len`, a call of
-`web.EscapeHTML` or of `fmt.Sprintf` and the other functions that E-LINT-014 lists for `Name`. Lint
-does not see an `Email` that is copied to a variable first and then compared or passed to a query,
-nor one compared with a constant, such as `visitor.Email == "owner@example.com"`: check
-`EmailVerified` there too.
+- a function of the app, which then has to check the flag itself;
+- a method of `database/sql` whose SQL is a constant that stores the address: an `INSERT` with no
+  `SELECT`, or an `UPDATE` with no `SELECT` whose `?` for the address stands after `SET` and before
+  `WHERE`, `ORDER BY` or `LIMIT`. Any other SQL chooses records by the address, so it is refused, as
+  are `REPLACE` and a prepared `*sql.Stmt`, whose SQL the call does not show.
+
+Showing the address needs no check: `visitor.Email == ""`, an assignment, a composite literal, a `return`, `len`, a call of
+`web.EscapeHTML` or of `fmt.Sprintf` and the other functions that E-LINT-014 lists for `Name`.
+
+Lint does not see an address that is copied first, to a variable, a field or a slice, that a
+function of the app returns, or that is joined to other text, such as `"mail:" + visitor.Email`. It
+does not see either that an `INSERT … ON DUPLICATE KEY UPDATE` changes the record that already has
+the address, or that an `UPDATE` compares the address in the value that it sets. Check
+`EmailVerified` before all of these.
 
 ```go
 visitor := auth.Visitor(ctx)
@@ -61,3 +73,5 @@ _, err := db.ExecContext(ctx, "INSERT INTO requests (visitor, email, email_verif
 ```
 
 **Fix:** check visitor.EmailVerified first: anyone can sign in with an address that is not proved to be theirs; match records by visitor.ID
+
+For a call or a map index: return before the call when !visitor.EmailVerified, or pass visitor.EmailVerified in the same call

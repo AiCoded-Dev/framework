@@ -16,7 +16,7 @@ import (
 func TestDescribe(t *testing.T) {
 	assert.Equal(t, "a form value", describe(formValue|input(0)))
 	assert.Equal(t, "a form value or the request", describe(formValue|request))
-	assert.Equal(t, "a URL parameter, the viewer's identity or the answer of another app", describe(appAnswer|viewer|urlParam))
+	assert.Equal(t, "a URL parameter, the viewer's or visitor's identity or the answer of another app", describe(appAnswer|viewer|urlParam))
 }
 
 // BenchmarkTaint measures the analysis of E-LINT-008 alone on examples/people.

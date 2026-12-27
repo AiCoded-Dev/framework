@@ -63,18 +63,11 @@ func (a *app) sqlCall(p *analysis.Pass, call *ast.CallExpr, called map[*ast.Iden
 	if !ok {
 		return
 	}
-	m := a.sqlMethod(p.TypesInfo.Uses[sel.Sel])
+	m, i := a.sqlArg(p, sel)
 	if m == "" {
 		return
 	}
 	called[sel.Sel] = true
-	i := 0
-	if strings.HasSuffix(m, "Context") {
-		i++
-	}
-	if s := p.TypesInfo.Selections[sel]; s != nil && s.Kind() == types.MethodExpr {
-		i++
-	}
 	if i >= len(call.Args) || isTuple(p.TypesInfo.TypeOf(call.Args[i])) {
 		diagnose(p, call.Args[0].Pos(), "E-LINT-007", "the SQL passed to "+display(m)+" comes from a call with several results, so it is not a constant")
 		return
@@ -114,6 +107,19 @@ func (a *app) sqlCall(p *analysis.Pass, call *ast.CallExpr, called map[*ast.Iden
 		a.writes[w] = true
 		a.mu.Unlock()
 	}
+}
+
+// sqlArg returns the method of sqlMethods that a call of sel calls, and the place of the SQL among
+// its arguments, or "" when it calls none.
+func (a *app) sqlArg(p *analysis.Pass, sel *ast.SelectorExpr) (string, int) {
+	m, i := a.sqlMethod(p.TypesInfo.Uses[sel.Sel]), 0
+	if strings.HasSuffix(m, "Context") {
+		i++
+	}
+	if s := p.TypesInfo.Selections[sel]; s != nil && s.Kind() == types.MethodExpr {
+		i++
+	}
+	return m, i
 }
 
 // sqlMethod returns the method of sqlMethods that obj is, or that obj, a method of an interface,
@@ -269,6 +275,36 @@ func writeOf(sql string) (Write, bool) {
 		return Write{}, false
 	}
 	return Write{Table: words[i], Op: op}, true
+}
+
+// storesValue reports whether words, the words of a statement, only store the value of placeholder
+// n, counted from 0: an INSERT, or an UPDATE that has the placeholder between SET and its WHERE,
+// ORDER BY or LIMIT, with no SELECT in it.
+func storesValue(words []string, n int) bool {
+	first := func(words []string, keywords ...string) int {
+		return slices.IndexFunc(words, func(w string) bool { return slices.Contains(keywords, strings.ToUpper(w)) })
+	}
+	if first(words, "SELECT") >= 0 {
+		return false
+	}
+	kw, set := leadingKeyword(words), first(words, "SET")
+	if kw != "UPDATE" || set < 0 {
+		return kw == "INSERT"
+	}
+	end := len(words)
+	if i := first(words[set:], "WHERE", "ORDER", "LIMIT"); i >= 0 {
+		end = set + i
+	}
+	for i, w := range words[:end] {
+		if w != "?" {
+			continue
+		}
+		if n == 0 {
+			return i > set
+		}
+		n--
+	}
+	return false
 }
 
 // afterWith returns the place in words, the words of a statement that starts with WITH, of the

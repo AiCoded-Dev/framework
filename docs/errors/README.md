@@ -78,8 +78,8 @@ Visitors' pages use these generator codes:
 - E-GEN-062: a rule for visitors and a rule for employees on one path.
 - E-GEN-063: `visitor="optional"` on a layout with pages below it.
 
-E-LINT-016 refuses a visitor's `Email` that is compared or passed to a call where `EmailVerified` is
-not checked.
+E-LINT-016 refuses a visitor's `Email` that is compared, passed to a call or looked up in a map
+where `EmailVerified` is not checked.
 
 Downloads, root files and the app's error page use these codes:
 

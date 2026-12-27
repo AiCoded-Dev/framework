@@ -54,7 +54,8 @@ type testShop struct {
 }
 
 // newShop serves m with the personas alice, of the role staff, and anonymous. The app keeps every
-// live connection with the same-origin mark open and answers 400 to one without it, asks to be cached and tries to set the gateway's cookies.
+// live connection with the same-origin mark open and answers 400 to one without it, asks to
+// be cached and tries to set the gateway's cookies.
 func newShop(t *testing.T, m manifest.Manifest) *testShop {
 	signer, err := NewSigner()
 	require.NoError(t, err)
