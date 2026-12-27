@@ -108,9 +108,17 @@ func (c Claims) visitorOK() bool {
 		c.Subject == "" && len(c.Groups) == 0 && c.Caller == "" && !c.App && !c.Anonymous
 }
 
-// plainText reports whether s is at most limit bytes of valid UTF-8 with no control characters.
+// plainText reports whether s is at most limit bytes of valid UTF-8 with no control characters,
+// line separators or text-direction controls. Zero-width joiners pass: names use them.
 func plainText(s string, limit int) bool {
-	return len(s) <= limit && utf8.ValidString(s) && !strings.ContainsFunc(s, unicode.IsControl)
+	return len(s) <= limit && utf8.ValidString(s) && !strings.ContainsFunc(s, breaksText)
+}
+
+// breaksText reports whether r is a control character, a line or paragraph separator, or a control
+// that embeds, overrides or isolates the direction of the text after it.
+func breaksText(r rune) bool {
+	return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' ||
+		r >= '\u202a' && r <= '\u202e' || r >= '\u2066' && r <= '\u2069'
 }
 
 // Sign returns a token for c signed with key.

@@ -203,7 +203,9 @@ func TestVisitorShape(t *testing.T) {
 	longest := visitorClaims()
 	longest.VisitorID = "vis_" + strings.Repeat("a", 76)
 	longest.Name, longest.Email = strings.Repeat("n", viewer.MaxVisitorName), strings.Repeat("e", viewer.MaxVisitorEmail)
-	for _, c := range []viewer.Claims{visitorClaims(), onlyID, longest} {
+	joined := visitorClaims()
+	joined.Name = "\u0915\u094d\u200d\u0937"
+	for _, c := range []viewer.Claims{visitorClaims(), onlyID, longest, joined} {
 		got, err := viewer.Verify([]ed25519.PublicKey{pub}, sign(t, priv, c), "rooms", now)
 		require.NoError(t, err)
 		assert.Equal(t, c, got)
@@ -228,6 +230,12 @@ func TestVisitorShape(t *testing.T) {
 		"a name of 257 bytes":         {visitorClaims, func(c *viewer.Claims) { c.Name = strings.Repeat("n", viewer.MaxVisitorName+1) }},
 		"a name with a line break":    {visitorClaims, func(c *viewer.Claims) { c.Name = "Zoë\nadmin" }},
 		"a name with a zero byte":     {visitorClaims, func(c *viewer.Claims) { c.Name = "Zoë\x00" }},
+		"a name with an override":     {visitorClaims, func(c *viewer.Claims) { c.Name = "Zoë\u202e" }},
+		"a name with an isolate":      {visitorClaims, func(c *viewer.Claims) { c.Name = "\u2066Zoë" }},
+		"a name with a separator":     {visitorClaims, func(c *viewer.Claims) { c.Name = "Zoë\u2028admin" }},
+		"an email with an embedding":  {visitorClaims, func(c *viewer.Claims) { c.Email = "\u202azoe@example.org" }},
+		"an email with an isolate":    {visitorClaims, func(c *viewer.Claims) { c.Email = "zoe\u2069@example.org" }},
+		"an email with a separator":   {visitorClaims, func(c *viewer.Claims) { c.Email = "zoe@example.org\u2029" }},
 		"an email with a line break":  {visitorClaims, func(c *viewer.Claims) { c.Email = "zoe@example.org\nBcc: x" }},
 		"an email with a zero byte":   {visitorClaims, func(c *viewer.Claims) { c.Email = "\x00zoe@example.org" }},
 		"verified with no email":      {visitorClaims, func(c *viewer.Claims) { c.Email = "" }},
