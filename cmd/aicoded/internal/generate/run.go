@@ -39,7 +39,8 @@ type Result struct {
 	// app folder, slash-separated and sorted. Every other file of the app is hand-written.
 	Files []string
 	// Warnings are the esbuild warnings, the pages that visitor="optional" keeps out of every
-	// cache, and what is left in errorpage/ of an app without an error page, each "<file>:<line>: <text>".
+	// cache, and what is left in errorpage/ of an app without an error page, each
+	// "<file>:<line>: <text>".
 	Warnings []string
 	// Routes lists every page and layout of the app, sorted by URL pattern.
 	Routes []RouteInfo

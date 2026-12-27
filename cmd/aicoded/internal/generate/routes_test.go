@@ -285,8 +285,42 @@ func TestAccessThatAddsSomething(t *testing.T) {
 		{`role="public"`, `role="staff,people"`},
 		{`role="public"`, `role="public"`},
 		{`role="public"`, `role="visitor"`},
+	} {
+		_, err := discover(newApp(t, ruleChain(rules...)), noImages)
+		assert.NoError(t, err, rules)
+	}
+}
+
+func TestVisitorAddsNothing(t *testing.T) {
+	const list = "a list admits a visitor with one of its roles"
+	for _, c := range []struct {
+		rules         []string
+		pos, msg, fix string
+	}{
+		{[]string{`role="visitor" visitor-role="a"`, `role="visitor" visitor-role="a,b"`}, "pages/a/index.html:2",
+			`visitor-role="a,b" adds nothing to visitor-role="a" in pages/index.html: ` + list,
+			`list only the visitor roles this page adds, such as role="visitor" visitor-role="b"`},
+		{[]string{`role="visitor" visitor-role="a"`, `role="visitor"`, `role="visitor" visitor-role="b,a" guard="true"`}, "pages/a/b/index.html:2",
+			`visitor-role="b,a" adds nothing to visitor-role="a" in pages/index.html: ` + list,
+			`list only the visitor roles this page adds, such as role="visitor" visitor-role="b" guard="true"`},
+		{[]string{`role="visitor" visitor-role="a,b"`, `role="visitor" visitor-role="b,a" guard="true"`}, "pages/a/index.html:2",
+			`visitor-role="b,a" adds nothing to visitor-role="a,b" in pages/index.html: ` + list,
+			`write role="visitor" guard="true" without visitor-role: the rule in pages/index.html already admits these roles`},
+	} {
+		_, err := discover(newApp(t, ruleChain(c.rules...)), noImages)
+		var d Diagnostics
+		if assert.ErrorAs(t, err, &d, c.rules) && assert.Len(t, d, 1, c.rules) {
+			assert.Equal(t, []string{c.pos, "E-GEN-053", c.msg, c.fix}, []string{d[0].Pos, d[0].Code, d[0].Msg, d[0].Fix})
+		}
+	}
+
+	for _, rules := range [][]string{
 		{`role="visitor"`, `role="visitor"`},
-		{`role="visitor" visitor-role="a"`, `role="visitor" visitor-role="b"`, `role="visitor" guard="true"`},
+		{`role="visitor"`, `role="visitor" visitor-role="a,b"`},
+		{`role="visitor" visitor-role="a"`, `role="visitor"`},
+		{`role="visitor" visitor-role="a"`, `role="visitor" visitor-role="a,a"`},
+		{`role="visitor" visitor-role="a"`, `role="visitor" visitor-role="b"`},
+		{`role="visitor" visitor-role="a,b"`, `role="visitor" visitor-role="b,c"`},
 	} {
 		_, err := discover(newApp(t, ruleChain(rules...)), noImages)
 		assert.NoError(t, err, rules)

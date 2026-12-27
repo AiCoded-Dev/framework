@@ -213,12 +213,15 @@ func open(p string, routes map[string]*Route, broken map[string]bool) bool {
 // includes every role of that rule, as a list admits anyone with one of its roles, or "*"
 // without guard="true" or shared="true" below a rule that is not "*" or role="public". It
 // reports the nearest such rule above. role="public" admits more than any other rule, so no rule
-// adds nothing to it, and role="public" itself is publicUnderRule's. It does not judge
-// role="visitor", which a page may repeat.
+// adds nothing to it, and role="public" itself is publicUnderRule's. A rule for visitors is
+// visitorAddsNothing's.
 func addsNothing(r *Route, routes map[string]*Route) *errs.Error {
 	c := r.Template.Access()
-	if c == nil || c.Public || c.Visitor {
+	if c == nil || c.Public {
 		return nil
+	}
+	if c.Visitor {
+		return visitorAddsNothing(r, routes)
 	}
 	star := c.Roles[0] == "*"
 	if star && (c.Guard || c.Shared) || !star && len(slices.Compact(slices.Sorted(slices.Values(c.Roles)))) < 2 {
@@ -263,6 +266,49 @@ func addsNothing(r *Route, routes map[string]*Route) *errs.Error {
 		msg := fmt.Sprintf("role=%q adds nothing to role=%q in %s: %s",
 			strings.Join(c.Roles, ","), strings.Join(p.Roles, ","), above, why)
 		return errs.At(fmt.Sprintf("%s:%d", templateFile(r.Path), c.Line), "E-GEN-053", msg, fix)
+	}
+	return nil
+}
+
+// visitorAddsNothing refuses a visitor-role list of two or more different roles that includes every
+// visitor role of a rule above it on the path. It reports the nearest such rule above. A bare
+// role="visitor" may stand below any rule for visitors.
+func visitorAddsNothing(r *Route, routes map[string]*Route) *errs.Error {
+	c := r.Template.Access()
+	if len(slices.Compact(slices.Sorted(slices.Values(c.VisitorRoles)))) < 2 {
+		return nil
+	}
+	segs := segments(r.Path)
+	for i := len(segs) - 1; i >= 0; i-- {
+		q := "/" + strings.Join(segs[:i], "/")
+		if routes[q] == nil || routes[q].Template.Access() == nil {
+			continue
+		}
+		p := routes[q].Template.Access()
+		if len(p.VisitorRoles) == 0 || !includes(c.VisitorRoles, p.VisitorRoles) {
+			continue
+		}
+		var added []string
+		for _, role := range c.VisitorRoles {
+			if !slices.Contains(p.VisitorRoles, role) && !slices.Contains(added, role) {
+				added = append(added, role)
+			}
+		}
+		says := ""
+		switch {
+		case c.Guard:
+			says = ` guard="true"`
+		case c.Shared:
+			says = ` shared="true"`
+		}
+		above := templateFile(q)
+		fix := fmt.Sprintf(`write role="visitor"%s without visitor-role: the rule in %s already admits these roles`, says, above)
+		if len(added) > 0 {
+			fix = fmt.Sprintf(`list only the visitor roles this page adds, such as role="visitor" visitor-role=%q%s`, strings.Join(added, ","), says)
+		}
+		return errs.At(fmt.Sprintf("%s:%d", templateFile(r.Path), c.Line), "E-GEN-053",
+			fmt.Sprintf("visitor-role=%q adds nothing to visitor-role=%q in %s: a list admits a visitor with one of its roles",
+				strings.Join(c.VisitorRoles, ","), strings.Join(p.VisitorRoles, ","), above), fix)
 	}
 	return nil
 }

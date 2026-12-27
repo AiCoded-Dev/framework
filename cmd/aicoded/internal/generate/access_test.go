@@ -111,7 +111,7 @@ func TestAccessMapVisitors(t *testing.T) {
 		"pages/account/help/faq/index.html":    `<p>faq</p>`,
 		"pages/club/index.html":                `<ssr:access role="visitor" visitor-role="premium,basic,basic"/><ssr:content/>`,
 		"pages/club/bar/index.html":            `<ssr:access role="visitor" visitor-role="adult"/>`,
-		"pages/club/bar/top/index.html":        `<ssr:access role="visitor" visitor-role="basic,premium"/>`,
+		"pages/club/bar/top/index.html":        `<ssr:access role="visitor" visitor-role="adult"/>`,
 		"pages/staff/index.html":               `<ssr:access role="staff"/>`,
 	}), noImages)
 	require.NoError(t, err)
@@ -131,6 +131,16 @@ func TestAccessMapVisitors(t *testing.T) {
 		"/club/bar/top":        bar,
 		"/staff":               {Require: []string{"staff"}},
 	}, accessMap(rs), "a visitors' layout has an entry for its own URL; a page without a rule inherits the visitors' one")
+
+	for _, rules := range [][]string{{`role="staff"`, `role="visitor"`}, {`role="visitor"`, `role="staff"`}} {
+		app, mixed := newApp(t, ruleChain(rules...)), map[string]*Route{}
+		for _, p := range []string{"/", "/a"} {
+			mixed[p], err = parseRoute(p, filepath.Join(app.Dir, "pages", p), noImages)
+			require.NoError(t, err)
+		}
+		assert.False(t, onVisitorPath("/a", mixed), rules)
+		assert.Equal(t, accessEntry{Require: []string{"staff"}}, accessOf(mixed["/a"], mixed), "%v: a mixed path stays the employees'", rules)
+	}
 }
 
 func TestAccessSectionVisitors(t *testing.T) {

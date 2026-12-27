@@ -154,7 +154,7 @@ func (c *checker) checkVisitorEntry(path *yaml.Node, a Access, v *Visitors) {
 	if v == nil {
 		if a.Visitor != "" {
 			c.add(path.Line, "E-MAN-039", fmt.Sprintf("access %q is for visitors, but the app has no visitors section", path.Value),
-				"add visitors: {login: aicoded}; if visitor is a role of your employees, rename it in <ssr:access> and in the company login, as the name is now reserved, and run aicoded generate")
+				"if visitor is a role of your employees, rename it in <ssr:access> and in the company login, as the name is now reserved, and run aicoded generate; if the page is meant for visitors, add visitors: {login: aicoded}")
 		}
 		return
 	}

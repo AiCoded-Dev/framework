@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"aicoded.dev/framework/internal/errs"
 	"aicoded.dev/framework/manifest"
 )
 
@@ -146,4 +147,17 @@ func TestVisitorLoginJSON(t *testing.T) {
 	for _, text := range []string{`"google"`, `""`, `{}`, `true`} {
 		assert.Error(t, json.Unmarshal([]byte(text), new(manifest.VisitorLogin)), text)
 	}
+}
+
+// An app whose employees have a role called visitor is told to rename it before it is told how to
+// open the page to visitors.
+func TestVisitorEntryFixRenamesFirst(t *testing.T) {
+	_, err := manifest.Parse(manifest.FileName, []byte("app: site\naudience: {internal: [everyone]}\naccess:\n  /: {visitor: required}\n"))
+	var e *errs.Error
+	require.ErrorAs(t, err, &e)
+	assert.Equal(t, "E-MAN-039", e.Code)
+	rename, add, found := strings.Cut(e.Fix, "add visitors:")
+	require.True(t, found, e.Fix)
+	assert.Contains(t, rename, "if visitor is a role of your employees, rename it")
+	assert.Contains(t, add, "login: aicoded")
 }
