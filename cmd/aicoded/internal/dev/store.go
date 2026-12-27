@@ -34,20 +34,21 @@ const (
 	sourceRunner = "runner"
 )
 
-// store keeps what one app of the workspace logged, traced and mailed, for the life of aicoded
-// dev and across the app's restarts. It hides the values of the app's secrets before it keeps
-// or prints anything.
+// store keeps what one app of the workspace logged, traced and mailed, and its test visitors, for
+// the life of aicoded dev and across the app's restarts. It hides the values of the app's secrets
+// before it keeps or prints anything.
 type store struct {
-	app     string
-	out     io.Writer
-	logs    *Ring[devapi.LogEntry]
-	spans   *Ring[devapi.Span]
-	mail    *mailService
-	changes *changes // told of every entry and span; may be nil
-	mu      sync.Mutex
-	hidden  map[string]string // secret value → name, of every start of the app
-	hide    *redactor
-	limit   *spanLimit // nil: the ring of spans drops its oldest
+	app      string
+	out      io.Writer
+	logs     *Ring[devapi.LogEntry]
+	spans    *Ring[devapi.Span]
+	mail     *mailService
+	visitors *visitorStore
+	changes  *changes // told of every entry and span; may be nil
+	mu       sync.Mutex
+	hidden   map[string]string // secret value → name, of every start of the app
+	hide     *redactor
+	limit    *spanLimit // nil: the ring of spans drops its oldest
 	// exportDropped counts the spans that the app or the runner server dropped before they
 	// reached the store.
 	exportDropped atomic.Uint64
@@ -62,7 +63,8 @@ type spanLimit struct {
 }
 
 func newStore(app string, out io.Writer) *store {
-	s := &store{app: app, out: out, logs: NewRing[devapi.LogEntry](logCount), spans: NewRing[devapi.Span](spanCount), hidden: map[string]string{}}
+	s := &store{app: app, out: out, logs: NewRing[devapi.LogEntry](logCount), spans: NewRing[devapi.Span](spanCount), hidden: map[string]string{},
+		visitors: newVisitorStore()}
 	s.mail = newMailService(nil, s.redactor)
 	return s
 }

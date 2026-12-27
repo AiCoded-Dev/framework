@@ -416,6 +416,9 @@ employee's request asks for, a visitor role the app does not declare, and a visi
 E-RUN-030 refuses the start of an app built with a framework older than v0.26.0 whose permission
 list declares `visitors`.
 
+E-RUN-031 is the page a runner and `aicoded dev` show, with status 403, to a signed-in visitor
+without the visitor role that a visitors' page asks for.
+
 E-LOGIN-001 refuses to sign a person in to an app when the sign-in provider gives them an issuer or
 a subject of more than 255 characters, or an identity of more than 512 bytes joined.
 

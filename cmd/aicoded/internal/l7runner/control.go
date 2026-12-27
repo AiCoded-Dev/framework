@@ -34,11 +34,12 @@ var roleName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
 
 // control serves the control API: the app's state, viewer tokens and the app's spans.
 type control struct {
-	app    string
-	other  string // the audience of a token for another app
-	roles  []string
-	signer *dev.Signer
-	runner *dev.Runner
+	app      string
+	other    string // the audience of a token for another app
+	roles    []string
+	visitors *manifest.Visitors // nil when the app has no visitor login
+	signer   *dev.Signer
+	runner   *dev.Runner
 }
 
 func newControl(m manifest.Manifest, signer *dev.Signer, r *dev.Runner) *control {
@@ -46,7 +47,7 @@ func newControl(m manifest.Manifest, signer *dev.Signer, r *dev.Runner) *control
 	if m.App == otherApp {
 		other = "l7-another-app"
 	}
-	return &control{app: m.App, other: other, roles: m.Roles(), signer: signer, runner: r}
+	return &control{app: m.App, other: other, roles: m.Roles(), visitors: m.Visitors, signer: signer, runner: r}
 }
 
 // newControlServer returns an HTTP/1.1 server of c that logs nothing.
@@ -112,11 +113,14 @@ func (c *control) token(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, tokenResponse{token})
 }
 
-// mint returns a viewer token of req's kind for its subject with its roles, or, of kind
-// anonymous, for a visitor to a public page, who has neither; or why it cannot. Its errors never
-// quote a value of req.
+// mint returns a viewer token of req's kind for its subject with its roles, of a signed-in visitor
+// for the kinds that start with visitor, or, of kind anonymous, for a visitor to a public page, who
+// has neither; or why it cannot. Its errors never quote a value of req.
 func (c *control) mint(req tokenRequest) (string, error) {
-	if req.Kind == "anonymous" {
+	switch req.Kind {
+	case "visitor", "visitor-expired", "visitor-audience":
+		return c.mintVisitor(req)
+	case "anonymous":
 		if req.Subject != "" || len(req.Roles) > 0 {
 			return "", errors.New("an anonymous token has no subject and no roles")
 		}
@@ -142,7 +146,30 @@ func (c *control) mint(req tokenRequest) (string, error) {
 	case "audience":
 		return c.signer.Mint(p, c.other, now)
 	}
-	return "", errors.New("the kind must be valid, expired, audience or anonymous")
+	return "", errors.New("the kind must be valid, expired, audience, anonymous, visitor, visitor-expired or visitor-audience")
+}
+
+// mintVisitor is mint for a visitor whose id is vis_ and req's subject.
+func (c *control) mintVisitor(req tokenRequest) (string, error) {
+	v := dev.TestVisitor{ID: "vis_" + req.Subject, Name: req.Subject, Email: req.Subject + "@example.com", EmailVerified: true, Roles: req.Roles}
+	switch {
+	case c.visitors == nil:
+		return "", errors.New("the app has no visitor login")
+	case !viewer.ValidVisitorID(v.ID):
+		return "", errors.New("a visitor's subject must be 1 to 76 lower-case letters, digits and dashes")
+	case len(req.Roles) > maxRoles:
+		return "", errors.New("a token holds at most 64 roles")
+	case slices.ContainsFunc(req.Roles, func(r string) bool { return !slices.Contains(c.visitors.Roles, r) }):
+		return "", errors.New("a role is not one of the app's visitor roles")
+	}
+	app, now := c.app, time.Now()
+	switch req.Kind {
+	case "visitor-expired":
+		now = now.Add(-expiredAge)
+	case "visitor-audience":
+		app = c.other
+	}
+	return c.signer.MintVisitor(v, app, now)
 }
 
 type spansResponse struct {

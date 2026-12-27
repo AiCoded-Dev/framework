@@ -43,7 +43,11 @@ const (
 
 var pages = template.Must(template.New("").Parse(`
 {{define "persona"}}<!doctype html><title>View as</title><h1>View the app as</h1>
-{{range .}}<form method="post"><input type="hidden" name="name" value="{{.Name}}"><button>{{.Name}}</button></form>{{end}}{{end}}
+{{range .Personas}}<form method="post"><input type="hidden" name="name" value="{{.Name}}"><button>{{.Name}}</button></form>{{end}}
+{{with .VisitorLogin}}<p>On visitors' pages, <a href="{{.}}">sign in as a test visitor</a>.</p>{{end}}{{end}}
+{{define "visitors"}}<!doctype html><title>Sign in as a visitor</title><h1>Sign in as a test visitor</h1>
+{{range .}}<form method="post"><input type="hidden" name="id" value="{{.ID}}"><button>{{.Name}}</button>
+{{.ID}}, {{or .Email "no email"}}{{range $i, $r := .Roles}}{{if $i}}, {{else}}; roles: {{end}}{{$r}}{{end}}</form>{{end}}{{end}}
 {{define "starting"}}<!doctype html><title>{{.}} is starting</title><h1>{{.}} is starting</h1>
 <p>aicoded dev is building the app. This page reloads by itself.</p>{{end}}
 {{define "stopped"}}<!doctype html><title>{{.App}} is stopped</title><h1>{{.App}} is stopped</h1>
@@ -66,19 +70,27 @@ type refusal struct{ Title, Text, Code, Fix string }
 // URL is where the refusal's code is explained.
 func (r refusal) URL() string { return errs.DocsBase + r.Code }
 
-// crossSite refuses a form post or live connection to a public page that does not come from the
-// app's own site.
+// crossSite refuses a form post or live connection to a public or visitors' page that does not come
+// from the app's own site.
 var crossSite = refusal{Title: "Request refused",
 	Text: "This page takes forms and live updates only from the app's own site, and this request came from another site " +
 		"or did not say where it came from.",
 	Code: "E-RUN-020", Fix: "send the form or open the live connection from a page of the app itself; " +
 		"a tool must send Sec-Fetch-Site: same-origin, or an Origin of the app's own address"}
 
+// noRole refuses a visitor without the visitor roles of a visitors' page.
+var noRole = refusal{Title: "This page needs a visitor role",
+	Text: "You are signed in as a visitor, but this page opens only to visitors with a role you do not have.",
+	Code: "E-RUN-031", Fix: "give the visitor the role on an employees' page of the app, which calls auth.SetVisitorRoles; " +
+		"in aicoded dev, you can also sign in as the test visitor with that role at " + visitorLoginPath}
+
 // Gateway fronts apps at http://<app>.localhost:<port>, and serves the dev UI at
-// http://localhost:<port>. It stands in for the company login and the runner: a request to a
-// public page, or to an unknown path of an app with public pages, reaches the app with a fresh
-// anonymous viewer token, whatever the persona, and every other request with a fresh viewer token
-// for the persona chosen on /_aicoded/persona, or none for the persona anonymous. Client headers
+// http://localhost:<port>. It stands in for the company login, visitor login and the runner: a
+// request to a public page, or to an unknown path of an app with public pages, reaches the app with
+// a fresh anonymous viewer token, whatever the persona; one to a visitors' page, or to a public page
+// that may recognise a visitor, with the token of the test visitor chosen on
+// /_aicoded/visitor/login; and every other request with a fresh viewer token for the persona chosen
+// on /_aicoded/persona, or none for the persona anonymous. Client headers
 // that start with Aicoded- or Aicoded_ never reach the app, and of the client's cookies only those
 // whose name starts with __Host- and not __Host-aicoded do; a cookie the app sets reaches the
 // browser by the same rule, and never in an interim (1xx) answer. An app that is starting, failed
@@ -92,24 +104,27 @@ type Gateway struct {
 	apps     map[string]*gatewayApp
 }
 
-// gatewayApp is what the gateway serves at an app's host: the app through proxy, with the
-// routes of its access section and whether it has public pages, the starting or stopped page,
-// or, with none of them, the failed page with problems.
+// gatewayApp is what the gateway serves at an app's host: the app through proxy, with its access
+// section and the routes of it, whether it has public pages, and its test visitors; the starting or
+// stopped page; or, with none of them, the failed page with problems.
 type gatewayApp struct {
 	proxy     *httputil.ReverseProxy
 	transport *http.Transport
+	access    map[string]manifest.Access
 	routes    *manifest.Routes
 	public    bool
+	visitors  *visitorStore
 	starting  bool
 	stopped   bool
 	problems  []problem.Problem
 }
 
 // forward is what the gateway adds to a request to an app: the viewer token, if any, and
-// whether to mark the request same-origin.
+// whether to mark the request same-origin. With noStore, no cache may keep the app's answer.
 type forward struct {
 	token      string
 	sameOrigin bool
+	noStore    bool
 }
 
 type forwardKey struct{}
@@ -212,7 +227,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == personaPath {
-		g.persona(w, r)
+		g.persona(w, r, a)
 		return
 	}
 	switch {
@@ -226,6 +241,8 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			App      string
 			Problems []problem.Problem
 		}{name, a.problems})
+	case strings.HasPrefix(r.URL.Path, visitorPrefix):
+		a.visitors.visitor(w, r)
 	default:
 		g.forward(w, r, name, a)
 	}
@@ -233,23 +250,45 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // forward sends r to the app name through a. A request to a public page, or to the framework's
 // assets, /robots.txt, /favicon.ico or an unknown path of an app with public pages, goes with an
-// anonymous token; when it is not a GET or HEAD, or opens a live connection, it must come from the
-// app's own site, and goes marked so.
+// anonymous token, or, to a page that may recognise a visitor, with that of the signed-in visitor.
+// A request to a visitors' page goes with the visitor's token, once admitVisitor lets it pass. When
+// any of these is not a GET or HEAD, or opens a live connection, it must come from the app's own
+// site, and goes marked so.
 // Any other request goes with the chosen persona's token, or none for the persona anonymous.
 func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, name string, a *gatewayApp) {
 	var (
-		f   forward
-		err error
-		now = time.Now()
+		f        forward
+		visitor  TestVisitor
+		signedIn bool
+		err      error
+		now      = time.Now()
+		kind     = a.routes.Kind(r.RequestURI)
+		public   = a.publicPath(r.RequestURI)
 	)
-	if a.publicPath(r.RequestURI) {
-		if r.Method != http.MethodGet && r.Method != http.MethodHead || live(r) {
-			if !sameOrigin(r) {
-				page(w, http.StatusForbidden, "refused", crossSite)
-				return
-			}
-			f.sameOrigin = true
+	if kind == manifest.VisitorsPage || kind == manifest.OptionalPage {
+		f.noStore = true
+		id := visitorID(r)
+		if live(r) {
+			ctx, cancel := context.WithCancel(r.Context())
+			defer cancel()
+			defer a.visitors.track(id, cancel)()
+			r = r.WithContext(ctx)
 		}
+		visitor, signedIn = a.visitors.find(id)
+	}
+	if kind == manifest.VisitorsPage && !a.admitVisitor(w, r, visitor, signedIn) {
+		return
+	}
+	if (public || kind == manifest.VisitorsPage) && (!reads(r) || live(r)) {
+		if !sameOrigin(r) {
+			page(w, http.StatusForbidden, "refused", crossSite)
+			return
+		}
+		f.sameOrigin = true
+	}
+	if signedIn {
+		f.token, err = g.signer.MintVisitor(visitor, name, now)
+	} else if public {
 		f.token, err = g.signer.MintAnonymous(name, now)
 	} else if p := g.personaFor(r); p.Name != anonymousPersona {
 		f.token, err = g.signer.Mint(p, name, now)
@@ -261,11 +300,31 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, name string, a
 	a.proxy.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), forwardKey{}, f)))
 }
 
+// admitVisitor reports whether r, a request to a visitors' page of a, may reach the app as visitor,
+// and answers it when not: with no visitor signed in, it sends a page load to the login page and
+// answers 401 to anything else; without the roles the page asks for, it answers E-RUN-031.
+func (a *gatewayApp) admitVisitor(w http.ResponseWriter, r *http.Request, visitor TestVisitor, signedIn bool) bool {
+	switch {
+	case !signedIn && reads(r) && !live(r):
+		http.Redirect(w, r, loginFor(r), http.StatusSeeOther)
+	case !signedIn:
+		http.Error(w, "sign in to this site first, at "+visitorLoginPath, http.StatusUnauthorized)
+	case !a.access[a.routes.Match(r.RequestURI)].AdmitsVisitor(visitor.Roles):
+		page(w, http.StatusForbidden, "refused", noRole)
+	default:
+		return true
+	}
+	return false
+}
+
 // publicPath reports whether the request target uri is a public page of a, or, when a has public
 // pages, the framework's assets, /robots.txt, /favicon.ico or an unknown path.
 func (a *gatewayApp) publicPath(uri string) bool {
 	return a.routes.Public(uri) || a.public && (a.routes.Match(uri) == manifest.TargetAssets || a.routes.Unknown(uri))
 }
+
+// reads reports whether r is a GET or HEAD.
+func reads(r *http.Request) bool { return r.Method == http.MethodGet || r.Method == http.MethodHead }
 
 // live reports whether r opens a live connection.
 func live(r *http.Request) bool {
@@ -304,13 +363,22 @@ func (g *Gateway) route(hostport string) (string, bool) {
 	return name, true
 }
 
-func (g *Gateway) persona(w http.ResponseWriter, r *http.Request) {
+// persona serves the page where a viewer of a chooses a persona. It links to the page for test
+// visitors when a has visitor login.
+func (g *Gateway) persona(w http.ResponseWriter, r *http.Request, a *gatewayApp) {
 	g.mu.RLock()
 	personas := g.personas
 	g.mu.RUnlock()
 	switch r.Method {
 	case http.MethodGet:
-		page(w, http.StatusOK, "persona", personas)
+		data := struct {
+			Personas     []devconfig.Persona
+			VisitorLogin string
+		}{Personas: personas}
+		if a.visitors != nil && len(a.visitors.all()) > 0 {
+			data.VisitorLogin = visitorLoginPath
+		}
+		page(w, http.StatusOK, "persona", data)
 	case http.MethodPost:
 		if r.Header.Get("Origin") != "http://"+r.Host {
 			http.Error(w, "cross-site request refused", http.StatusForbidden)
@@ -350,9 +418,9 @@ func page(w http.ResponseWriter, status int, name string, data any) {
 	_ = pages.ExecuteTemplate(w, name, data)
 }
 
-// newProxy returns the entry of the app on socketPath, whose permission list is m. When the app
-// does not answer, unanswered writes the answer; the proxy's other errors go to errLog, and the
-// cookies of the app's it drops to st.
+// newProxy returns the entry of the app on socketPath, whose permission list is m, and makes the
+// test visitors of st those of m. When the app does not answer, unanswered writes the answer; the
+// proxy's other errors go to errLog, and the cookies of the app's it drops to st.
 func newProxy(socketPath string, m manifest.Manifest, st *store, errLog *log.Logger, unanswered func(http.ResponseWriter, *http.Request, error)) *gatewayApp {
 	t := &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -361,12 +429,16 @@ func newProxy(socketPath string, m manifest.Manifest, st *store, errLog *log.Log
 		},
 		DisableCompression: true,
 	}
-	return &gatewayApp{transport: t, routes: manifest.NewRoutes(m.Access), public: m.HasPublic(), proxy: &httputil.ReverseProxy{
+	st.visitors.declare(m)
+	return &gatewayApp{transport: t, access: m.Access, routes: manifest.NewRoutes(m.Access), public: m.HasPublic(), visitors: st.visitors, proxy: &httputil.ReverseProxy{
 		Transport:    interimFilter{t},
 		ErrorLog:     errLog,
 		ErrorHandler: unanswered,
 		ModifyResponse: func(resp *http.Response) error {
 			dropAppCookies(resp.Header, st)
+			if f, _ := resp.Request.Context().Value(forwardKey{}).(forward); f.noStore {
+				forbidStore(resp.Header)
+			}
 			return nil
 		},
 		Rewrite: func(pr *httputil.ProxyRequest) {
@@ -442,6 +514,14 @@ func dropAppCookies(h http.Header, st *store) {
 		err := errs.New("E-RUN-023", fmt.Sprintf("the app set the cookie %q, which aicoded dev dropped: %s", name, reason), fix)
 		st.add(sourceRunner, "WARN", "gateway: "+err.Error(), false)
 	}
+}
+
+// forbidStore makes h the headers of an answer that no cache may keep.
+func forbidStore(h http.Header) {
+	h.Set("Cache-Control", "no-store")
+	h.Del("ETag")
+	h.Del("Last-Modified")
+	h.Del("Expires")
 }
 
 // interimFilter takes every Set-Cookie, Strict-Transport-Security and Clear-Site-Data out of the

@@ -1,8 +1,8 @@
 # E-RUN-020: cross-site request to a public page
 
-A public page takes a form post, any other request that is not a GET or HEAD, and a live
-connection only from the app's own site, so that another site cannot make a visitor's browser send
-a form or hold a live connection in the visitor's name. The browser says where a request comes
+A public page, and a visitors' page, takes a form post, any other request that is not a GET or HEAD,
+and a live connection only from the app's own site, so that another site cannot make a visitor's
+browser send a form or hold a live connection in the visitor's name. The browser says where a request comes
 from: the runner takes it when it has exactly one `Sec-Fetch-Site` header that is `same-origin`, or,
 with no `Sec-Fetch-Site`, exactly one `Origin` header that is the app's own address,
 `https://<the app's host>`. Anything else, and a request with neither header, gets this page, with

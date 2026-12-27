@@ -9,7 +9,7 @@ import (
 	"aicoded.dev/framework/runnerproto/viewer"
 )
 
-// Signer mints viewer tokens for personas; it stands in for the company login.
+// Signer mints viewer tokens for personas; and visitors; it stands in for the company login and visitor login.
 type Signer struct {
 	pub  ed25519.PublicKey
 	priv ed25519.PrivateKey
@@ -37,6 +37,12 @@ func (s *Signer) Mint(p devconfig.Persona, app string, now time.Time) (string, e
 // nobody.
 func (s *Signer) MintAnonymous(app string, now time.Time) (string, error) {
 	return viewer.Sign(s.priv, viewer.Claims{Anonymous: true, Audience: app, IssuedAt: now.Unix(), Expires: now.Add(viewer.MaxLifetime).Unix()})
+}
+
+// MintVisitor returns a viewer token of the signed-in visitor v for app.
+func (s *Signer) MintVisitor(v TestVisitor, app string, now time.Time) (string, error) {
+	return viewer.Sign(s.priv, viewer.Claims{VisitorID: v.ID, Name: v.Name, Email: v.Email, EmailVerified: v.EmailVerified, Roles: v.Roles,
+		Audience: app, IssuedAt: now.Unix(), Expires: now.Add(viewer.MaxLifetime).Unix()})
 }
 
 // MintCall returns the token of a call from the app caller to the app callee: on behalf of the

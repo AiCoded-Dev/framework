@@ -49,8 +49,8 @@ type RunnerOptions struct {
 
 // Runner serves the runner protocol to one app that another program starts, through the runner
 // server with the providers of aicoded dev. Its mail is caught and never sent, as under aicoded
-// dev, it calls no other app, it refuses every request to an outside service, and it logs
-// nothing.
+// dev, it takes every change of a visitor's roles and keeps none, it calls no other app, it refuses
+// every request to an outside service, and it logs nothing.
 type Runner struct {
 	srv   *server.Server
 	files *fileStore
@@ -80,7 +80,7 @@ func NewRunner(ctx context.Context, m manifest.Manifest, opts RunnerOptions) (*R
 		ShareAppSocket:  opts.Share,
 		Database:        opts.Database,
 		OnDatabaseError: opts.OnDatabaseError,
-		Providers:       providers(m, files, st, opts.Values, nil, noOutbound{}),
+		Providers:       providers(m, files, st, anyVisitor{}, opts.Values, nil, noOutbound{}),
 	})
 	if err != nil {
 		files.close()

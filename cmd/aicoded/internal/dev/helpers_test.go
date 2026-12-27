@@ -73,7 +73,7 @@ func serveDevEgress(t *testing.T, m manifest.Manifest, v devconfig.AppValues, st
 	t.Cleanup(files.close)
 	srv, err := server.New(t.Context(), server.Options{Dir: dir, Manifest: m, Env: server.EnvPreview,
 		ViewerKeys: []ed25519.PublicKey{make([]byte, ed25519.PublicKeySize)}, CSRFKey: newCSRFKey(),
-		Providers: providers(m, files, st, v, router, egress.New(o))})
+		Providers: providers(m, files, st, st.visitors, v, router, egress.New(o))})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = srv.Close() })
 	return socket.Client(filepath.Join(dir, runnerproto.RunnerSocket)), srv, filesDir

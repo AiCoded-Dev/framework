@@ -26,10 +26,10 @@ func newCSRFKey() []byte {
 }
 
 // providers returns what the local runner gives the app of m through a server: the file stores
-// in files, the mail catcher and the spans of st, the values of dev.yaml, the calls of router,
-// which may be nil, and the requests to outside services of out.
-func providers(m manifest.Manifest, files *fileStore, st *store, v devconfig.AppValues, router *server.Router, out server.Outbound) server.Providers {
-	p := server.Providers{Files: files, Mail: st.mail, Secrets: devValues{m: m, v: v}, Telemetry: st, Outbound: out}
+// in files, the mail catcher and the spans of st, the accounts in visitors, the values of
+// dev.yaml, the calls of router, which may be nil, and the requests to outside services of out.
+func providers(m manifest.Manifest, files *fileStore, st *store, visitors server.Visitors, v devconfig.AppValues, router *server.Router, out server.Outbound) server.Providers {
+	p := server.Providers{Files: files, Mail: st.mail, Secrets: devValues{m: m, v: v}, Telemetry: st, Outbound: out, Visitors: visitors}
 	if router != nil {
 		p.Calls = router
 	}

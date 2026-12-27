@@ -140,6 +140,23 @@ func TestNewRunnerRefuses(t *testing.T) {
 	}
 }
 
+func TestRunnerTakesVisitorRoles(t *testing.T) {
+	signer, err := NewSigner()
+	require.NoError(t, err)
+	opts := runnerOptions(t, false)
+	opts.ViewerKey = signer.Public()
+	m := notesManifest
+	m.Visitors = &manifest.Visitors{Login: manifest.VisitorLogin{Aicoded: true}, Roles: []string{"premium"}}
+	r, err := NewRunner(t.Context(), m, opts)
+	require.NoError(t, err)
+	t.Cleanup(r.Close)
+	token, err := signer.Mint(devconfig.Persona{Name: "l7-a"}, "notes", time.Now())
+	require.NoError(t, err)
+	c := runnerv1connect.NewVisitorsServiceClient(socket.Client(filepath.Join(opts.Dir, runnerproto.RunnerSocket)), socket.BaseURL, connect.WithGRPC())
+	_, err = c.SetRoles(t.Context(), connect.NewRequest(&runnerv1.SetRolesRequest{Viewer: token, VisitorId: "vis_l7-b", Roles: []string{"premium"}}))
+	require.NoError(t, err)
+}
+
 func TestRunnerSendsNoOutboundRequest(t *testing.T) {
 	opts := runnerOptions(t, false)
 	m := notesManifest

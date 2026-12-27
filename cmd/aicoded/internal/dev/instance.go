@@ -225,7 +225,7 @@ func (i *Instance) serve(ctx context.Context, svc Services, signer *Signer) erro
 		Version:    "dev",
 		ViewerKeys: []ed25519.PublicKey{signer.Public()},
 		CSRFKey:    newCSRFKey(),
-		Providers:  providers(m, files, i.store, i.values, svc.Router, i.egress),
+		Providers:  providers(m, files, i.store, i.store.visitors, i.values, svc.Router, i.egress),
 	}
 	if database != nil {
 		opts.Database = database
