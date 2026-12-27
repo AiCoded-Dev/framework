@@ -13,10 +13,11 @@ import (
 
 // TestPatternMatchesRouteCases pins the access keys of the shared route cases to the generator:
 // each key is the pattern of one of the case's folders, every other folder and every folder of
-// Layouts is a layout, and every public key is a key.
+// Layouts is a layout, every public key and visitors' key is a key, and every optional key
+// is a public one.
 func TestPatternMatchesRouteCases(t *testing.T) {
 	require.NotEmpty(t, routecases.Cases)
-	for _, c := range routecases.Cases {
+	for _, c := range slices.Concat(routecases.Cases, routecases.VisitorCases) {
 		var keys []string
 		for _, f := range c.Folders {
 			k := pattern(f)
@@ -33,5 +34,7 @@ func TestPatternMatchesRouteCases(t *testing.T) {
 		}
 		assert.ElementsMatch(t, c.Keys, keys, "%v", c.Folders)
 		assert.Subset(t, c.Keys, c.PublicKeys, "%v", c.Folders)
+		assert.Subset(t, c.Keys, c.VisitorKeys, "%v", c.Folders)
+		assert.Subset(t, c.PublicKeys, c.OptionalKeys, "%v", c.Folders)
 	}
 }

@@ -24,6 +24,40 @@ const (
 // rootFiles are the paths of the files an app may have in pages/ and serves at its root.
 var rootFiles = map[string]bool{"/robots.txt": true, "/favicon.ico": true}
 
+// PageKind says whom the page at a path is for.
+type PageKind int
+
+const (
+	// NoPage is the kind of TargetAssets and of a path that matches no key.
+	NoPage PageKind = iota
+	// EmployeesPage opens to a viewer signed in through the company login.
+	EmployeesPage
+	// PublicPage opens to anyone and learns nothing of who opens it.
+	PublicPage
+	// OptionalPage opens to anyone and learns who the visitor is when one is signed in.
+	OptionalPage
+	// VisitorsPage opens only to a visitor signed in through visitor login.
+	VisitorsPage
+)
+
+// Kind returns whom the page of a is for, never NoPage. An entry that Parse refuses gets the
+// narrower of the kinds it could mean: an employees' page when it has require, an unknown visitor
+// or visitor: optional without public, and a visitors' page when it is both public and visitor:
+// required.
+func (a Access) Kind() PageKind {
+	switch {
+	case len(a.Require) > 0:
+		return EmployeesPage
+	case a.Visitor == VisitorRequired:
+		return VisitorsPage
+	case a.Public && a.Visitor == VisitorOptional:
+		return OptionalPage
+	case a.Public && a.Visitor == "":
+		return PublicPage
+	}
+	return EmployeesPage
+}
+
 // MatchRoute returns the key of access whose page the pages handler serves at path, a request
 // target such as an http.Request's RequestURI: an escaped path with an optional query. A page's
 // live connection, at the page's path followed by /__ws, matches the page. It returns
@@ -43,12 +77,11 @@ type Routes struct {
 	root routeNode
 }
 
-// NewRoutes compiles the keys of access, and whether each entry is public, for Match, Public
-// and Unknown.
+// NewRoutes compiles the keys of access and the kind of each entry.
 func NewRoutes(access map[string]Access) *Routes {
 	r := &Routes{}
 	for k, a := range access {
-		r.root.add(k, a.Public)
+		r.root.add(k, a.Kind())
 	}
 	return r
 }
@@ -65,16 +98,26 @@ func (r *Routes) Match(path string) string {
 	return n.key
 }
 
-// Public reports whether Match(path) is a key whose entry has Public. It is false for
-// TargetAssets and TargetOther.
-func (r *Routes) Public(path string) bool {
+// Kind returns the kind of the entry whose key is Match(path), and NoPage for TargetAssets and
+// TargetOther. NoPage does not mean that the path is open to anyone: it is also the kind of a
+// folder without a key above an employees' page. Unknown tells such a folder from an unknown path.
+func (r *Routes) Kind(path string) PageKind {
 	n, _ := r.find(path)
-	return n != nil && n.public
+	if n == nil {
+		return NoPage
+	}
+	return n.kind
 }
 
-// Unknown reports whether path matches no key and no key below the folder at path has an entry
-// that is not public. It is true for a path that does not parse and false for TargetAssets. A
-// folder above a page behind sign-in is not unknown, since it may be a layout, which has no key
+// Public reports whether Kind(path) is PublicPage or OptionalPage, the pages open to anyone.
+func (r *Routes) Public(path string) bool {
+	k := r.Kind(path)
+	return k == PublicPage || k == OptionalPage
+}
+
+// Unknown reports whether path matches no key and no key below the folder at path is of an
+// employees' page. It is true for a path that does not parse and false for TargetAssets. A
+// folder above an employees' page is not unknown, since it may be a layout, which has no key
 // and opens its default page.
 func (r *Routes) Unknown(path string) bool {
 	n, assets := r.find(path)
@@ -109,20 +152,20 @@ func (r *Routes) find(path string) (*routeNode, bool) {
 }
 
 // routeNode is one folder of the access keys: its static folders by name, its parameter folder and
-// the key of the page at it, if any. public is whether the entry of key is public, closed whether a
-// key below the folder has an entry that is not.
+// the key of the page at it, if any. kind is the kind of the entry of key, NoPage without one, and
+// closed whether a key below the folder is of an employees' page.
 type routeNode struct {
 	static map[string]*routeNode
 	param  *routeNode
 	key    string
-	public bool
+	kind   PageKind
 	closed bool
 }
 
-// add puts key, whose entry is public or not, into the tree below n. A key with an empty segment
+// add puts key, whose entry is of kind, into the tree below n. A key with an empty segment
 // matches no path and is left out; of two keys at the same folder, which differ only in
 // parameter names, the smaller one stays.
-func (n *routeNode) add(key string, public bool) {
+func (n *routeNode) add(key string, kind PageKind) {
 	segs := routeSegments(key)
 	for _, seg := range segs {
 		if seg == "" {
@@ -130,7 +173,7 @@ func (n *routeNode) add(key string, public bool) {
 		}
 	}
 	for _, seg := range segs {
-		n.closed = n.closed || !public
+		n.closed = n.closed || kind == EmployeesPage
 		if len(seg) > 2 && seg[0] == '{' && seg[len(seg)-1] == '}' {
 			if n.param == nil {
 				n.param = &routeNode{}
@@ -149,7 +192,7 @@ func (n *routeNode) add(key string, public bool) {
 		n = next
 	}
 	if n.key == "" || key < n.key {
-		n.key, n.public = key, public
+		n.key, n.kind = key, kind
 	}
 }
 

@@ -13,15 +13,22 @@ package routecases
 // as a 404, a redirect or a live connection's path; and Public whether Path is a public path,
 // where the pages handler takes a request without a signed-in viewer: a plain GET gets the page
 // or its redirect, and a live connection's path takes the upgrade.
+//
+// VisitorKeys are the keys whose entry has visitor: required, OptionalKeys those of PublicKeys
+// whose entry has visitor: optional, and Visitor whether the pages handler takes a request at Path
+// only from a signed-in visitor, as Public says it for anyone.
 type Case struct {
-	Folders    []string
-	Keys       []string
-	PublicKeys []string
-	Layouts    []string
-	NoRule     []string
-	Path       string
-	Want       string
-	Public     bool
+	Folders      []string
+	Keys         []string
+	PublicKeys   []string
+	VisitorKeys  []string
+	OptionalKeys []string
+	Layouts      []string
+	NoRule       []string
+	Path         string
+	Want         string
+	Public       bool
+	Visitor      bool
 }
 
 var (
@@ -42,6 +49,12 @@ var (
 	eventKeys  = []string{"/", "/ev/signup", "/admin"}
 	eventOpen  = []string{"/", "/ev/signup"}
 	eventBare  = []string{"/ev"}
+	shop       = []string{"/", "/prices", "/account", "/account/orders", "/account/orders/n_id", "/staff"}
+	shopKeys   = []string{"/", "/prices", "/account", "/account/orders", "/account/orders/{id}", "/staff"}
+	shopPublic = []string{"/", "/prices"}
+	shopTells  = []string{"/prices"}
+	shopOwn    = []string{"/account", "/account/orders", "/account/orders/{id}"}
+	shopFrames = []string{"/", "/account"}
 )
 
 // Cases are the paths every matcher of access keys must agree on with the pages handler.
@@ -101,4 +114,24 @@ var Cases = []Case{
 	{Folders: event, Keys: eventKeys, PublicKeys: eventOpen, Layouts: siteRoot, NoRule: eventBare, Path: "/ev"},
 	{Folders: event, Keys: eventKeys, PublicKeys: eventOpen, Layouts: siteRoot, NoRule: eventBare, Path: "/ev/__ws"},
 	{Folders: event, Keys: eventKeys, PublicKeys: eventOpen, Layouts: siteRoot, NoRule: eventBare, Path: "/admin", Want: "/admin"},
+}
+
+// VisitorCases are the paths of an app with visitors' pages, which every matcher of access keys
+// must agree on with the pages handler too.
+var VisitorCases = []Case{
+	{Folders: shop, Keys: shopKeys, PublicKeys: shopPublic, VisitorKeys: shopOwn, OptionalKeys: shopTells, Layouts: shopFrames, Path: "/", Public: true},
+	{Folders: shop, Keys: shopKeys, PublicKeys: shopPublic, VisitorKeys: shopOwn, OptionalKeys: shopTells, Layouts: shopFrames, Path: "/prices", Want: "/prices", Public: true},
+	{Folders: shop, Keys: shopKeys, PublicKeys: shopPublic, VisitorKeys: shopOwn, OptionalKeys: shopTells, Layouts: shopFrames, Path: "/prices/__ws", Public: true},
+	{Folders: shop, Keys: shopKeys, PublicKeys: shopPublic, VisitorKeys: shopOwn, OptionalKeys: shopTells, Layouts: shopFrames, Path: "/account", Visitor: true},
+	{Folders: shop, Keys: shopKeys, PublicKeys: shopPublic, VisitorKeys: shopOwn, OptionalKeys: shopTells, Layouts: shopFrames, Path: "/account/__ws", Visitor: true},
+	{Folders: shop, Keys: shopKeys, PublicKeys: shopPublic, VisitorKeys: shopOwn, OptionalKeys: shopTells, Layouts: shopFrames, Path: "/account/orders", Want: "/account/orders", Visitor: true},
+	{Folders: shop, Keys: shopKeys, PublicKeys: shopPublic, VisitorKeys: shopOwn, OptionalKeys: shopTells, Layouts: shopFrames, Path: "/account/orders/12", Want: "/account/orders/{id}", Visitor: true},
+	{Folders: shop, Keys: shopKeys, PublicKeys: shopPublic, VisitorKeys: shopOwn, OptionalKeys: shopTells, Layouts: shopFrames, Path: "/account/orders/12/__ws", Visitor: true},
+	{Folders: shop, Keys: shopKeys, PublicKeys: shopPublic, VisitorKeys: shopOwn, OptionalKeys: shopTells, Layouts: shopFrames, Path: "//account/orders//", Want: "/account/orders", Visitor: true},
+	{Folders: shop, Keys: shopKeys, PublicKeys: shopPublic, VisitorKeys: shopOwn, OptionalKeys: shopTells, Layouts: shopFrames, Path: "/%61ccount/orders", Want: "/account/orders", Visitor: true},
+	{Folders: shop, Keys: shopKeys, PublicKeys: shopPublic, VisitorKeys: shopOwn, OptionalKeys: shopTells, Layouts: shopFrames, Path: "/account%2Forders", Want: "/account/orders", Visitor: true},
+	{Folders: shop, Keys: shopKeys, PublicKeys: shopPublic, VisitorKeys: shopOwn, OptionalKeys: shopTells, Layouts: shopFrames, Path: "/account/orders/abc"},
+	{Folders: shop, Keys: shopKeys, PublicKeys: shopPublic, VisitorKeys: shopOwn, OptionalKeys: shopTells, Layouts: shopFrames, Path: "/account/nope"},
+	{Folders: shop, Keys: shopKeys, PublicKeys: shopPublic, VisitorKeys: shopOwn, OptionalKeys: shopTells, Layouts: shopFrames, Path: "/staff", Want: "/staff"},
+	{Folders: shop, Keys: shopKeys, PublicKeys: shopPublic, VisitorKeys: shopOwn, OptionalKeys: shopTells, Layouts: shopFrames, Path: "/staff/__ws"},
 }

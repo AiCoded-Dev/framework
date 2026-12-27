@@ -1,16 +1,15 @@
 package manifest_test
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"aicoded.dev/framework/internal/errs"
-	"aicoded.dev/framework/internal/routecases"
 	"aicoded.dev/framework/manifest"
 )
 
@@ -42,11 +41,9 @@ func FuzzParse(f *testing.F) {
 
 func FuzzMatchRoute(f *testing.F) {
 	access := accessKeys()
-	for _, c := range routecases.Cases {
+	for _, c := range allCases {
 		f.Add(c.Path)
-		for _, k := range c.Keys {
-			access[k] = manifest.Access{Public: slices.Contains(c.PublicKeys, k)}
-		}
+		maps.Copy(access, caseAccess(c))
 	}
 	f.Add("/_aicoded/assets/x.js")
 	f.Add("/notes/12/__ws?q=s")
@@ -58,6 +55,11 @@ func FuzzMatchRoute(f *testing.F) {
 		}
 		assert.Equal(t, got, routes.Match(path), path)
 		assert.Equal(t, got != manifest.TargetAssets && access[got].Public, routes.Public(path), path)
+		want := manifest.NoPage
+		if a, ok := access[got]; ok {
+			want = a.Kind()
+		}
+		assert.Equal(t, want, routes.Kind(path), path)
 		if got != manifest.TargetOther {
 			assert.False(t, routes.Unknown(path), path)
 		}

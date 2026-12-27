@@ -1,6 +1,7 @@
 package manifest_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -9,6 +10,8 @@ import (
 	"aicoded.dev/framework/internal/routecases"
 	"aicoded.dev/framework/manifest"
 )
+
+var allCases = slices.Concat(routecases.Cases, routecases.VisitorCases)
 
 // matchers are the two ways to match a path against the keys of an access section.
 var matchers = map[string]func(map[string]manifest.Access, string) string{
@@ -23,7 +26,7 @@ func TestMatchRoute(t *testing.T) {
 }
 
 func testMatch(t *testing.T, match func(map[string]manifest.Access, string) string) {
-	for _, c := range routecases.Cases {
+	for _, c := range allCases {
 		got := match(accessKeys(c.Keys...), c.Path)
 		if c.Want != "" {
 			assert.Equal(t, c.Want, got, "%v at %s", c.Keys, c.Path)
@@ -69,12 +72,8 @@ func testMatch(t *testing.T, match func(map[string]manifest.Access, string) stri
 }
 
 func TestPublicPathsAgree(t *testing.T) {
-	for _, c := range routecases.Cases {
-		access := accessKeys(c.Keys...)
-		for _, k := range c.PublicKeys {
-			access[k] = manifest.Access{Public: true}
-		}
-		routes := manifest.NewRoutes(access)
+	for _, c := range allCases {
+		routes := manifest.NewRoutes(caseAccess(c))
 		got := routes.Public(c.Path)
 		switch {
 		case c.Public:
@@ -108,6 +107,98 @@ func TestUnknown(t *testing.T) {
 		assert.Equal(t, want, routes.Unknown(path), path)
 	}
 	assert.True(t, manifest.NewRoutes(map[string]manifest.Access{"/book": {Public: true}}).Unknown("/"), "only public pages below")
+}
+
+func TestKind(t *testing.T) {
+	for _, c := range allCases {
+		access := caseAccess(c)
+		routes := manifest.NewRoutes(access)
+		want := manifest.NoPage
+		if a, ok := access[routes.Match(c.Path)]; ok {
+			want = a.Kind()
+		}
+		got := routes.Kind(c.Path)
+		assert.Equal(t, want, got, "%v at %s", c.Keys, c.Path)
+		assert.Equal(t, got == manifest.PublicPage || got == manifest.OptionalPage, routes.Public(c.Path), "%v at %s", c.Keys, c.Path)
+		switch {
+		case c.Visitor:
+			assert.Equal(t, manifest.VisitorsPage, got, "%v at %s", c.Keys, c.Path)
+		case c.Want != "":
+			assert.NotEqual(t, manifest.VisitorsPage, got, "%v at %s", c.Keys, c.Path)
+		}
+	}
+
+	shop := manifest.NewRoutes(caseAccess(routecases.VisitorCases[0]))
+	for path, want := range map[string]manifest.PageKind{
+		"/":                     manifest.PublicPage,
+		"/prices":               manifest.OptionalPage,
+		"/prices?x=/account":    manifest.OptionalPage,
+		"/account":              manifest.VisitorsPage,
+		"/account/orders/12":    manifest.VisitorsPage,
+		"/staff":                manifest.EmployeesPage,
+		"/staff/__ws":           manifest.EmployeesPage,
+		"/_aicoded/assets/x":    manifest.NoPage,
+		"/robots.txt":           manifest.NoPage,
+		"/nope":                 manifest.NoPage,
+		"/account/nope":         manifest.NoPage,
+		"/account/../staff":     manifest.NoPage,
+		"/account%2F..%2Fstaff": manifest.NoPage,
+		"/%zz":                  manifest.NoPage,
+	} {
+		assert.Equal(t, want, shop.Kind(path), path)
+	}
+}
+
+func TestAccessKind(t *testing.T) {
+	staff := []string{"staff"}
+	for _, c := range []struct {
+		access manifest.Access
+		want   manifest.PageKind
+	}{
+		{manifest.Access{Require: staff}, manifest.EmployeesPage},
+		{manifest.Access{Require: staff, Public: true}, manifest.EmployeesPage},
+		{manifest.Access{Require: staff, Visitor: manifest.VisitorRequired}, manifest.EmployeesPage},
+		{manifest.Access{Require: staff, Public: true, Visitor: manifest.VisitorOptional}, manifest.EmployeesPage},
+		{manifest.Access{}, manifest.EmployeesPage},
+		{manifest.Access{Visitor: manifest.VisitorRequired}, manifest.VisitorsPage},
+		{manifest.Access{Public: true, Visitor: manifest.VisitorRequired}, manifest.VisitorsPage},
+		{manifest.Access{Public: true, Visitor: manifest.VisitorOptional}, manifest.OptionalPage},
+		{manifest.Access{Public: true}, manifest.PublicPage},
+		{manifest.Access{Visitor: manifest.VisitorOptional}, manifest.EmployeesPage},
+		{manifest.Access{Visitor: "maybe"}, manifest.EmployeesPage},
+		{manifest.Access{Public: true, Visitor: "maybe"}, manifest.EmployeesPage},
+	} {
+		assert.Equal(t, c.want, c.access.Kind(), "%+v", c.access)
+	}
+}
+
+func TestVisitorsOnlyApp(t *testing.T) {
+	access := map[string]manifest.Access{"/a/b": {Visitor: manifest.VisitorRequired}}
+	routes := manifest.NewRoutes(access)
+	assert.True(t, routes.Unknown("/a"))
+	assert.True(t, routes.Unknown("/x"))
+	assert.False(t, routes.Unknown("/a/b"))
+	assert.Equal(t, manifest.TargetAssets, routes.Match("/robots.txt"))
+
+	access["/a/c"] = manifest.Access{Require: []string{"staff"}}
+	routes = manifest.NewRoutes(access)
+	assert.False(t, routes.Unknown("/a"), "an employees' page is below")
+	assert.Equal(t, manifest.NoPage, routes.Kind("/a"))
+}
+
+// caseAccess returns the access entries of the keys of c.
+func caseAccess(c routecases.Case) map[string]manifest.Access {
+	m := accessKeys(c.Keys...)
+	for _, k := range c.PublicKeys {
+		m[k] = manifest.Access{Public: true}
+	}
+	for _, k := range c.OptionalKeys {
+		m[k] = manifest.Access{Public: true, Visitor: manifest.VisitorOptional}
+	}
+	for _, k := range c.VisitorKeys {
+		m[k] = manifest.Access{Visitor: manifest.VisitorRequired}
+	}
+	return m
 }
 
 func accessKeys(keys ...string) map[string]manifest.Access {
