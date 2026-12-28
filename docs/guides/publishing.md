@@ -288,10 +288,11 @@ passed
   `https://room-maintenance.acme.apps.aicoded.cloud/`.
 - `Pre-approved by app type <type>: waiting to go live: <reason>.`: its release was asked for, and
   waits for what the reason names: a setting or secret with no value, which it names (E-REL-022),
-  a building block the server's target does not offer, which it names (E-REL-011), or the rest of
-  the platform's setup, such as a runner too old for the permission list (E-REL-041), as the code
-  and `the platform is not ready to release it yet; it goes live by itself once the platform's
-  operator fixes it`; it goes live by itself once that is fixed.
+  the keys of `login: [google]` that production lacks (E-REL-052), a building block the server's
+  target does not offer, which it names (E-REL-011), or the rest of the platform's setup, such as a
+  runner too old for the permission list (E-REL-041), as the code and `the platform is not ready to
+  release it yet; it goes live by itself once the platform's operator fixes it`; it goes live by
+  itself once that is fixed.
 - `Needs approval:`, then a line for each reason, then
   `An approver must approve it before it goes live.`: its release was asked for, and the
   permission list asks for more than the app type allows, or the release holds a change that
@@ -366,9 +367,11 @@ section above says holds for it too; see "Visitor login" in
   decides on its release, and its release and preview are refused
   ([E-REL-051](../errors/E-REL-051.md)); no approval overrides it;
 - its release and preview are refused, and no approval overrides it, when it was built with a
-  framework older than v0.26.0 ([E-REL-053](../errors/E-REL-053.md)), when the platform has no login
-  of its own set up for `login: aicoded` ([E-REL-054](../errors/E-REL-054.md)), or on a server whose
-  runner is too old ([E-REL-041](../errors/E-REL-041.md));
+  framework older than v0.26.0 or with a pre-release ([E-REL-053](../errors/E-REL-053.md)), or on a
+  server whose runner is too old ([E-REL-041](../errors/E-REL-041.md));
+- while the platform has no login of its own set up for `login: aicoded`, its preview, an approval
+  and a rollback are refused, and a *Pre-approved* publish whose release was asked for waits, and
+  goes live by itself once the operator has set it up ([E-REL-054](../errors/E-REL-054.md));
 - with `login: [google]`, the app's owner or a security admin enters the client's keys on the app's
   *Sign-in* page in the console, for the preview and for production. Without them the preview does
   not start and the release is refused ([E-REL-052](../errors/E-REL-052.md)). A publish that passed

@@ -6,6 +6,8 @@ that the app's visitor login is open. It is closed when:
 - the platform's operator turned off `login: aicoded` for this app, for example because the site
   misused it. That also signs out every visitor of the app, and they sign in again once it is back
   on. The app's owner sees a notice on the app's page in the console;
+- the app has `login: aicoded` and the platform has no client of its own at Google
+  ([E-REL-054](E-REL-054.md));
 - the app has `login: [google]` and the keys of that client are missing, in production or in the
   preview.
 
