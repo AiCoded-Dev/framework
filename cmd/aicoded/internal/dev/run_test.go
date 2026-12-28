@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"aicoded.dev/framework/cmd/aicoded/internal/devapi"
 	"aicoded.dev/framework/cmd/aicoded/internal/devconfig"
 	"aicoded.dev/framework/cmd/aicoded/internal/testhome"
 	"aicoded.dev/framework/internal/errs"
@@ -295,6 +296,11 @@ func TestGenerateAppNewPublicPage(t *testing.T) {
 	writeFile(t, filepath.Join(root, "pages", "index.html"), `<!doctype html><html><head><ssr:access role="public"/></head><body>{{ 1 + }}</body></html>`)
 	_, err = generateApp(root, nil)
 	assert.Regexp(t, "^E-GEN-", errs.Code(err), "a template that does not parse is the problem, not the list")
+	w := openWorkspace(t, root, nil, io.Discard)
+	assert.Equal(t, devapi.Failed, appState(t, w, "hello").State)
+	code, body := fetch(t, w.port, "hello", "/")
+	assert.Equal(t, http.StatusServiceUnavailable, code)
+	assert.Contains(t, body, "E-GEN-", "the failed page, not the app")
 }
 
 func TestDefaultPersonas(t *testing.T) {

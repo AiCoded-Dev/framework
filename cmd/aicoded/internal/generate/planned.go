@@ -61,7 +61,8 @@ func eachCoded(err error, f func(*errs.Error) error) error {
 // disk is checked as Run will write it, so a page made public since Run last wrote it is no
 // problem of the list. When the app cannot be read for that, such as for a template that does not
 // parse, which Run reports, a list with no other problem is returned without the sections Run
-// writes. The positions of its error are full paths when dir is one.
+// writes, access and services, and what those hold on disk is not checked. The positions of its
+// error are full paths when dir is one.
 func LoadManifest(dir string) (manifest.Manifest, error) {
 	m, err := manifest.Load(filepath.Join(dir, manifest.FileName))
 	if err == nil {
@@ -79,9 +80,9 @@ func LoadManifest(dir string) (manifest.Manifest, error) {
 	return manifest.Manifest{}, err
 }
 
-// handWritten returns the permission list of the app in dir without the sections Run writes. It
-// leaves out E-MAN-029 and E-MAN-038, no open page and no page that uses visitor login, which only
-// the access section can answer.
+// handWritten returns the permission list of the app in dir without the sections Run writes: access
+// and services on disk are neither checked nor returned. It leaves out E-MAN-029 and E-MAN-038, no
+// open page and no page that uses visitor login, which only the access section can answer.
 func handWritten(dir string) (manifest.Manifest, error) {
 	path := filepath.Join(dir, manifest.FileName)
 	data, err := os.ReadFile(path)

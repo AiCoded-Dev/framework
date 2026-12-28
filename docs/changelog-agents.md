@@ -51,8 +51,8 @@ Changes to the API that AI assistants build apps with. Newest first.
   v0.26.0) and E-REL-054 (no platform client for `aicoded`), and E-RUN-032 to E-RUN-034 (a visitor
   who cannot sign in: login closed, keys refused by the provider, account blocked).
 - `aicoded check` and `aicoded describe` take a permission list with `public: true` or `visitors`
-  whose `access` section `aicoded generate` has not written yet, and so do `aicoded files put`, `ls`,
-  `rm` and `drop`. They no longer stop with E-MAN-029 or E-MAN-038 when the app has such pages;
+  whose `access` section `aicoded generate` has not written yet, and so do `aicoded files put`, `ls`
+  and `rm`. They no longer stop with E-MAN-029 or E-MAN-038 when the app has such pages;
   `aicoded check --frozen` reports the list as out of date (E-CHK-001). `aicoded publish` still
   wants the generated files committed.
 - `aicoded describe --json` has the new fields `visitor` and `visitor_roles` on each page.

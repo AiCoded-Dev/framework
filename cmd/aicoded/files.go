@@ -525,7 +525,7 @@ func runFilesDrop(args []string, stdout, stderr io.Writer) int {
 	if !sha256Arg.MatchString(sha) {
 		return usageError(fl, stderr, fmt.Sprintf("%.80q is not a sha256, which is 64 of 0-9 and a-f", sha))
 	}
-	m, err := generate.LoadManifest(".")
+	m, err := manifest.Load(manifest.FileName)
 	if err != nil {
 		return fail(stderr, err)
 	}

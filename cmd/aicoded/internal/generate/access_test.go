@@ -278,6 +278,20 @@ func TestGenerateRefusesPublicPageInClosedApp(t *testing.T) {
 	assert.Equal(t, "pages/index.html:1", e.Pos, "the error points at the page's <ssr:access>, not at a line aicoded.yaml does not have yet")
 }
 
+func TestGenerateRefusesPublicPageInServingApp(t *testing.T) {
+	app := newApp(t, map[string]string{
+		"aicoded.yaml":     "app: site\naudience: {public: true}\n",
+		"pages/index.html": doc(`<ssr:access role="public"/>`),
+		"rpc/rpc.go":       billingRPC,
+	})
+	before := listTree(t, app.Dir)
+	_, err := Run(app.Dir, Options{})
+	var e *errs.Error
+	require.ErrorAs(t, err, &e)
+	assert.Equal(t, "E-MAN-032 "+filepath.Join(app.Dir, "aicoded.yaml")+":2", e.Code+" "+e.Pos)
+	assert.Equal(t, before, listTree(t, app.Dir), "nothing is written")
+}
+
 func TestPlannedErrorsPointAtLinesOnDisk(t *testing.T) {
 	app := newApp(t, map[string]string{
 		"aicoded.yaml":           "app: site\naudience: {internal: [everyone]}\naccess:\n  \"/a\": {require: [staff]}\negress: [\"not a host\"]\n",
@@ -307,6 +321,7 @@ func TestLoadManifestBeforeRun(t *testing.T) {
 		"a broken template and list":  {list: site + "size: XL\n", page: broken, code: "E-MAN-020", pos: "aicoded.yaml:4"},
 		"a list that is not YAML":     {list: site + "a: b: c\n", page: visitors, code: "E-MAN-003", pos: "aicoded.yaml:4"},
 		"no page is open":             {list: "app: site\naudience: {internal: [everyone], public: true}\n", page: `<ssr:access role="*"/>`, code: "E-MAN-029", pos: "aicoded.yaml:2"},
+		"functions served to apps":    {list: "app: site\naudience: {public: true}\n", page: `<ssr:access role="public"/>`, rpc: billingRPC, code: "E-MAN-032", pos: "aicoded.yaml:2"},
 		"no visitor login":            {list: "app: site\naudience: {public: true}\n", page: visitors, code: "E-MAN-039", pos: "pages/index.html:1"},
 	} {
 		files := map[string]string{"aicoded.yaml": c.list, "pages/index.html": doc(c.page)}

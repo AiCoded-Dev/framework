@@ -274,16 +274,27 @@ func TestPutPinnedWithOtherContent(t *testing.T) {
 	assert.Equal(t, []manifest.Pin{other}, pinned(t, dir))
 }
 
-// The data files of a new site may be pinned before aicoded generate has written its open pages.
+// The data files of a new site may be pinned before aicoded generate has written its open pages,
+// but not those of a site with no such page.
 func TestFilesBeforeGenerate(t *testing.T) {
 	_, aicoded := fakePlatform(t)
 	dir := filesApp(t)
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "aicoded.yaml"),
-		[]byte("app: demo\naudience: {public: true}\ndata:\n  - source: filestore:snapshots\n"), 0o600))
+	write := func(rel, data string) { require.NoError(t, os.WriteFile(filepath.Join(dir, rel), []byte(data), 0o600)) }
+	write("aicoded.yaml", "app: demo\naudience: {public: true, internal: [everyone]}\ndata:\n  - source: filestore:snapshots\n")
+	write("go.mod", "module demo\n\ngo 1.26.0\n")
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "pages"), 0o750))
 	path, _ := dataFile(t, 10)
-	for _, args := range [][]string{{"put", "--local", "snapshots", path, "a.bin"}, {"ls"}, {"rm", "snapshots", "a.bin"}} {
-		code, _, errOut := aicoded(append([]string{"files"}, args...)...)
-		assert.Equal(t, 0, code, errOut)
+	for role, want := range map[string]string{"public": "", "*": "E-MAN-029"} {
+		write("pages/index.html", `<!doctype html><html><head><ssr:access role="`+role+`"/></head></html>`)
+		for _, args := range [][]string{{"put", "--local", "snapshots", path, "a.bin"}, {"ls"}, {"rm", "snapshots", "a.bin"}} {
+			code, _, errOut := aicoded(append([]string{"files"}, args...)...)
+			if want == "" {
+				assert.Equal(t, 0, code, errOut)
+				continue
+			}
+			assert.Equal(t, 1, code, args)
+			assert.Contains(t, errOut, want, args)
+		}
 	}
 }
 
