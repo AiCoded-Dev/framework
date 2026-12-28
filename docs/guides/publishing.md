@@ -368,13 +368,17 @@ section above says holds for it too; see "Visitor login" in
   ([E-REL-051](../errors/E-REL-051.md)); no approval overrides it;
 - its release and preview are refused, and no approval overrides it, when it was built with a
   framework older than v0.26.0 or with a pre-release ([E-REL-053](../errors/E-REL-053.md)), or on a
-  server whose runner is too old ([E-REL-041](../errors/E-REL-041.md));
+  server whose runner is too old ([E-REL-041](../errors/E-REL-041.md)). A *Pre-approved* publish whose
+  release was asked for already, as with `--release`, waits for the newer runner, and goes live by
+  itself once the server has it;
 - while the platform has no login of its own set up for `login: aicoded`, its preview, an approval
   and a rollback are refused, and a *Pre-approved* publish whose release was asked for waits, and
   goes live by itself once the operator has set it up ([E-REL-054](../errors/E-REL-054.md));
 - with `login: [google]`, the app's owner or a security admin enters the client's keys on the app's
   *Sign-in* page in the console, for the preview and for production. Without them the preview does
-  not start and the release is refused ([E-REL-052](../errors/E-REL-052.md)). A publish that passed
+  not start, and an approval and a rollback are refused; a *Pre-approved* publish whose release was
+  asked for waits, and goes live by itself once the keys for production are set
+  ([E-REL-052](../errors/E-REL-052.md)). A publish that passed
   has a note for each of the two that still lacks them. An AI assistant tells the person where to
   enter the keys, and never asks for the secret in the chat;
 - once live, a visitor who cannot sign in sees why: visitor login is closed
