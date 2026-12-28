@@ -121,9 +121,9 @@ var (
 
 // Run checks the apps under dir. Its error is one of the whole run: E-CLI-015 first, when the
 // tests would run where aicoded cannot keep its inherited files from them, no app, a permission
-// list that does not load, two apps with one name, an unknown Options.App, no go command, a
-// package that lint cannot load once the app builds, or ctx ending. Everything else is a problem
-// of an app, such as E-CHK-007 when lint cannot run with this go command. Lint's precheck of
+// list that generate.LoadManifest refuses, two apps with one name, an unknown Options.App, no go
+// command, a package that lint cannot load once the app builds, or ctx ending. Everything else is a
+// problem of an app, such as E-CHK-007 when lint cannot run with this go command. Lint's precheck of
 // GOFLAGS and the vendor folder runs for every app before any other go command, since both
 // decide what the go command builds and runs; -race is then probed in the first app that passed
 // it, unless Options.NoTests skips the tests. A step that fails skips the later steps of its app,
@@ -138,7 +138,7 @@ func Run(ctx context.Context, dir string, opts Options) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
-	all, err := workspace.Apps(root)
+	all, err := workspace.AppsWith(root, generate.LoadManifest)
 	if err != nil {
 		return Report{}, err
 	}

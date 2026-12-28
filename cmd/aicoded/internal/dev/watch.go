@@ -17,6 +17,7 @@ import (
 	"github.com/fsnotify/fsnotify"
 
 	"aicoded.dev/framework/cmd/aicoded/internal/devapi"
+	"aicoded.dev/framework/cmd/aicoded/internal/generate"
 	"aicoded.dev/framework/cmd/aicoded/internal/migrations"
 	"aicoded.dev/framework/cmd/aicoded/internal/problem"
 	"aicoded.dev/framework/cmd/aicoded/internal/watch"
@@ -232,7 +233,7 @@ func (w *Workspace) Rescan(ctx context.Context) {
 	found := map[string]*manifest.Manifest{}
 	failed := map[string]string{}
 	for _, dir := range dirs {
-		if m, err := loadManifest(dir); err == nil {
+		if m, err := generate.LoadManifest(dir); err == nil {
 			found[dir] = &m
 		} else {
 			found[dir], failed[dir] = nil, err.Error()

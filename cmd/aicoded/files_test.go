@@ -274,6 +274,19 @@ func TestPutPinnedWithOtherContent(t *testing.T) {
 	assert.Equal(t, []manifest.Pin{other}, pinned(t, dir))
 }
 
+// The data files of a new site may be pinned before aicoded generate has written its open pages.
+func TestFilesBeforeGenerate(t *testing.T) {
+	_, aicoded := fakePlatform(t)
+	dir := filesApp(t)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "aicoded.yaml"),
+		[]byte("app: demo\naudience: {public: true}\ndata:\n  - source: filestore:snapshots\n"), 0o600))
+	path, _ := dataFile(t, 10)
+	for _, args := range [][]string{{"put", "--local", "snapshots", path, "a.bin"}, {"ls"}, {"rm", "snapshots", "a.bin"}} {
+		code, _, errOut := aicoded(append([]string{"files"}, args...)...)
+		assert.Equal(t, 0, code, errOut)
+	}
+}
+
 func TestPutUndeclaredStore(t *testing.T) {
 	p, _, aicoded := signedInFiles(t)
 	path, _ := dataFile(t, 10)

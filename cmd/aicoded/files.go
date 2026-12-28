@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"aicoded.dev/framework/cmd/aicoded/internal/dev"
+	"aicoded.dev/framework/cmd/aicoded/internal/generate"
 	"aicoded.dev/framework/cmd/aicoded/internal/pins"
 	"aicoded.dev/framework/cmd/aicoded/internal/platform"
 	"aicoded.dev/framework/internal/errs"
@@ -75,7 +76,7 @@ func runFilesPut(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return usageError(fl, stderr, err.Error())
 	}
-	m, err := manifest.Load(manifest.FileName)
+	m, err := generate.LoadManifest(".")
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -391,7 +392,7 @@ func runFilesLs(args []string, stdout, stderr io.Writer) int {
 	if _, code, ok := parseArgs(fl, args, 0, 0); !ok {
 		return code
 	}
-	m, err := manifest.Load(manifest.FileName)
+	m, err := generate.LoadManifest(".")
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -491,7 +492,7 @@ func runFilesRm(args []string, stdout, stderr io.Writer) int {
 		return code
 	}
 	store, name := rest[0], rest[1]
-	if _, err := manifest.Load(manifest.FileName); err != nil {
+	if _, err := generate.LoadManifest("."); err != nil {
 		return fail(stderr, err)
 	}
 	p, err := pins.LoadAll(".")
@@ -524,7 +525,7 @@ func runFilesDrop(args []string, stdout, stderr io.Writer) int {
 	if !sha256Arg.MatchString(sha) {
 		return usageError(fl, stderr, fmt.Sprintf("%.80q is not a sha256, which is 64 of 0-9 and a-f", sha))
 	}
-	m, err := manifest.Load(manifest.FileName)
+	m, err := generate.LoadManifest(".")
 	if err != nil {
 		return fail(stderr, err)
 	}

@@ -291,6 +291,10 @@ func TestGenerateAppNewPublicPage(t *testing.T) {
 	writeFile(t, filepath.Join(root, manifest.FileName), "app: hello\naudience: {public: true, internal: [everyone]}\n")
 	_, err = Open(t.Context(), Config{Root: root, State: t.TempDir(), Out: io.Discard})
 	assert.Equal(t, "E-MAN-029", errs.Code(err), "a public audience with no public page")
+
+	writeFile(t, filepath.Join(root, "pages", "index.html"), `<!doctype html><html><head><ssr:access role="public"/></head><body>{{ 1 + }}</body></html>`)
+	_, err = generateApp(root, nil)
+	assert.Regexp(t, "^E-GEN-", errs.Code(err), "a template that does not parse is the problem, not the list")
 }
 
 func TestDefaultPersonas(t *testing.T) {

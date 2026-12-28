@@ -13,6 +13,7 @@ import (
 
 	"aicoded.dev/framework/cmd/aicoded/internal/problem"
 	"aicoded.dev/framework/internal/errs"
+	"aicoded.dev/framework/manifest"
 )
 
 func TestAccessMap(t *testing.T) {
@@ -289,6 +290,42 @@ func TestPlannedErrorsPointAtLinesOnDisk(t *testing.T) {
 	require.ErrorAs(t, err, &e)
 	assert.Contains(t, e.Msg, "not a host")
 	assert.Equal(t, filepath.Join(app.Dir, "aicoded.yaml")+":5", e.Pos, "egress is on line 5 on disk, wherever the new access section moves it")
+}
+
+func TestLoadManifestBeforeRun(t *testing.T) {
+	const site = "app: site\naudience: {public: true}\nvisitors: {login: aicoded}\n"
+	const visitors, broken = `<ssr:access role="visitor"/>`, `<ssr:access role="visitor"/>{{ 1 + }}`
+	for name, c := range map[string]struct {
+		list, page, rpc string
+		access          map[string]manifest.Access
+		code, pos       string
+	}{
+		"as Run writes it":            {list: site, page: visitors, access: map[string]manifest.Access{"/": {Visitor: "required"}}},
+		"an rpc folder":               {list: site, page: visitors, rpc: "package rpc\n", access: map[string]manifest.Access{"/": {Visitor: "required"}}},
+		"a broken template":           {list: site, page: broken, access: map[string]manifest.Access{}},
+		"a broken template, old list": {list: "app: site\naudience: {internal: [everyone]}\naccess: {/: {public: true}}\n", page: broken, access: map[string]manifest.Access{}},
+		"a broken template and list":  {list: site + "size: XL\n", page: broken, code: "E-MAN-020", pos: "aicoded.yaml:4"},
+		"a list that is not YAML":     {list: site + "a: b: c\n", page: visitors, code: "E-MAN-003", pos: "aicoded.yaml:4"},
+		"no page is open":             {list: "app: site\naudience: {internal: [everyone], public: true}\n", page: `<ssr:access role="*"/>`, code: "E-MAN-029", pos: "aicoded.yaml:2"},
+		"no visitor login":            {list: "app: site\naudience: {public: true}\n", page: visitors, code: "E-MAN-039", pos: "pages/index.html:1"},
+	} {
+		files := map[string]string{"aicoded.yaml": c.list, "pages/index.html": doc(c.page)}
+		if c.rpc != "" {
+			files["rpc/rpc.go"] = c.rpc
+		}
+		app := newApp(t, files)
+		m, err := LoadManifest(app.Dir)
+		if c.code != "" {
+			var e *errs.Error
+			if assert.ErrorAs(t, err, &e, name) {
+				assert.Equal(t, c.code+" "+filepath.Join(app.Dir, c.pos), e.Code+" "+e.Pos, name)
+			}
+			continue
+		}
+		require.NoError(t, err, name)
+		assert.Equal(t, "site", m.App, name)
+		assert.Equal(t, c.access, m.Access, name)
+	}
 }
 
 func TestGenerateKeepsModules(t *testing.T) {

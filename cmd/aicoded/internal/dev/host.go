@@ -14,6 +14,7 @@ import (
 	"aicoded.dev/framework/cmd/aicoded/internal/control"
 	"aicoded.dev/framework/cmd/aicoded/internal/devconfig"
 	"aicoded.dev/framework/cmd/aicoded/internal/fds"
+	"aicoded.dev/framework/cmd/aicoded/internal/generate"
 	"aicoded.dev/framework/cmd/aicoded/internal/migrations"
 	"aicoded.dev/framework/cmd/aicoded/internal/platform"
 	"aicoded.dev/framework/cmd/aicoded/internal/workspace"
@@ -62,7 +63,7 @@ func Host(ctx context.Context, dir string, out io.Writer, opts Options) (*Worksp
 	if err != nil {
 		return nil, err
 	}
-	if _, err := workspace.AppsWith(root, loadManifest); err != nil {
+	if _, err := workspace.AppsWith(root, generate.LoadManifest); err != nil {
 		return nil, err
 	}
 	if sock, ok := running(ctx, root); ok {

@@ -389,6 +389,22 @@ func TestDescribeFindsStaleFiles(t *testing.T) {
 	assert.Equal(t, edited, after, "describe never writes")
 }
 
+func TestDescribeBeforeGenerate(t *testing.T) {
+	root := copyWorkspace(t)
+	list, page := filepath.Join(root, "shop", "aicoded.yaml"), filepath.Join(root, "shop", "pages", "index.html")
+	require.NoError(t, os.RemoveAll(filepath.Join(root, "shop", ".aicoded")))
+	require.NoError(t, os.WriteFile(list, []byte("app: shop\naudience: {public: true}\n"), 0o600))
+	require.NoError(t, os.RemoveAll(filepath.Join(root, "shop", "pages")))
+	require.NoError(t, os.Mkdir(filepath.Dir(page), 0o750))
+	require.NoError(t, os.WriteFile(page, []byte(`<!doctype html><html><head><ssr:access role="public"/></head></html>`), 0o600))
+
+	s, err := Describe(t.Context(), root, "shop")
+	require.NoError(t, err)
+	assert.Equal(t, []Page{{Path: "/", Public: true}}, s.Apps[0].Pages, "as aicoded generate will write it")
+	require.NotEmpty(t, s.Apps[0].Findings)
+	assert.Equal(t, "E-CHK-001 aicoded.yaml:1", s.Apps[0].Findings[0].Code+" "+s.Apps[0].Findings[0].Pos)
+}
+
 func TestDescribeUnknownApp(t *testing.T) {
 	_, err := Describe(t.Context(), copyWorkspace(t), "ledger")
 	assert.Equal(t, "E-DEV-014", errs.Code(err))

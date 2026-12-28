@@ -19,7 +19,6 @@ import (
 	"aicoded.dev/framework/cmd/aicoded/internal/workspace"
 	"aicoded.dev/framework/internal/errs"
 	"aicoded.dev/framework/lint"
-	"aicoded.dev/framework/manifest"
 )
 
 // Summary describes the apps of a workspace.
@@ -165,7 +164,7 @@ func Describe(ctx context.Context, dir, app string) (Summary, error) {
 	if err != nil {
 		return Summary{}, err
 	}
-	all, err := workspace.Apps(root)
+	all, err := workspace.AppsWith(root, generate.LoadManifest)
 	if err != nil {
 		return Summary{}, err
 	}
@@ -253,7 +252,7 @@ func localSetup(d App, ws devconfig.Workspace, local Local) Local {
 
 // describeApp describes the app a of the workspace names.
 func describeApp(ctx context.Context, a workspace.App, names map[string]string) (App, error) {
-	m, err := manifest.Load(filepath.Join(a.Dir, manifest.FileName))
+	m, err := generate.LoadManifest(a.Dir)
 	if err != nil {
 		return App{}, err
 	}

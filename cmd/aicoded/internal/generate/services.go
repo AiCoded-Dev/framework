@@ -43,7 +43,7 @@ func (g *gen) callee() (map[string]manifest.Serve, error) {
 		g.stale = append(g.stale, snapshotFile)
 		return nil, nil
 	}
-	m, err := manifest.Load(filepath.Join(g.app.Dir, manifest.FileName))
+	m, err := handWritten(g.app.Dir)
 	if err != nil {
 		return nil, err
 	}

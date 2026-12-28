@@ -428,6 +428,90 @@ func TestCheckFrozenDrift(t *testing.T) {
 	assert.Equal(t, edited, read(t, route), "a frozen check writes nothing")
 }
 
+// visitorSite copies the one-page app testdata/shop into root/name as someone turns it into a site
+// with visitor login by hand: a public page, a visitors' page, and a permission list with no access
+// section yet, with extra at its end.
+func visitorSite(t *testing.T, root, name, extra string) string {
+	dir := pagesApp(t, root, name)
+	write(t, filepath.Join(dir, "aicoded.yaml"), "app: "+name+"\naudience: {public: true}\nvisitors: {login: aicoded}\n"+extra)
+	page := filepath.Join(dir, "pages", "index.html")
+	write(t, page, strings.Replace(read(t, page), `role="*"`, `role="public"`, 1))
+	write(t, filepath.Join(dir, "pages", "my", "index.html"), `<!doctype html><html lang="en"><head><ssr:access role="visitor"/><title>My</title></head><body></body></html>`)
+	return dir
+}
+
+// breakPage makes the template of the visitors' page of the visitorSite in dir one that does not parse.
+func breakPage(t *testing.T, dir string) {
+	page := filepath.Join(dir, "pages", "my", "index.html")
+	write(t, page, strings.Replace(read(t, page), "<body>", "<body>{{ 1 + }}", 1))
+}
+
+func TestCheckGeneratesFirst(t *testing.T) {
+	requireGo(t)
+	root := tempRoot(t)
+	dir := visitorSite(t, root, "site", "")
+
+	r, err := Run(t.Context(), root, Options{NoTests: true, FrameworkDir: checkout(t)})
+	require.NoError(t, err)
+	assert.True(t, r.OK(), "%v", r.Apps[0].Problems)
+	assert.Contains(t, r.Apps[0].Changed, "aicoded.yaml")
+	m, err := manifest.Load(filepath.Join(dir, "aicoded.yaml"))
+	require.NoError(t, err)
+	assert.Equal(t, map[string]manifest.Access{"/": {Public: true}, "/my": {Visitor: manifest.VisitorRequired}}, m.Access)
+}
+
+func TestCheckRefusesList(t *testing.T) {
+	requireGo(t)
+	for extra, want := range map[string]brief{
+		"colour: red\n":      {"site", "E-MAN-014", ":4"},
+		"size: XL\n":         {"site", "E-MAN-020", ":4"},
+		"settings: [\n":      {"site", "E-MAN-003", ":4"},
+		"settings: {a: b}\n": {"site", "E-MAN-003", ":4"},
+	} {
+		for _, broken := range []bool{false, true} {
+			root := tempRoot(t)
+			dir := visitorSite(t, root, "site", extra)
+			if broken {
+				breakPage(t, dir)
+			}
+			want := want
+			want.Pos = filepath.Join(dir, "aicoded.yaml") + want.Pos
+			_, err := Run(t.Context(), root, Options{NoTests: true})
+			assert.Equal(t, []brief{want}, briefs(problem.From("site", err)), "%s broken template: %v", extra, broken)
+		}
+	}
+}
+
+func TestCheckBrokenTemplateIsTheAppsProblem(t *testing.T) {
+	requireGo(t)
+	root := tempRoot(t)
+	calc(t, root, "calc", false)
+	breakPage(t, visitorSite(t, root, "site", ""))
+
+	r, err := Run(t.Context(), root, Options{NoTests: true})
+	require.NoError(t, err)
+	require.Len(t, r.Apps, 2)
+	assert.Empty(t, r.Apps[0].Problems, "the other app is checked")
+	require.Len(t, r.Apps[1].Problems, 1)
+	assert.Regexp(t, "^E-GEN-", r.Apps[1].Problems[0].Code)
+	assert.Equal(t, "pages/my/index.html:1", r.Apps[1].Problems[0].Pos)
+}
+
+func TestCheckFrozenBeforeGenerate(t *testing.T) {
+	requireGo(t)
+	root := tempRoot(t)
+	yaml := filepath.Join(visitorSite(t, root, "site", ""), "aicoded.yaml")
+	before := read(t, yaml)
+
+	r, err := Run(t.Context(), root, Options{Frozen: true, NoTests: true})
+	require.NoError(t, err)
+	assert.Contains(t, briefs(r.Apps[0].Problems), brief{"site", "E-CHK-001", "aicoded.yaml:1"})
+	for _, p := range r.Apps[0].Problems {
+		assert.Equal(t, "E-CHK-001", p.Code)
+	}
+	assert.Equal(t, before, read(t, yaml), "a frozen check writes nothing")
+}
+
 func TestCheckStopsAfterBuildFailure(t *testing.T) {
 	requireGo(t)
 	root := tempRoot(t)

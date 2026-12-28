@@ -25,6 +25,7 @@ import (
 	"aicoded.dev/framework/cmd/aicoded/internal/devconfig"
 	"aicoded.dev/framework/cmd/aicoded/internal/devui"
 	"aicoded.dev/framework/cmd/aicoded/internal/devui/deps"
+	"aicoded.dev/framework/cmd/aicoded/internal/generate"
 	"aicoded.dev/framework/cmd/aicoded/internal/migrations"
 	"aicoded.dev/framework/cmd/aicoded/internal/problem"
 	"aicoded.dev/framework/cmd/aicoded/internal/watch"
@@ -121,7 +122,7 @@ func prepare(ctx context.Context, cfg Config) (*Workspace, error) {
 	if !filepath.IsAbs(cfg.Root) || !filepath.IsAbs(cfg.State) {
 		return nil, errors.New("dev: Config.Root and Config.State must be absolute paths")
 	}
-	apps, err := workspace.AppsWith(cfg.Root, loadManifest)
+	apps, err := workspace.AppsWith(cfg.Root, generate.LoadManifest)
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +199,7 @@ func newWorkspace(ctx context.Context, cfg Config, apps []workspace.App, l net.L
 		}
 	}
 	for _, a := range apps {
-		m, err := loadManifest(a.Dir)
+		m, err := generate.LoadManifest(a.Dir)
 		if err != nil {
 			return nil, err
 		}
