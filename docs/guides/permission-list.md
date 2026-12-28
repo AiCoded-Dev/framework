@@ -304,7 +304,7 @@ recognise visitors, a page that moves between employees and visitors, and a visi
 opens to more visitors than before ([E-GATE-054](../errors/E-GATE-054.md) to
 [E-GATE-058](../errors/E-GATE-058.md) and [E-GATE-046](../errors/E-GATE-046.md)). Removing
 `visitors` does not. After a change of `login` everybody signs in again. Visitor login works Hosted
-by us, and not yet In your own cloud, where such an app is refused
+by us, and not yet In your own cloud, where a publish that has it fails
 ([E-REL-051](../errors/E-REL-051.md)).
 
 ## Your domain

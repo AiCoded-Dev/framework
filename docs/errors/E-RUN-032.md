@@ -13,8 +13,13 @@ Someone who starts to sign in sees this page. A visitors' page answers with it t
 and the request does not reach the app; the live pages of signed-in visitors close. A public page
 with `visitor="optional"` opens as for someone who is not signed in. Other public pages and
 employees' pages are not affected, and signing out still works. The visitors' accounts and roles
-stay. aicoded.cloud shows this page as well, when a site's visitor login or its public pages closed
-while someone was signing in through it.
+stay.
+
+With `login: aicoded`, aicoded.cloud shows this page as well: to someone who comes there to sign in
+to a site whose login is closed, and to someone who was signing in there when the site's public
+pages closed. When the operator turns the login off, the sign-ins in progress there end: someone who
+was at Google, or was being asked whether the site may receive their name, then gets a page titled
+*Sign-in ended* instead, without this code, and sees this page when they start again.
 
 While all of the site's public pages are closed, visitors' pages answer
 [E-RUN-019](E-RUN-019.md) instead. See [access](../guides/access.md) and
